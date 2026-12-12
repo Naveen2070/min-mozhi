@@ -2541,7 +2541,11 @@ pub fn lower(design: &Design) -> Module {
     // so both the wire-resolution loop below and the `BlackBox`-cell loop
     // (after it) — and any ordinary wire that happens to read one — see an
     // already-allocated net instead of a missing driver.
-    for name in &design.unknown_signals {
+    // `unknown_signals` is a `HashSet`; sorted so net numbering is the same on
+    // every run (a netlist that names nets by id would otherwise differ).
+    let mut unknown: Vec<&String> = design.unknown_signals.iter().collect();
+    unknown.sort();
+    for name in unknown {
         let width = design
             .wires
             .iter()

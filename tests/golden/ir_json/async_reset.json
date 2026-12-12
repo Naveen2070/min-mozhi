@@ -1,0 +1,22 @@
+{
+  "modules": {
+    "ACounter": {
+      "attributes": {
+        "top": "00000000000000000000000000000001"
+      },
+      "ports": {
+        "clk": {"direction": "input", "bits": [2]},
+        "rst": {"direction": "input", "bits": [3]},
+        "count": {"direction": "output", "bits": [4, 5, 6, 7, 8, 9, 10, 11]}
+      },
+      "cells": {
+        "$c1_addwrap": {"hide_name": 0, "type": "$add", "parameters": {"A_SIGNED": "00000000000000000000000000000000", "A_WIDTH": "00000000000000000000000000001000", "B_SIGNED": "00000000000000000000000000000000", "B_WIDTH": "00000000000000000000000000001000", "Y_WIDTH": "00000000000000000000000000001000"}, "attributes": {}, "port_directions": {"A": "input", "B": "input", "Y": "output"}, "connections": {"A": [4, 5, 6, 7, 8, 9, 10, 11], "B": ["1", "0", "0", "0", "0", "0", "0", "0"], "Y": [20, 21, 22, 23, 24, 25, 26, 27]}},
+        "$c2_adff": {"hide_name": 0, "type": "$adff", "parameters": {"WIDTH": "00000000000000000000000000001000", "CLK_POLARITY": "1", "ARST_POLARITY": "1", "ARST_VALUE": "00000000"}, "attributes": {}, "port_directions": {"ARST": "input", "CLK": "input", "D": "input", "Q": "output"}, "connections": {"ARST": [3], "CLK": [2], "D": [20, 21, 22, 23, 24, 25, 26, 27], "Q": [4, 5, 6, 7, 8, 9, 10, 11]}}
+      },
+      "netnames": {
+        "c1_addwrap": {"hide_name": 1, "bits": [20, 21, 22, 23, 24, 25, 26, 27], "attributes": {}},
+        "value": {"hide_name": 0, "bits": [4, 5, 6, 7, 8, 9, 10, 11], "attributes": {"init": "00000000"}}
+      }
+    }
+  }
+}

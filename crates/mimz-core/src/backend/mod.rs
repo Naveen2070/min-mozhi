@@ -2,12 +2,17 @@
 //! a validated, optimized `ir::Module` to the text a synthesis tool reads.
 //! No file or process access; `mimz build` (shell crate) does the I/O.
 
+pub mod json;
 pub mod verilog;
 
+#[cfg(test)]
+mod json_tests;
 #[cfg(test)]
 mod tests;
 
 use crate::ast::Dir;
+use crate::emit_verilog::ProjectNames;
+use crate::emit_verilog::translit::NameAllocator;
 use crate::ir::{Bits, Cell, CellKind, Module, NetId};
 use std::collections::{HashMap, HashSet};
 
@@ -133,4 +138,117 @@ pub fn legal_name(name: &str, used: &mut HashSet<String>) -> String {
         k += 1;
     }
     candidate
+}
+
+/// A top-level port's spelling. With a project map it is the spelling `mimz
+/// compile` writes, so a name copied from that output works in a PCF; a
+/// keyword or a clash with an earlier name falls back to [`legal_name`]. Both
+/// backends use this, so one PCF fits either netlist.
+pub(crate) fn spell_port(
+    project: Option<&ProjectNames>,
+    used: &mut HashSet<String>,
+    n: &str,
+) -> String {
+    if let Some(p) = project {
+        let s = p.get(n);
+        let plain = s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+            && !s.starts_with(|c: char| c.is_ascii_digit())
+            && !VERILOG_KEYWORDS.contains(&s.as_str());
+        if plain && used.insert(s.clone()) {
+            return s;
+        }
+    }
+    legal_name(n, used)
+}
+
+/// How a black box's module, parameters and pins are spelled in a netlist.
+pub(crate) struct ExternSpelling {
+    /// The module the netlist instantiates (an explicit `= "alias"` verbatim).
+    pub verilog_name: String,
+    /// Parameter names, in the cell's parameter order.
+    pub params: Vec<String>,
+    /// Pin spelling, keyed by IR pin name.
+    pub pins: HashMap<&'static str, String>,
+}
+
+/// Spells the Min-Mozhi-facing names (module, parameters, pins) exactly as the
+/// AST emitter does, with the same allocator (romanized, `_2` on a clash,
+/// reserved words avoided), so the user's companion `.v` matches every path.
+/// An explicit `= "alias"` is kept verbatim. Allocation order is the AST
+/// pass's: module, parameters, then ports in declaration order (the IR keeps
+/// ports only in `extern_decls`, so a clock/reset, which it lacks, comes last).
+pub(crate) fn extern_spelling(
+    m: &Module,
+    cell: &Cell,
+    project: Option<&ProjectNames>,
+) -> ExternSpelling {
+    let CellKind::BlackBox {
+        module_name,
+        verilog_name,
+        aliased,
+        params,
+    } = &cell.kind
+    else {
+        unreachable!("extern_spelling is only called for a BlackBox cell")
+    };
+    let declared: Vec<&str> = m
+        .extern_decls
+        .get(module_name)
+        .map(|d| d.iter().map(|(n, ..)| n.as_str()).collect())
+        .unwrap_or_default();
+    let mut pin_order: Vec<&'static str> = cell
+        .pins
+        .keys()
+        .copied()
+        .filter(|n| declared.contains(n))
+        .collect();
+    // Declaration order, not the pin map's alphabetical order.
+    pin_order.sort_by_key(|n| declared.iter().position(|d| d == n));
+    pin_order.extend(cell.pins.keys().filter(|p| !declared.contains(*p)));
+    // With a project name map (`mimz build`) the spelling is exactly
+    // `mimz compile`'s; without one, allocate among this extern's names.
+    let mut names = NameAllocator::new();
+    for n in std::iter::once(module_name.as_str())
+        .chain(params.iter().map(|(n, _)| n.as_str()))
+        .chain(pin_order.iter().copied())
+    {
+        names.claim(n);
+    }
+    let mut spell = |n: &str| match project {
+        Some(p) => p.get(n),
+        None => names.allocate(n),
+    };
+    let module_v = spell(module_name);
+    let params = params.iter().map(|(n, _)| spell(n)).collect();
+    let pins = pin_order.iter().map(|p| (*p, spell(p))).collect();
+    ExternSpelling {
+        verilog_name: if *aliased {
+            verilog_name.clone()
+        } else {
+            module_v
+        },
+        params,
+        pins,
+    }
+}
+
+/// The source name when every net of the vector carries the same one, else
+/// `c<idx>_<kind>` (`_<pin>` added for multi-output cells).
+pub(crate) fn base_name(m: &Module, c: usize, cell: &Cell, pin: &str, bits: &Bits) -> String {
+    let name_of = |n: &NetId| m.nets[n.0 as usize].name.as_deref();
+    if let Some(first) = bits.nets.first().and_then(name_of)
+        && bits.nets.iter().all(|n| name_of(n) == Some(first))
+    {
+        return first.to_string();
+    }
+    let kind: String = format!("{:?}", cell.kind)
+        .chars()
+        .take_while(|ch| ch.is_alphanumeric())
+        .collect::<String>()
+        .to_lowercase();
+    if pin == "out" || pin == "q" {
+        format!("c{c}_{kind}")
+    } else {
+        format!("c{c}_{kind}_{pin}")
+    }
 }

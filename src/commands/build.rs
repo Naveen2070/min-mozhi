@@ -9,13 +9,13 @@
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use mimz::backend::verilog::emit_with_names;
+use mimz::backend::{json, verilog};
 use mimz::ir::CellKind;
 use mimz::ir::failure::{self, Stage};
 
 use super::ir_pipeline::{PipelineOpts, lower_project, report};
 use mimz::build::boards::{self, Board};
-use mimz::build::flow::{self, FlowError, FlowInput};
+use mimz::build::flow::{self, FlowError, FlowInput, Netlist};
 use mimz::build::pins::{self, PinError};
 use mimz::build::toolchain::Toolchain;
 
@@ -36,6 +36,8 @@ pub(crate) struct BuildOpts<'a> {
     pub(crate) cfg_freq: Option<u32>,
     /// `[build] toolchain`.
     pub(crate) toolchain: Option<PathBuf>,
+    /// `--netlist` / `[build] netlist`: what Yosys reads.
+    pub(crate) netlist: Netlist,
     /// Companion Verilog for extern modules (`--extern-src` + config).
     pub(crate) verilog_files: Vec<PathBuf>,
     pub(crate) panic: bool,
@@ -154,8 +156,9 @@ pub(crate) fn build_file(o: BuildOpts) -> ExitCode {
     // `.v` serves both.
     let asts: Vec<_> = l.files.iter().map(|f| f.ast.clone()).collect();
     let names = mimz::emit_verilog::project_names(&asts);
-    let emitted = match failure::catch(Stage::Emit, o.debug || o.panic, || {
-        emit_with_names(&l.module, &names)
+    let emitted = match failure::catch(Stage::Emit, o.debug || o.panic, || match o.netlist {
+        Netlist::Verilog => verilog::emit_with_names(&l.module, &names),
+        Netlist::Json => json::emit_with_names(&l.module, &names),
     }) {
         Ok(e) => e,
         Err(f) => return report(f, &l.files, l.flavor, &l.top, o.panic, o.debug),
@@ -323,7 +326,8 @@ pub(crate) fn build_file(o: BuildOpts) -> ExitCode {
         &tc,
         &FlowInput {
             top: &emitted.top,
-            verilog: &emitted.text,
+            netlist: &emitted.text,
+            format: o.netlist,
             extern_files: &o.verilog_files,
             pcf: &pins::write_pcf(&pinned),
             device,

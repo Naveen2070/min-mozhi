@@ -11,7 +11,6 @@ use crate::ast::{Dir, Edge};
 use crate::bits::to_decimal_string;
 use crate::checker::consteval::ConstVal;
 use crate::emit_verilog::ProjectNames;
-use crate::emit_verilog::translit::NameAllocator;
 use crate::ir::{Bits, Cell, CellKind, Module, NetId};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write;
@@ -150,41 +149,14 @@ impl Emitter<'_> {
         Emitted { text, top, ports }
     }
 
-    /// A top-level port's Verilog name. With a project map it is the spelling
-    /// `mimz compile` writes, so a name copied from that output works in a PCF;
-    /// a keyword or a clash with an earlier name falls back to `legal_name`.
+    /// A top-level port's Verilog name (see [`super::spell_port`]).
     fn port_name(&mut self, n: &str) -> String {
-        if let Some(p) = self.project {
-            let s = p.get(n);
-            let plain = s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
-                && !s.starts_with(|c: char| c.is_ascii_digit())
-                && !super::VERILOG_KEYWORDS.contains(&s.as_str());
-            if plain && self.used.insert(s.clone()) {
-                return s;
-            }
-        }
-        legal_name(n, &mut self.used)
+        super::spell_port(self.project, &mut self.used, n)
     }
 
-    /// The source name when every net of the vector carries the same one,
-    /// else `c<idx>_<kind>` (`_<pin>` added for multi-output cells).
+    /// See [`super::base_name`].
     fn base_name(&self, c: usize, cell: &Cell, pin: &str, bits: &Bits) -> String {
-        let name_of = |n: &NetId| self.m.nets[n.0 as usize].name.as_deref();
-        if let Some(first) = bits.nets.first().and_then(name_of)
-            && bits.nets.iter().all(|n| name_of(n) == Some(first))
-        {
-            return first.to_string();
-        }
-        let kind: String = format!("{:?}", cell.kind)
-            .chars()
-            .take_while(|ch| ch.is_alphanumeric())
-            .collect::<String>()
-            .to_lowercase();
-        if pin == "out" || pin == "q" {
-            format!("c{c}_{kind}")
-        } else {
-            format!("c{c}_{kind}_{pin}")
-        }
+        super::base_name(self.m, c, cell, pin, bits)
     }
 
     /// The Verilog vector holding net `n`, the bit index there, the width.
@@ -440,56 +412,12 @@ impl Emitter<'_> {
     }
 
     fn black_box(&mut self, c: usize, cell: &Cell) {
-        let CellKind::BlackBox {
-            module_name,
-            verilog_name,
-            aliased,
-            params,
-        } = &cell.kind
-        else {
+        let CellKind::BlackBox { params, .. } = &cell.kind else {
             unreachable!("black_box() is only called for a BlackBox cell")
         };
-        // Spell the Min-Mozhi-facing names (module, parameters, pins) exactly as
-        // the AST emitter does, with the same allocator (romanized, `_2` on a
-        // clash, reserved words avoided), so the user's companion `.v` matches
-        // both paths. An explicit `= "alias"` is kept verbatim. Allocation
-        // order is the AST pass's: module, parameters, then ports in declaration
-        // order (the IR keeps ports only in `extern_decls`, so a clock/reset,
-        // which it lacks, comes last).
-        let declared: Vec<&str> = self
-            .m
-            .extern_decls
-            .get(module_name)
-            .map(|d| d.iter().map(|(n, ..)| n.as_str()).collect())
-            .unwrap_or_default();
-        let mut pin_order: Vec<&str> = declared
-            .iter()
-            .filter(|n| cell.pins.contains_key(**n))
-            .copied()
-            .collect();
-        pin_order.extend(cell.pins.keys().filter(|p| !declared.contains(*p)));
-        // With a project name map (`mimz build`) the spelling is exactly
-        // `mimz compile`'s; without one, allocate among this extern's names.
-        let project = self.project;
-        let mut names = NameAllocator::new();
-        for n in std::iter::once(module_name.as_str())
-            .chain(params.iter().map(|(n, _)| n.as_str()))
-            .chain(pin_order.iter().copied())
-        {
-            names.claim(n);
-        }
-        let mut spell = |n: &str| match project {
-            Some(p) => p.get(n),
-            None => names.allocate(n),
-        };
-        let module_v = spell(module_name);
-        let param_names: Vec<String> = params.iter().map(|(n, _)| spell(n)).collect();
-        let pin_names: HashMap<&str, String> = pin_order.iter().map(|p| (*p, spell(p))).collect();
-        let verilog_name = if *aliased {
-            verilog_name.clone()
-        } else {
-            module_v
-        };
+        let spelling = super::extern_spelling(self.m, cell, self.project);
+        let (verilog_name, param_names, pin_names) =
+            (spelling.verilog_name, spelling.params, spelling.pins);
         let outs: HashMap<String, String> = output_pins(self.m, cell)
             .into_iter()
             .map(|(p, _)| {
