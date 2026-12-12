@@ -183,7 +183,7 @@ Synthesis v1 is two phases, both from the same IR (Decision 2026-10-02,
       by Yosys match `ir::exec` in Icarus with the iCE40 cell models; CI
       `synth` job (Linux, pinned OSS CAD Suite 2026-10-01). Deferred review
       items: phase 1 plan Task 9
-- [ ] **v1 phase 2:** IR → Yosys JSON netlist (`read_json`), a second
+- [x] **v1 phase 2:** ✅ 2026-12-12 (opt-in `mimz build --netlist json`): IR → Yosys JSON netlist (`read_json`), a second
       backend from the same IR (not a conversion of the Verilog); exact
       bit-for-net mapping, no Verilog width/sign rules in between -
       design 2026-12-12: [`phase-2-yosys-json-backend.md`](phase-2-yosys-json-backend.md)

@@ -1,0 +1,28 @@
+{
+  "modules": {
+    "RegFile": {
+      "attributes": {
+        "top": "00000000000000000000000000000001"
+      },
+      "ports": {
+        "we": {"direction": "input", "bits": [2]},
+        "waddr": {"direction": "input", "bits": [3, 4]},
+        "wdata": {"direction": "input", "bits": [5, 6, 7, 8, 9, 10, 11, 12]},
+        "raddr": {"direction": "input", "bits": [13, 14]},
+        "clk": {"direction": "input", "bits": [15]},
+        "rdata": {"direction": "output", "bits": [16, 17, 18, 19, 20, 21, 22, 23]}
+      },
+      "cells": {
+        "$c4_mux": {"hide_name": 0, "type": "$mux", "parameters": {"WIDTH": "00000000000000000000000000000010"}, "attributes": {}, "port_directions": {"A": "input", "B": "input", "S": "input", "Y": "output"}, "connections": {"A": ["0", "0"], "B": [3, 4], "S": [2], "Y": [36, 37]}},
+        "$c5_mux": {"hide_name": 0, "type": "$mux", "parameters": {"WIDTH": "00000000000000000000000000001000"}, "attributes": {}, "port_directions": {"A": "input", "B": "input", "S": "input", "Y": "output"}, "connections": {"A": ["0", "0", "0", "0", "0", "0", "0", "0"], "B": [5, 6, 7, 8, 9, 10, 11, 12], "S": [2], "Y": [38, 39, 40, 41, 42, 43, 44, 45]}},
+        "$c6_mux": {"hide_name": 0, "type": "$mux", "parameters": {"WIDTH": "00000000000000000000000000000001"}, "attributes": {}, "port_directions": {"A": "input", "B": "input", "S": "input", "Y": "output"}, "connections": {"A": ["0"], "B": ["1"], "S": [2], "Y": [46]}},
+        "$mem7": {"hide_name": 0, "type": "$mem_v2", "parameters": {"MEMID": "\\mem7", "SIZE": "00000000000000000000000000000100", "OFFSET": "00000000000000000000000000000000", "ABITS": "00000000000000000000000000000010", "WIDTH": "00000000000000000000000000001000", "INIT": "00000000000000000000000000000000", "RD_PORTS": "00000000000000000000000000000001", "RD_CLK_ENABLE": "0", "RD_CLK_POLARITY": "0", "RD_TRANSPARENCY_MASK": "0", "RD_COLLISION_X_MASK": "0", "RD_WIDE_CONTINUATION": "0", "RD_CE_OVER_SRST": "0", "RD_ARST_VALUE": "xxxxxxxx", "RD_SRST_VALUE": "xxxxxxxx", "RD_INIT_VALUE": "xxxxxxxx", "WR_PORTS": "00000000000000000000000000000001", "WR_CLK_ENABLE": "1", "WR_CLK_POLARITY": "1", "WR_PRIORITY_MASK": "0", "WR_WIDE_CONTINUATION": "0"}, "attributes": {}, "port_directions": {"RD_ADDR": "input", "RD_ARST": "input", "RD_CLK": "input", "RD_DATA": "output", "RD_EN": "input", "RD_SRST": "input", "WR_ADDR": "input", "WR_CLK": "input", "WR_DATA": "input", "WR_EN": "input"}, "connections": {"RD_ADDR": [13, 14], "RD_ARST": ["0"], "RD_CLK": ["x"], "RD_DATA": [16, 17, 18, 19, 20, 21, 22, 23], "RD_EN": ["1"], "RD_SRST": ["0"], "WR_ADDR": [36, 37], "WR_CLK": [15], "WR_DATA": [38, 39, 40, 41, 42, 43, 44, 45], "WR_EN": [46, 46, 46, 46, 46, 46, 46, 46]}}
+      },
+      "netnames": {
+        "c4_mux": {"hide_name": 1, "bits": [36, 37], "attributes": {}},
+        "c5_mux": {"hide_name": 1, "bits": [38, 39, 40, 41, 42, 43, 44, 45], "attributes": {}},
+        "c6_mux": {"hide_name": 1, "bits": [46], "attributes": {}}
+      }
+    }
+  }
+}

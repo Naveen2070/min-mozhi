@@ -1936,6 +1936,14 @@ a register already maps to an iCE40 `SB_RAM40_4K`; only a combinational read
 becomes flip-flops. Pinned by `tests/synth_flow.rs`. The earlier "needs a
 registered-read form in the IR" note was wrong.
 
+**FIXED 2026-12-12:** net numbering followed a `HashSet`. `ir::lower` allocated
+the nets of `Design::unknown_signals` (an extern's outputs) in hash order, so
+the same design could number two nets either way round from one run to the
+next. Nothing showed it while netlists named nets by source name; the Yosys JSON
+backend writes ids and exposed it as a flaky golden. The names are now taken in
+sorted order. Pinned by `net_numbering_does_not_depend_on_hash_order`
+(`ir/tests/lower_blackbox.rs`; it fails without the sort).
+
 Open:
 
 - ~~**Alias detection by name only.**~~ **FIXED 2026-10-05** (Task 9 batch A).

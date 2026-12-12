@@ -1,0 +1,33 @@
+{
+  "modules": {
+    "Mux4": {
+      "attributes": {
+        "top": "00000000000000000000000000000001"
+      },
+      "ports": {
+        "sel": {"direction": "input", "bits": [2, 3]},
+        "a": {"direction": "input", "bits": [4, 5, 6, 7, 8, 9, 10, 11]},
+        "b": {"direction": "input", "bits": [12, 13, 14, 15, 16, 17, 18, 19]},
+        "c": {"direction": "input", "bits": [20, 21, 22, 23, 24, 25, 26, 27]},
+        "d": {"direction": "input", "bits": [28, 29, 30, 31, 32, 33, 34, 35]},
+        "y": {"direction": "output", "bits": [61, 62, 63, 64, 65, 66, 67, 68]}
+      },
+      "cells": {
+        "$c1_eq": {"hide_name": 0, "type": "$eq", "parameters": {"A_SIGNED": "00000000000000000000000000000000", "A_WIDTH": "00000000000000000000000000000010", "B_SIGNED": "00000000000000000000000000000000", "B_WIDTH": "00000000000000000000000000000010", "Y_WIDTH": "00000000000000000000000000000001"}, "attributes": {}, "port_directions": {"A": "input", "B": "input", "Y": "output"}, "connections": {"A": [2, 3], "B": ["0", "1"], "Y": [38]}},
+        "$c2_mux": {"hide_name": 0, "type": "$mux", "parameters": {"WIDTH": "00000000000000000000000000001000"}, "attributes": {}, "port_directions": {"A": "input", "B": "input", "S": "input", "Y": "output"}, "connections": {"A": [28, 29, 30, 31, 32, 33, 34, 35], "B": [20, 21, 22, 23, 24, 25, 26, 27], "S": [38], "Y": [39, 40, 41, 42, 43, 44, 45, 46]}},
+        "$c4_eq": {"hide_name": 0, "type": "$eq", "parameters": {"A_SIGNED": "00000000000000000000000000000000", "A_WIDTH": "00000000000000000000000000000010", "B_SIGNED": "00000000000000000000000000000000", "B_WIDTH": "00000000000000000000000000000010", "Y_WIDTH": "00000000000000000000000000000001"}, "attributes": {}, "port_directions": {"A": "input", "B": "input", "Y": "output"}, "connections": {"A": [2, 3], "B": ["1", "0"], "Y": [49]}},
+        "$c5_mux": {"hide_name": 0, "type": "$mux", "parameters": {"WIDTH": "00000000000000000000000000001000"}, "attributes": {}, "port_directions": {"A": "input", "B": "input", "S": "input", "Y": "output"}, "connections": {"A": [39, 40, 41, 42, 43, 44, 45, 46], "B": [12, 13, 14, 15, 16, 17, 18, 19], "S": [49], "Y": [50, 51, 52, 53, 54, 55, 56, 57]}},
+        "$c7_eq": {"hide_name": 0, "type": "$eq", "parameters": {"A_SIGNED": "00000000000000000000000000000000", "A_WIDTH": "00000000000000000000000000000010", "B_SIGNED": "00000000000000000000000000000000", "B_WIDTH": "00000000000000000000000000000010", "Y_WIDTH": "00000000000000000000000000000001"}, "attributes": {}, "port_directions": {"A": "input", "B": "input", "Y": "output"}, "connections": {"A": [2, 3], "B": ["0", "0"], "Y": [60]}},
+        "$c8_mux": {"hide_name": 0, "type": "$mux", "parameters": {"WIDTH": "00000000000000000000000000001000"}, "attributes": {}, "port_directions": {"A": "input", "B": "input", "S": "input", "Y": "output"}, "connections": {"A": [50, 51, 52, 53, 54, 55, 56, 57], "B": [4, 5, 6, 7, 8, 9, 10, 11], "S": [60], "Y": [61, 62, 63, 64, 65, 66, 67, 68]}}
+      },
+      "netnames": {
+        "c1_eq": {"hide_name": 1, "bits": [38], "attributes": {}},
+        "c2_mux": {"hide_name": 1, "bits": [39, 40, 41, 42, 43, 44, 45, 46], "attributes": {}},
+        "c4_eq": {"hide_name": 1, "bits": [49], "attributes": {}},
+        "c5_mux": {"hide_name": 1, "bits": [50, 51, 52, 53, 54, 55, 56, 57], "attributes": {}},
+        "c7_eq": {"hide_name": 1, "bits": [60], "attributes": {}},
+        "c8_mux": {"hide_name": 1, "bits": [61, 62, 63, 64, 65, 66, 67, 68], "attributes": {}}
+      }
+    }
+  }
+}

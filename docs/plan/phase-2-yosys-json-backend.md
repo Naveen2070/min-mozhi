@@ -1,6 +1,6 @@
 # Phase 2 - Yosys JSON backend (synthesis v1, phase 2)
 
-> Status: 🟡 design (2026-12-12). Part of [`phase-2-ir-synthesis.md`](phase-2-ir-synthesis.md)
+> Status: ✅ built 2026-12-12 (opt-in; Verilog stays the default). Part of [`phase-2-ir-synthesis.md`](phase-2-ir-synthesis.md)
 > "Synthesis path". The IR contract is [`spec/07-ir.md`](../../spec/07-ir.md).
 
 ## Goal
@@ -129,14 +129,43 @@ resolve. Diagnostics reuse the E150x family; no new codes expected.
 
 ## Tasks
 
-- [ ] `backend/json.rs`: ports, nets, constants, `netnames`/`init`
-- [ ] Combinational cells (every row above except `Mem`, `BlackBox`)
-- [ ] `Dff` and `Adff`
-- [ ] `Mem` and the out-of-range guard
-- [ ] `BlackBox` and `extern` parameters
-- [ ] `mimz build --netlist json` and `[build] netlist`
-- [ ] Tests 1 to 6 above; docs (`docs/BUILD.md`, guide 11, test map, architecture)
-- [ ] Decide whether JSON becomes the default once step 4 is clean on the corpus
+- [x] `backend/json.rs`: ports, nets, constants, `netnames`/`init`
+- [x] Combinational cells (every row above except `Mem`, `BlackBox`)
+- [x] `Dff` and `Adff`
+- [x] `Mem` and the out-of-range guard
+- [x] `BlackBox` and `extern` parameters
+- [x] `mimz build --netlist json` and `[build] netlist`
+- [x] Tests 1 to 6 above; docs (guide 11, architecture, spec/07, test map)
+- [ ] Decide whether JSON becomes the default. Not yet: the Icarus equivalence
+      check (part 3) runs on the 8-design subset `synth_flow.rs` uses, and
+      part 4 (a cross-check on every corpus module) is not built. Part 2 (Yosys
+      reads and `check -assert`s every corpus module) is.
+
+## What building it found
+
+- **Net numbering was not deterministic.** `ir::lower` allocated an extern's
+  output nets in `HashSet` order, so two nets could swap ids between runs. The
+  Verilog backend names nets, so it never showed; JSON writes ids and the pll
+  golden flaked. Fixed in `ir::lower` (sorted), pinned by a test that fails
+  without the fix (`docs/audit/gaps.md`).
+- **A ROM is not an empty write port.** Yosys writes a zero-width parameter as a
+  single `0`, keeps the `WR_*` pins as empty lists, and drives an asynchronous
+  `RD_CLK` with `"x"`. Empty strings are rejected by `check -assert`.
+- **Cells and wires share one Yosys namespace.** Cell names are `$`-prefixed
+  (Yosys's own convention for generated names) so they never meet a wire name.
+- **Shared code.** Port spelling, extern spelling and `base_name` moved from
+  `backend/verilog.rs` to `backend/mod.rs`, so a PCF written for one netlist
+  fits the other (checked by a test).
+
+## Result
+
+- `tests/ir_json_corpus.rs`: every corpus module emits well-formed JSON, and
+  Yosys reads every non-extern one and passes `check -assert` (over 200).
+- `tests/synth_flow.rs`: the same 8 designs through both flows, simulated in
+  Icarus, match `ir::exec`; a `$mux` operand-swap mutation is caught; block RAM
+  is inferred from the JSON flow exactly as from Verilog; `mimz build --netlist
+json` makes a bitstream.
+- `tests/ir_json_golden.rs`: five goldens in `tests/golden/ir_json/`.
 
 ## Risks
 

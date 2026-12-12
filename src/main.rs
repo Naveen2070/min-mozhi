@@ -406,6 +406,10 @@ enum Cmd {
         /// Clock target for nextpnr in MHz (default: the board's, else 12)
         #[arg(long, value_parser = clap::value_parser!(u32).range(1..))]
         freq: Option<u32>,
+        /// Netlist Yosys reads: `verilog` (default) or `json` (the IR's Yosys
+        /// JSON backend); overrides `[build] netlist`
+        #[arg(long, value_parser = ["verilog", "json"])]
+        netlist: Option<String>,
         /// Companion Verilog file for an `extern module` (repeatable; unions
         /// with mimz.toml's `[compile] verilog_files`)
         #[arg(long = "extern-src")]
@@ -787,6 +791,7 @@ fn main() -> ExitCode {
             board,
             pcf,
             freq,
+            netlist,
             extern_src,
             panic,
             lang,
@@ -807,6 +812,22 @@ fn main() -> ExitCode {
                 );
                 return ExitCode::FAILURE;
             }
+            let netlist_name = netlist.or(cfg.build.netlist.clone());
+            let netlist = match netlist_name.as_deref() {
+                None => mimz::build::flow::Netlist::default(),
+                Some(n) => match mimz::build::flow::Netlist::parse(n) {
+                    Some(f) => f,
+                    None => {
+                        eprintln!(
+                            "error: `[build] netlist` must be `verilog` or `json`, not `{n}`"
+                        );
+                        eprintln!(
+                            "  = help: set `netlist = \"json\"` in mimz.toml, or pass --netlist"
+                        );
+                        return ExitCode::FAILURE;
+                    }
+                },
+            };
             // Paths from mimz.toml (`[build] pcf`/`toolchain`, `[compile]
             // verilog_files`) are relative to that file; flags stay
             // cwd-relative.
@@ -833,6 +854,7 @@ fn main() -> ExitCode {
                 // Observable only with tools; `resolve_freq` is unit tested.
                 freq,
                 cfg_freq: cfg.build.freq,
+                netlist,
                 toolchain: cfg.build.toolchain.as_deref().map(from_cfg),
                 verilog_files,
                 panic,

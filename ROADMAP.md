@@ -110,7 +110,7 @@ is the tracked source of truth for each item.
 - ✅ Hardware emulation `sim{}` blocks + `--emulate`/`--step` (2026-07-09)
 - Still open: channels tier (a), wire type inference, `pipeline(stages=N)`, `prove` blocks, G5 `secret`/`system_fault`
 
-**IR/synthesis track - IR + optimizer ✅, synthesis v1 phase 1 ✅ (`mimz build`), phase 2 (Yosys JSON) next.** Backend strategy: Verilog-2005 + Yosys
+**IR/synthesis track - IR + optimizer ✅, synthesis v1 phase 1 ✅ (`mimz build`), phase 2 ✅ (Yosys JSON backend, opt-in `--netlist json`).** Backend strategy: Verilog-2005 + Yosys
 is the standing plan, not a placeholder - own logic synthesis is
 research-grade (Yosys/nextpnr represent a decade-plus of community
 engineering), so this track rides on that ecosystem for technology mapping
@@ -123,8 +123,8 @@ integration; it is not an alternative path toward an in-house synthesizer.
 - ✅ IR lowering from the elaborated design, validation, first optimizer
   passes, `mimz ir` (2026-09-04 → 2026-10-01)
 - Synthesis v1, two phases (Decision 2026-10-02): (1) ✅ IR → structural
-  Verilog-2005 → Yosys (2026-10-04); (2) IR → Yosys JSON netlist, a second
-  backend from the same IR
+  Verilog-2005 → Yosys (2026-10-04); (2) ✅ IR → Yosys JSON netlist, a second
+  backend from the same IR (2026-12-12, opt-in; Verilog stays the default)
 - ✅ Yosys + nextpnr flow scripted end-to-end: `mimz build blink.mimz --board
 icebreaker` (2026-10-04; iCE40 bitstream, post-synthesis simulation
   against `ir::exec` in CI; not yet run on a real board)

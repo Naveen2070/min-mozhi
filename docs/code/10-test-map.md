@@ -22,9 +22,9 @@ this page is the human ledger).
 > (2026-07-10 - 2026-07-11) after the workspace split landed; fixed by
 > adding `--workspace` to its clippy/test/doc/build steps.
 
-**1688 tests** as of 2026-12-12 (`cargo test --workspace`; the count is
+**1720 tests** as of 2026-12-12 (`cargo test --workspace`; the count is
 re-derived from source by `tests/docs_sync.rs`, so this page must track it —
-+1 from the block-RAM pin: `tests/synth_flow.rs`'s `a_registered_read_maps_to_block_ram_and_a_combinational_read_does_not` (skips without the OSS CAD Suite); `RamReg` also joins the Icarus equivalence set, no new test. Previously, as of 2026-10-06 at 1687: +6 from the final-review minors (Task 10): `tests/cli.rs`'s `build_reports_two_pins_for_one_port`; `src/build/pins.rs`'s `two_different_pins_for_one_port_are_a_conflict` and `the_same_pin_written_twice_is_not_a_conflict`; `src/commands/build.rs`'s `the_missing_tool_help_matches_where_the_tools_were_looked_for`; `crates/mimz-core/src/backend/tests.rs`'s `project_names_spell_top_level_ports_like_the_ast_emitter` and `a_memory_too_deep_for_logic_is_a_limitation`. Previously, as of 2026-10-06 at 1681: +3 from the final branch review (I1/I2): `tests/cli.rs`'s
++32 from the Yosys JSON backend: `backend/json_tests.rs` (18: one design per mapping rule, including the `$mux` operand swap, signed/unsigned extension, constant and aliased ports, `$dff`/`$adff`, `$mem_v2` with and without guards, a ROM, externs); `tests/ir_json_corpus.rs` (2: well-formed JSON for every corpus module, and Yosys `read_json` + `check -assert`); `tests/ir_json_golden.rs` (5); `tests/synth_flow.rs`'s `mimz_build_with_the_json_netlist_produces_a_bitstream` (the Icarus equivalence and block-RAM tests now run both flows, no new test); `tests/cli.rs`'s `build_rejects_an_unknown_netlist_in_the_config` and `build_rejects_an_unknown_netlist_flag`; `src/build/flow.rs`'s `the_json_script_reads_the_externs_first_then_the_json_netlist` and `a_netlist_name_parses_to_its_format_and_file`; `src/config.rs`'s `config_parses_the_netlist_choice`; `ir/tests/lower_blackbox.rs`'s `net_numbering_does_not_depend_on_hash_order`. Previously, as of 2026-12-12 at 1688: +1 from the block-RAM pin: `tests/synth_flow.rs`'s `a_registered_read_maps_to_block_ram_and_a_combinational_read_does_not` (skips without the OSS CAD Suite); `RamReg` also joins the Icarus equivalence set, no new test. Previously, as of 2026-10-06 at 1687: +6 from the final-review minors (Task 10): `tests/cli.rs`'s `build_reports_two_pins_for_one_port`; `src/build/pins.rs`'s `two_different_pins_for_one_port_are_a_conflict` and `the_same_pin_written_twice_is_not_a_conflict`; `src/commands/build.rs`'s `the_missing_tool_help_matches_where_the_tools_were_looked_for`; `crates/mimz-core/src/backend/tests.rs`'s `project_names_spell_top_level_ports_like_the_ast_emitter` and `a_memory_too_deep_for_logic_is_a_limitation`. Previously, as of 2026-10-06 at 1681: +3 from the final branch review (I1/I2): `tests/cli.rs`'s
 `build_explains_a_pcf_line_that_names_a_whole_vector_port`;
 `src/commands/build.rs`'s `a_pcf_name_that_is_a_port_but_not_a_pin_gets_a_bit_hint`
 and `the_target_line_names_the_chip_even_without_a_board`. Previously, as of
@@ -452,49 +452,51 @@ against a bare bundle-typed `fn` parameter inside that fn's own body
 (`h ?? 0`), closing the "bare bundle-typed fn parameter" sub-gap in
 `docs/audit/gaps.md`:
 
-| Where it lives                                      |    Count | Kind                                                                                                      |
-| --------------------------------------------------- | -------: | --------------------------------------------------------------------------------------------------------- |
-| `crates/mimz-core/src/**` (lib unit)                |     1042 | in-process, `#[cfg(test)] mod tests`                                                                      |
-| `crates/mimz-sim/src/**` (lib unit)                 |       90 | in-process                                                                                                |
-| `src/**` (mimz shell crate, lib unit)               |       80 | in-process (`build`, `config`, `emulate`, `project`)                                                      |
-| `src/lsp.rs` + `src/main.rs` (bin/lib `mod lsp`)    |        7 | in-process (`lsp`)                                                                                        |
-| `src/bin/mimz-bench/` (bin unit)                    |        6 | in-process                                                                                                |
-| `crates/mimz-wasm` (lib unit)                       |        0 | no unit tests - covered via `wasm_parity`                                                                 |
-| doctests (×4 crates)                                |        0 | none currently - runnable examples live in `examples/`                                                    |
-| `crates/mimz-sim/tests/sim_errors.rs`               |       81 | crate integration                                                                                         |
-| `crates/mimz-core/tests/width_rules_conformance.rs` |        2 | crate integration                                                                                         |
-| `crates/mimz-core/tests/failure_hook.rs`            |        1 | crate integration                                                                                         |
-| `tests/cli.rs`                                      |       36 | workspace integration (runs the binary)                                                                   |
-| `tests/compile_string.rs`                           |       14 | workspace integration (in-process lib)                                                                    |
-| `tests/config.rs`                                   |        7 | workspace integration                                                                                     |
-| `tests/differential_fuzz.rs`                        |        8 | workspace integration (generative + Icarus + IR)                                                          |
-| `tests/docs_sync.rs`                                |        6 | workspace integration (doc staleness guard)                                                               |
-| `tests/errors.rs`                                   |        4 | workspace integration (error fixtures)                                                                    |
-| `tests/eval.rs`                                     |       15 | workspace integration                                                                                     |
-| `tests/examples.rs`                                 |       13 | workspace integration (golden `.v`)                                                                       |
-| `tests/extern.rs`                                   |        5 | workspace integration                                                                                     |
-| `tests/fmt.rs`                                      |        9 | workspace integration                                                                                     |
-| `tests/grammar.rs`                                  |       16 | workspace integration                                                                                     |
-| `tests/grammar_sync.rs`                             |        6 | workspace integration (spec staleness guard)                                                              |
-| `tests/icarus.rs`                                   |       16 | differential (needs `iverilog`)                                                                           |
-| `tests/ir_golden.rs`                                |        5 | workspace integration (golden IR-text snapshots)                                                          |
-| `tests/ir_opt_corpus.rs`                            |        1 | workspace integration (IR optimizer over every corpus module; exact skip list pinned)                     |
-| `tests/ir_validation.rs`                            |        6 | workspace integration (IR validation-rejection corpus)                                                    |
-| `tests/ir_verilog_diff.rs`                          |        1 | workspace integration (IR-emitted Verilog in Icarus vs `ir::exec`, every corpus module; skip list pinned) |
-| `tests/ir_verilog_golden.rs`                        |        5 | workspace integration (golden IR-emitted Verilog snapshots, banner line stripped)                         |
-| `tests/synth_flow.rs`                               |        6 | workspace integration (Yosys netlist in Icarus vs `ir::exec`; `mimz build` flow; needs the OSS CAD Suite) |
-| `tests/lab_lessons.rs`                              |        1 | workspace integration (lab content gate, site plan W6)                                                    |
-| `tests/lsp.rs`                                      |        1 | workspace integration (smoke)                                                                             |
-| `tests/morph.rs`                                    |       20 | workspace integration                                                                                     |
-| `tests/packages.rs`                                 |        2 | workspace integration                                                                                     |
-| `tests/self_determined_regression.rs`               |      116 | workspace integration (BUG-19/20/23/24)                                                                   |
-| `tests/showcase.rs`                                 |        6 | workspace integration                                                                                     |
-| `tests/sim.rs`                                      |       17 | workspace integration                                                                                     |
-| `tests/stdlib.rs`                                   |       11 | workspace integration                                                                                     |
-| `tests/test_run.rs`                                 |        9 | workspace integration                                                                                     |
-| `tests/translate.rs`                                |       15 | workspace integration                                                                                     |
-| `tests/wasm_parity.rs`                              |        2 | workspace integration (CLI vs. WASM)                                                                      |
-| **Total**                                           | **1688** |                                                                                                           |
+| Where it lives                                      |    Count | Kind                                                                                                       |
+| --------------------------------------------------- | -------: | ---------------------------------------------------------------------------------------------------------- |
+| `crates/mimz-core/src/**` (lib unit)                |     1061 | in-process, `#[cfg(test)] mod tests`                                                                       |
+| `crates/mimz-sim/src/**` (lib unit)                 |       90 | in-process                                                                                                 |
+| `src/**` (mimz shell crate, lib unit)               |       83 | in-process (`build`, `config`, `emulate`, `project`)                                                       |
+| `src/lsp.rs` + `src/main.rs` (bin/lib `mod lsp`)    |        7 | in-process (`lsp`)                                                                                         |
+| `src/bin/mimz-bench/` (bin unit)                    |        6 | in-process                                                                                                 |
+| `crates/mimz-wasm` (lib unit)                       |        0 | no unit tests - covered via `wasm_parity`                                                                  |
+| doctests (×4 crates)                                |        0 | none currently - runnable examples live in `examples/`                                                     |
+| `crates/mimz-sim/tests/sim_errors.rs`               |       81 | crate integration                                                                                          |
+| `crates/mimz-core/tests/width_rules_conformance.rs` |        2 | crate integration                                                                                          |
+| `crates/mimz-core/tests/failure_hook.rs`            |        1 | crate integration                                                                                          |
+| `tests/cli.rs`                                      |       38 | workspace integration (runs the binary)                                                                    |
+| `tests/compile_string.rs`                           |       14 | workspace integration (in-process lib)                                                                     |
+| `tests/config.rs`                                   |        7 | workspace integration                                                                                      |
+| `tests/differential_fuzz.rs`                        |        8 | workspace integration (generative + Icarus + IR)                                                           |
+| `tests/docs_sync.rs`                                |        6 | workspace integration (doc staleness guard)                                                                |
+| `tests/errors.rs`                                   |        4 | workspace integration (error fixtures)                                                                     |
+| `tests/eval.rs`                                     |       15 | workspace integration                                                                                      |
+| `tests/examples.rs`                                 |       13 | workspace integration (golden `.v`)                                                                        |
+| `tests/extern.rs`                                   |        5 | workspace integration                                                                                      |
+| `tests/fmt.rs`                                      |        9 | workspace integration                                                                                      |
+| `tests/grammar.rs`                                  |       16 | workspace integration                                                                                      |
+| `tests/grammar_sync.rs`                             |        6 | workspace integration (spec staleness guard)                                                               |
+| `tests/icarus.rs`                                   |       16 | differential (needs `iverilog`)                                                                            |
+| `tests/ir_golden.rs`                                |        5 | workspace integration (golden IR-text snapshots)                                                           |
+| `tests/ir_opt_corpus.rs`                            |        1 | workspace integration (IR optimizer over every corpus module; exact skip list pinned)                      |
+| `tests/ir_validation.rs`                            |        6 | workspace integration (IR validation-rejection corpus)                                                     |
+| `tests/ir_verilog_diff.rs`                          |        1 | workspace integration (IR-emitted Verilog in Icarus vs `ir::exec`, every corpus module; skip list pinned)  |
+| `tests/ir_json_corpus.rs`                           |        2 | workspace integration (Yosys JSON for every corpus module: well-formed, and `read_json` + `check -assert`) |
+| `tests/ir_json_golden.rs`                           |        5 | workspace integration (golden Yosys JSON snapshots, creator line stripped)                                 |
+| `tests/ir_verilog_golden.rs`                        |        5 | workspace integration (golden IR-emitted Verilog snapshots, banner line stripped)                          |
+| `tests/synth_flow.rs`                               |        7 | workspace integration (Yosys netlist in Icarus vs `ir::exec`; `mimz build` flow; needs the OSS CAD Suite)  |
+| `tests/lab_lessons.rs`                              |        1 | workspace integration (lab content gate, site plan W6)                                                     |
+| `tests/lsp.rs`                                      |        1 | workspace integration (smoke)                                                                              |
+| `tests/morph.rs`                                    |       20 | workspace integration                                                                                      |
+| `tests/packages.rs`                                 |        2 | workspace integration                                                                                      |
+| `tests/self_determined_regression.rs`               |      116 | workspace integration (BUG-19/20/23/24)                                                                    |
+| `tests/showcase.rs`                                 |        6 | workspace integration                                                                                      |
+| `tests/sim.rs`                                      |       17 | workspace integration                                                                                      |
+| `tests/stdlib.rs`                                   |       11 | workspace integration                                                                                      |
+| `tests/test_run.rs`                                 |        9 | workspace integration                                                                                      |
+| `tests/translate.rs`                                |       15 | workspace integration                                                                                      |
+| `tests/wasm_parity.rs`                              |        2 | workspace integration (CLI vs. WASM)                                                                       |
+| **Total**                                           | **1720** |                                                                                                            |
 
 Fixture counts (current): **120** error fixtures (`tests/fixtures/errors/*.mimz`,
 plus a `README.md` and the `e0110_support/` helper folder) · **8** grammar

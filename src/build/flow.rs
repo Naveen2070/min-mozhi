@@ -4,9 +4,39 @@
 use super::toolchain::{Toolchain, needs_noabc};
 use std::path::{Path, PathBuf};
 
+/// Which netlist format Yosys reads: structural Verilog (the default) or its
+/// JSON netlist (`mimz_core::backend::json`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum Netlist {
+    #[default]
+    Verilog,
+    Json,
+}
+
+impl Netlist {
+    /// `verilog` or `json`, as written in `--netlist` and `[build] netlist`.
+    pub fn parse(s: &str) -> Option<Netlist> {
+        match s {
+            "verilog" => Some(Netlist::Verilog),
+            "json" => Some(Netlist::Json),
+            _ => None,
+        }
+    }
+
+    /// The file the netlist is written to in the work folder.
+    pub fn file_name(self) -> &'static str {
+        match self {
+            Netlist::Verilog => "top.v",
+            Netlist::Json => "top.json",
+        }
+    }
+}
+
 pub struct FlowInput<'a> {
     pub top: &'a str,
-    pub verilog: &'a str,
+    /// The netlist text, in `format`.
+    pub netlist: &'a str,
+    pub format: Netlist,
     pub extern_files: &'a [PathBuf],
     pub pcf: &'a str,
     pub device: &'a str,
@@ -39,15 +69,40 @@ pub enum FlowError {
 }
 
 pub fn yosys_script(top: &str, verilog_files: &[PathBuf], noabc: bool) -> String {
-    // Quoted so a path with a space stays one argument.
-    let files: Vec<String> = verilog_files
+    format!(
+        "read_verilog {}; {}",
+        quote_all(verilog_files),
+        synth_steps(top, noabc)
+    )
+}
+
+/// The JSON-netlist flow: the extern modules' companion Verilog (if any) is
+/// read first so the black boxes resolve, then `top.json`.
+pub fn yosys_script_json(top: &str, extern_files: &[PathBuf], noabc: bool) -> String {
+    let externs = if extern_files.is_empty() {
+        String::new()
+    } else {
+        format!("read_verilog {}; ", quote_all(extern_files))
+    };
+    format!(
+        "{externs}read_json \"top.json\"; {}",
+        synth_steps(top, noabc)
+    )
+}
+
+/// Quoted so a path with a space stays one argument.
+fn quote_all(files: &[PathBuf]) -> String {
+    let files: Vec<String> = files
         .iter()
         .map(|p| format!("\"{}\"", p.display()))
         .collect();
+    files.join(" ")
+}
+
+fn synth_steps(top: &str, noabc: bool) -> String {
     let noabc = if noabc { " -noabc" } else { "" };
     format!(
-        "read_verilog {}; synth_ice40{noabc} -top {top} -json synth.json; write_verilog -noattr synth.v; tee -q -o stat.txt stat",
-        files.join(" ")
+        "synth_ice40{noabc} -top {top} -json synth.json; write_verilog -noattr synth.v; tee -q -o stat.txt stat"
     )
 }
 
@@ -135,6 +190,8 @@ pub fn run(tc: &Toolchain, input: &FlowInput) -> Result<FlowReport, FlowError> {
         "yosys.log",
         "nextpnr.log",
         "icepack.log",
+        "top.v",
+        "top.json",
         "synth.json",
         "synth.v",
         "top.asc",
@@ -144,14 +201,20 @@ pub fn run(tc: &Toolchain, input: &FlowInput) -> Result<FlowReport, FlowError> {
     }
     // A failed re-run never leaves a stale bitstream behind.
     let _ = std::fs::remove_file(input.out_bin);
-    std::fs::write(input.work.join("top.v"), input.verilog).map_err(io)?;
+    std::fs::write(input.work.join(input.format.file_name()), input.netlist).map_err(io)?;
     std::fs::write(input.work.join("pins.pcf"), input.pcf).map_err(io)?;
-    let mut files = vec![PathBuf::from("top.v")];
+    let mut files = match input.format {
+        Netlist::Verilog => vec![PathBuf::from("top.v")],
+        Netlist::Json => Vec::new(),
+    };
     for f in input.extern_files {
         files.push(std::path::absolute(f).map_err(io)?);
     }
     let noabc = needs_noabc();
-    let script = yosys_script(input.top, &files, noabc);
+    let script = match input.format {
+        Netlist::Verilog => yosys_script(input.top, &files, noabc),
+        Netlist::Json => yosys_script_json(input.top, &files, noabc),
+    };
     step(
         tc,
         "yosys",
@@ -254,7 +317,8 @@ Info: Max frequency for clock 'clk$a': 11.00 MHz (FAIL at 12.00 MHz)
             &Toolchain { root: None },
             &FlowInput {
                 top: "T",
-                verilog: "",
+                netlist: "",
+                format: Netlist::Verilog,
                 extern_files: &externs,
                 pcf: "",
                 device: "up5k",
@@ -266,6 +330,27 @@ Info: Max frequency for clock 'clk$a': 11.00 MHz (FAIL at 12.00 MHz)
         );
         assert!(matches!(r, Err(FlowError::QuoteInPath(p)) if p.to_string_lossy().contains('"')));
         assert!(!work.exists(), "nothing is created before the check");
+    }
+
+    #[test]
+    fn the_json_script_reads_the_externs_first_then_the_json_netlist() {
+        assert_eq!(
+            yosys_script_json("T", &[PathBuf::from("pll.v")], false),
+            "read_verilog \"pll.v\"; read_json \"top.json\"; synth_ice40 -top T -json synth.json; write_verilog -noattr synth.v; tee -q -o stat.txt stat"
+        );
+        assert!(
+            yosys_script_json("T", &[], true)
+                .starts_with("read_json \"top.json\"; synth_ice40 -noabc -top T")
+        );
+    }
+
+    #[test]
+    fn a_netlist_name_parses_to_its_format_and_file() {
+        assert_eq!(Netlist::parse("json"), Some(Netlist::Json));
+        assert_eq!(Netlist::parse("verilog"), Some(Netlist::Verilog));
+        assert_eq!(Netlist::parse("edif"), None);
+        assert_eq!(Netlist::Json.file_name(), "top.json");
+        assert_eq!(Netlist::default(), Netlist::Verilog);
     }
 
     #[test]

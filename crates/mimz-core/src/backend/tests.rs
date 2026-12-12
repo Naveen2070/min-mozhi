@@ -5,7 +5,7 @@ use crate::ir::failure::{FailureKind, Stage};
 use std::collections::{BTreeMap, HashSet};
 
 /// IR line text -> Verilog.
-fn from_ir(text: &str) -> String {
+pub(super) fn from_ir(text: &str) -> String {
     emit(&crate::ir::parse_line::parse(text).expect("parses")).text
 }
 
@@ -15,7 +15,7 @@ fn from_src(src: &str, top: Option<&str>) -> String {
 }
 
 /// Source -> check -> elaborate (`top`) -> lower -> optimize -> IR.
-fn lowered(src: &str, top: Option<&str>) -> crate::ir::Module {
+pub(super) fn lowered(src: &str, top: Option<&str>) -> crate::ir::Module {
     let file = crate::parser::parse(crate::lexer::lex(src).expect("lexes")).expect("parses");
     crate::checker::check(std::slice::from_ref(&file)).expect("checks clean");
     let design = crate::elaborate::elaborate_project_with_mode(
