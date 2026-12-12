@@ -185,7 +185,8 @@ Synthesis v1 is two phases, both from the same IR (Decision 2026-10-02,
       items: phase 1 plan Task 9
 - [ ] **v1 phase 2:** IR → Yosys JSON netlist (`read_json`), a second
       backend from the same IR (not a conversion of the Verilog); exact
-      bit-for-net mapping, no Verilog width/sign rules in between
+      bit-for-net mapping, no Verilog width/sign rules in between -
+      design 2026-12-12: [`phase-2-yosys-json-backend.md`](phase-2-yosys-json-backend.md)
 - Block RAM needs **no new IR form** (checked 2026-12-12, Yosys 0.33). A
   memory whose read feeds a register (`reg r <- m[raddr]`) already maps to one
   iCE40 `SB_RAM40_4K`: Yosys folds the output register into a synchronous read
