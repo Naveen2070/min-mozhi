@@ -58,26 +58,16 @@ language-feature work, now that Enum Variant Construction has shipped
       sharing one write port, `fn` calls inlined via continuation-splicing
       (including array-typed params, flattened to N per-element scalars, and
       constant/runtime plain-vector bit-select `v[i]`), `extern module`
-      instances → `BlackBox` cells. Still unlowerable, as of 2026-09-08's
-      IR-gaps closure plan (`docs/superpowers/plans/2026-09-08-ir-remaining-gaps.local.md`,
-      full detail in `docs/audit/gaps.md` GAP-1's sub-entries): `min`/`max`/
-      `abs` and `extend` when its argument's unsignedness can't be proven
-      (both trace to `ir::Bits` carrying no signed bit at all in v1;
-      flagged as its own Decision-block-gated follow-up, general signed IR
-      values, not required for this phase's exit criteria); `foreach`/loop
-      unrolling inside a `fn` body or an `on`-block (needs
-      const-var-substitution machinery - architectural, same Decision-block
-      gate as the signed-values item, own dated plan when picked up); a
-      `fn`-body `if`/`return` mux tree (`lower_fn_stmts`'s `FnStmt::If` arm)
-      still sizes literal branches at their own natural width instead of
-      the function's declared return width in some cases (narrow, the same
-      root-cause class as the literal/const-identifier context-sizing fix
-      below, just a third call site that fix didn't reach); a bit-select
-      LValue write (`q[3] <- ...`) is not yet lowered; `??` against a bare
-      bundle-typed `fn` parameter bypasses `elaborate`'s Coalesce
-      elimination and crashes via a separate, pre-existing `Ident`-resolution
-      panic (module-level `??` use is fully eliminated before `ir::lower`
-      ever sees it and is NOT affected).
+      instances → `BlackBox` cells. Nothing
+      in the example corpus is left unlowerable. The gaps this item once
+      listed (`min`/`max`/`abs`/`extend` and signed values, `foreach`/loop
+      unrolling in `fn` bodies, the `fn` `if`/`return` literal sizing,
+      bit-select writes `q[3] <- ...`, `??` on a bundle-typed `fn` parameter)
+      were all closed in 2026-09 (signed `Bits` 2026-09-20, loops 2026-09-22;
+      see `docs/audit/gaps.md` GAP-1 sub-gaps). Checked against the code
+      2026-12-12: `ir::Bits` carries `signed`, and the 293 `ir` unit tests
+      pass. Still open and tracked in gaps.md: the optimizer's known limits,
+      the `mimz ir` failure-report limits, and a few IR Verilog backend limits.
 - [x] IR text format (dumpable, diffable, hand-writable for tests) -
       **✅ DONE 2026-09-04** (`ir/print_line.rs` + `ir/parse_line.rs`, line-based;
       `ir/print_sexpr.rs`, s-expr dump-only) - golden snapshots in
