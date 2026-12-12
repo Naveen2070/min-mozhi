@@ -732,6 +732,25 @@ fn build_rejects_a_zero_config_freq() {
 }
 
 #[test]
+fn build_rejects_an_unknown_netlist_in_the_config() {
+    let dir = project("[build]\nnetlist = \"edif\"\n", BLINK_OUT_ONLY);
+    let (code, err) = build_in(&dir, &[]);
+    assert_eq!(code, Some(1));
+    assert!(
+        err.contains("error:") && err.contains("netlist") && err.contains("= help:"),
+        "{err}"
+    );
+}
+
+#[test]
+fn build_rejects_an_unknown_netlist_flag() {
+    let dir = tempdir_with("blink.mimz", BLINK_OUT_ONLY);
+    let (code, err) = build_in(&dir, &["--netlist", "edif"]);
+    assert_ne!(code, Some(0));
+    assert!(err.contains("netlist") && err.contains("verilog"), "{err}");
+}
+
+#[test]
 fn build_shows_the_source_name_of_an_unpinned_tamil_port() {
     let dir = tempdir_with(
         "blink.mimz",

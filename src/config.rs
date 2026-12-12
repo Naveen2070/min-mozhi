@@ -69,6 +69,8 @@ pub struct BuildConfig {
     pub toolchain: Option<String>,
     /// Clock target for nextpnr, in MHz (default: the board's, else 12).
     pub freq: Option<u32>,
+    /// Netlist format Yosys reads: `verilog` (default) or `json`.
+    pub netlist: Option<String>,
 }
 
 /// `[compile]` — defaults for the compile subcommand.
@@ -197,8 +199,15 @@ mod tests {
                 pcf: Some("p.pcf".into()),
                 toolchain: Some("C:/oss-cad-suite".into()),
                 freq: Some(24),
+                netlist: None,
             }
         );
+    }
+
+    #[test]
+    fn config_parses_the_netlist_choice() {
+        let c: Config = toml::from_str("[build]\nnetlist = \"json\"\n").unwrap();
+        assert_eq!(c.build.netlist.as_deref(), Some("json"));
     }
 
     #[test]

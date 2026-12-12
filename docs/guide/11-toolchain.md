@@ -159,7 +159,13 @@ mimz build examples/english/blinker.mimz --board icebreaker --pcf pins.pcf
 mimz build design.mimz --board icebreaker --param LIMIT=6000000
 mimz build design.mimz --pcf pins.pcf --freq 24 -o out/design.bin
 mimz build top.mimz --board icebreaker --extern-src vendor/pll.v
+mimz build design.mimz --board icebreaker --netlist json
 ```
+
+`--netlist json` hands Yosys the IR as a JSON netlist (`read_json`) instead of
+structural Verilog. The two give the same hardware; the JSON form spells every
+width and sign as an explicit bit list, so it is a second, independent route
+from the IR to Yosys. The default stays `verilog`.
 
 ### Pins
 
@@ -458,6 +464,7 @@ board = "icebreaker"    # default --board
 pcf = "pins.pcf"        # default --pcf (relative to this file)
 toolchain = "C:/oss-cad-suite"  # OSS CAD Suite root (MIMZ_OSS_CAD wins)
 freq = 12               # default --freq, in MHz
+netlist = "verilog"     # default --netlist: verilog | json
 ```
 
 Relative paths in `[build]` (and `[compile] verilog_files`) are read from the

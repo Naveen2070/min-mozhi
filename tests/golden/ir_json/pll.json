@@ -1,0 +1,18 @@
+{
+  "modules": {
+    "ExternDemo": {
+      "attributes": {
+        "top": "00000000000000000000000000000001"
+      },
+      "ports": {
+        "sysclk": {"direction": "input", "bits": [2]},
+        "fast_clk": {"direction": "output", "bits": [3]},
+        "pll_ok": {"direction": "output", "bits": [4]}
+      },
+      "cells": {
+        "$u0": {"hide_name": 0, "type": "Pll", "parameters": {"MULT": 4}, "attributes": {}, "port_directions": {"clk_in": "input", "clk_out": "output", "locked": "output"}, "connections": {"clk_in": [2], "clk_out": [3], "locked": [4]}}
+      },
+      "netnames": {}
+    }
+  }
+}

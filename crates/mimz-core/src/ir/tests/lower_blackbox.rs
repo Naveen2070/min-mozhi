@@ -237,3 +237,27 @@ fn an_extern_without_an_alias_is_not_aliased() {
         format!("extern module Pll {{\n  clock clk_in\n  out clk_out: bit\n}}\n\n{ALIAS_DEMO}");
     assert!(!aliased_flag(&src));
 }
+
+/// `Design::unknown_signals` is a `HashSet`; each new set iterates in its own
+/// order. Lowering must not let that reach the net numbers, so lower freshly
+/// built designs (a reused set would always give one order).
+#[test]
+fn net_numbering_does_not_depend_on_hash_order() {
+    let lowered = || {
+        let mut design = pll_design();
+        design.unknown_signals.insert("u_locked".to_string());
+        design.wires.push(Signal {
+            name: "u_locked".into(),
+            width: w(1),
+        });
+        lower(&design)
+            .nets
+            .iter()
+            .map(|n| n.name.clone())
+            .collect::<Vec<_>>()
+    };
+    let first = lowered();
+    for _ in 0..60 {
+        assert_eq!(first, lowered(), "net numbering changed between runs");
+    }
+}

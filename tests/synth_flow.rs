@@ -133,7 +133,6 @@ fn synthesized_netlists_match_ir_exec() {
     for (file, top, params, reset) in SUBSET {
         let m = lower(file, top, params);
         let e = mimz_core::backend::verilog::emit(&m);
-        let work = synthesize(&tc, &e, &format!("{file}:{top}"));
         let mut stim = stimulus(&m, 8);
         reset_once(&mut stim, *reset);
         if *top == "RamReg" {
@@ -150,20 +149,32 @@ fn synthesized_netlists_match_ir_exec() {
             _ => {}
         }
         let tb = testbench(&e, &clock_ports(&m), &stim);
-        let got = icarus_trace(
-            &run_iverilog(
-                &iv,
-                &format!("{top}_synth"),
-                &[work.join("synth.v"), cells.clone()],
-                &tb,
-                &["-g2012", "-DNO_ICE40_DEFAULT_ASSIGNMENTS"],
-            ),
-            &e,
-        );
+        // The same design through both netlist formats: Verilog (`read_verilog`)
+        // and Yosys JSON (`read_json`). Each must match `ir::exec`.
+        let j = mimz_core::backend::json::emit(&m);
         assert_eq!(
-            got, want,
-            "{file}:{top}: synthesized netlist differs from ir::exec"
+            j.ports, e.ports,
+            "{file}:{top}: one PCF must fit both netlists"
         );
+        for (flow, work) in [
+            ("verilog", synthesize(&tc, &e, &format!("{file}:{top}"))),
+            ("json", synthesize_json(&tc, &j, &format!("{file}:{top}"))),
+        ] {
+            let got = icarus_trace(
+                &run_iverilog(
+                    &iv,
+                    &format!("{top}_{flow}_synth"),
+                    &[work.join("synth.v"), cells.clone()],
+                    &tb,
+                    &["-g2012", "-DNO_ICE40_DEFAULT_ASSIGNMENTS"],
+                ),
+                &e,
+            );
+            assert_eq!(
+                got, want,
+                "{file}:{top}: {flow}-flow synthesized netlist differs from ir::exec"
+            );
+        }
     }
 }
 
@@ -241,30 +252,76 @@ fn a_registered_read_maps_to_block_ram_and_a_combinational_read_does_not() {
     let Some(tc) = support::require_yosys() else {
         return;
     };
-    let build = |file: &str, top: &str| {
-        let m = lower(file, top, &[]);
-        let e = mimz_core::backend::verilog::emit(&m);
-        synthesize(&tc, &e, &format!("{top}_resources"))
-    };
-    let reg = build("tests/fixtures/build/ram_registered_read.mimz", "RamReg");
-    assert_eq!(count_cells(&reg, "SB_RAM40_4K"), 1, "registered read");
-    // Block RAM holds the 2048 bits, so the flip-flop count stays far below
-    // that (about 30 here: the write port and its bypass).
-    let ffs = count_cells(&reg, "SB_DFF")
-        + count_cells(&reg, "SB_DFFE")
-        + count_cells(&reg, "SB_DFFSR")
-        + count_cells(&reg, "SB_DFFESR");
-    assert!(ffs < 100, "registered read used {ffs} flip-flops");
+    // Both netlist formats must reach the same resources.
+    for json in [false, true] {
+        let flow = if json { "json" } else { "verilog" };
+        let build = |file: &str, top: &str| {
+            let m = lower(file, top, &[]);
+            let label = format!("{top}_{flow}_resources");
+            if json {
+                synthesize_json(&tc, &mimz_core::backend::json::emit(&m), &label)
+            } else {
+                synthesize(&tc, &mimz_core::backend::verilog::emit(&m), &label)
+            }
+        };
+        let reg = build("tests/fixtures/build/ram_registered_read.mimz", "RamReg");
+        assert_eq!(
+            count_cells(&reg, "SB_RAM40_4K"),
+            1,
+            "{flow}: registered read"
+        );
+        // Block RAM holds the 2048 bits, so the flip-flop count stays far below
+        // that (about 30 here: the write port and its bypass).
+        let ffs = count_cells(&reg, "SB_DFF")
+            + count_cells(&reg, "SB_DFFE")
+            + count_cells(&reg, "SB_DFFSR")
+            + count_cells(&reg, "SB_DFFESR");
+        assert!(ffs < 100, "{flow}: registered read used {ffs} flip-flops");
 
-    let comb = build(
-        "tests/fixtures/build/ram_combinational_read.mimz",
-        "RamComb",
-    );
-    assert_eq!(count_cells(&comb, "SB_RAM40_4K"), 0, "combinational read");
+        let comb = build(
+            "tests/fixtures/build/ram_combinational_read.mimz",
+            "RamComb",
+        );
+        assert_eq!(
+            count_cells(&comb, "SB_RAM40_4K"),
+            0,
+            "{flow}: combinational read"
+        );
+        assert!(
+            count_cells(&comb, "SB_DFFE") >= 2048,
+            "{flow}: combinational read should be built from flip-flops"
+        );
+    }
+}
+
+/// Like [`synthesize`], but the netlist is the Yosys JSON one (`read_json`).
+fn synthesize_json(tc: &mimz::build::toolchain::Toolchain, e: &Emitted, label: &str) -> Scratch {
+    let work = scratch(&format!("synthjson_{}", file_safe(label)));
+    std::fs::write(work.join("top.json"), &e.text).unwrap();
+    let noabc = if mimz::build::toolchain::needs_noabc() {
+        " -noabc"
+    } else {
+        ""
+    };
+    let out = tc
+        .command("yosys")
+        .current_dir(&*work)
+        .args([
+            "-q",
+            "-p",
+            &format!(
+                "read_json top.json; synth_ice40{noabc} -top {}; write_verilog -noattr synth.v",
+                e.top
+            ),
+        ])
+        .output()
+        .unwrap();
     assert!(
-        count_cells(&comb, "SB_DFFE") >= 2048,
-        "combinational read should be built from flip-flops"
+        out.status.success(),
+        "{label}: yosys (json) failed\n{}",
+        String::from_utf8_lossy(&out.stderr)
     );
+    work
 }
 
 /// `ir::exec` has no notion of time between edges, so an asynchronous reset's
@@ -320,6 +377,39 @@ fn build_blinker(dir: &std::path::Path) -> std::process::Output {
         "-o",
         dir.join("out.bin").to_str().unwrap(),
     ])
+}
+
+/// The JSON netlist flow end to end: `--netlist json` writes `top.json` (no
+/// `top.v`), Yosys reads it with `read_json`, and nextpnr/icepack finish.
+#[test]
+fn mimz_build_with_the_json_netlist_produces_a_bitstream() {
+    if support::require_yosys().is_none() {
+        return;
+    }
+    let dir = scratch("blinker_json");
+    let src = support::repo().join("examples/english/blinker.mimz");
+    let pcf = support::repo().join("tests/fixtures/build/blinker.pcf");
+    let out = build(&[
+        src.to_str().unwrap(),
+        "--board",
+        "icebreaker",
+        "--pcf",
+        pcf.to_str().unwrap(),
+        "--netlist",
+        "json",
+        "--work",
+        dir.join("work").to_str().unwrap(),
+        "-o",
+        dir.join("out.bin").to_str().unwrap(),
+    ]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(std::fs::metadata(dir.join("out.bin")).unwrap().len() > 1000);
+    assert!(dir.join("work").join("top.json").is_file());
+    assert!(!dir.join("work").join("top.v").exists());
 }
 
 #[test]
