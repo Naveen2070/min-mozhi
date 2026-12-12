@@ -406,8 +406,8 @@ enum Cmd {
         /// Clock target for nextpnr in MHz (default: the board's, else 12)
         #[arg(long, value_parser = clap::value_parser!(u32).range(1..))]
         freq: Option<u32>,
-        /// Netlist Yosys reads: `verilog` (default) or `json` (the IR's Yosys
-        /// JSON backend); overrides `[build] netlist`
+        /// Netlist Yosys reads: `json` (default, the IR's Yosys JSON backend)
+        /// or `verilog` (structural Verilog); overrides `[build] netlist`
         #[arg(long, value_parser = ["verilog", "json"])]
         netlist: Option<String>,
         /// Companion Verilog file for an `extern module` (repeatable; unions

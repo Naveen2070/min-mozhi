@@ -172,6 +172,10 @@ $env:MIMZ_OSS_CAD='C:\oss-cad-suite'; $env:REQUIRE_YOSYS=1; $env:REQUIRE_IVERILO
 cargo test --test synth_flow
 ```
 
+`tests/ir_json_crosscheck.rs` synthesizes every example through both netlist
+formats (JSON, the default, and Verilog) and compares the Icarus traces. It
+takes about five minutes, so it runs only with `MIMZ_CROSSCHECK=1` (CI sets it).
+
 The tests pass `mimz build --work <temp dir>`, so nothing is written inside the
 repository (the default work folder is `<source dir>/build/<top>/`). In CI the
 `synth` job runs them on Linux with the pinned suite and `REQUIRE_YOSYS=1`,
