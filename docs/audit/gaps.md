@@ -1931,6 +1931,11 @@ and are listed for the record:
   `emit_verilog::translit::romanize`, like the AST emitter. Pinned by
   `an_extern_with_tamil_names_matches_the_ast_emitter`.
 
+Not a limit (checked 2026-12-12, Yosys 0.33): block RAM. A memory read through
+a register already maps to an iCE40 `SB_RAM40_4K`; only a combinational read
+becomes flip-flops. Pinned by `tests/synth_flow.rs`. The earlier "needs a
+registered-read form in the IR" note was wrong.
+
 Open:
 
 - ~~**Alias detection by name only.**~~ **FIXED 2026-10-05** (Task 9 batch A).
@@ -2247,7 +2252,6 @@ But **every oracle compares simulator vs. Verilog.** There is no oracle assertin
 2. **Position-aware generation.** Extend the fuzzer (and add a static matrix to
    `tests/self_determined_regression.rs`) placing every `Builtin` and every
    operator into each of the five self-determined positions:
-
    - concat member
    - replication body
    - replication count

@@ -26,9 +26,10 @@ pub struct Emitted {
     pub ports: Vec<(String, String, u32, Dir)>,
 }
 
-/// Deepest memory emitted as a Verilog array. v1 builds memory from logic
-/// (no block RAM), so anything deeper cannot fit an iCE40 and would only make
-/// Yosys unroll a huge init loop before nextpnr runs out of cells.
+/// Deepest memory emitted as a Verilog array. Anything deeper cannot fit an
+/// iCE40 (a combinational read is built from logic; even a registered read
+/// that maps to block RAM tops out far lower) and would only make Yosys unroll
+/// a huge init loop before nextpnr runs out of cells.
 const MAX_MEM_DEPTH: u128 = 1 << 16;
 
 /// Emits a validated, flat `module` as one Verilog-2005 module. An

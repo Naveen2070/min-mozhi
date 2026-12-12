@@ -22,9 +22,9 @@ this page is the human ledger).
 > (2026-07-10 - 2026-07-11) after the workspace split landed; fixed by
 > adding `--workspace` to its clippy/test/doc/build steps.
 
-**1687 tests** as of 2026-10-06 (`cargo test --workspace`; the count is
+**1688 tests** as of 2026-12-12 (`cargo test --workspace`; the count is
 re-derived from source by `tests/docs_sync.rs`, so this page must track it —
-+6 from the final-review minors (Task 10): `tests/cli.rs`'s `build_reports_two_pins_for_one_port`; `src/build/pins.rs`'s `two_different_pins_for_one_port_are_a_conflict` and `the_same_pin_written_twice_is_not_a_conflict`; `src/commands/build.rs`'s `the_missing_tool_help_matches_where_the_tools_were_looked_for`; `crates/mimz-core/src/backend/tests.rs`'s `project_names_spell_top_level_ports_like_the_ast_emitter` and `a_memory_too_deep_for_logic_is_a_limitation`. Previously, as of 2026-10-06 at 1681: +3 from the final branch review (I1/I2): `tests/cli.rs`'s
++1 from the block-RAM pin: `tests/synth_flow.rs`'s `a_registered_read_maps_to_block_ram_and_a_combinational_read_does_not` (skips without the OSS CAD Suite); `RamReg` also joins the Icarus equivalence set, no new test. Previously, as of 2026-10-06 at 1687: +6 from the final-review minors (Task 10): `tests/cli.rs`'s `build_reports_two_pins_for_one_port`; `src/build/pins.rs`'s `two_different_pins_for_one_port_are_a_conflict` and `the_same_pin_written_twice_is_not_a_conflict`; `src/commands/build.rs`'s `the_missing_tool_help_matches_where_the_tools_were_looked_for`; `crates/mimz-core/src/backend/tests.rs`'s `project_names_spell_top_level_ports_like_the_ast_emitter` and `a_memory_too_deep_for_logic_is_a_limitation`. Previously, as of 2026-10-06 at 1681: +3 from the final branch review (I1/I2): `tests/cli.rs`'s
 `build_explains_a_pcf_line_that_names_a_whole_vector_port`;
 `src/commands/build.rs`'s `a_pcf_name_that_is_a_port_but_not_a_pin_gets_a_bit_hint`
 and `the_target_line_names_the_chip_even_without_a_board`. Previously, as of
@@ -482,7 +482,7 @@ against a bare bundle-typed `fn` parameter inside that fn's own body
 | `tests/ir_validation.rs`                            |        6 | workspace integration (IR validation-rejection corpus)                                                    |
 | `tests/ir_verilog_diff.rs`                          |        1 | workspace integration (IR-emitted Verilog in Icarus vs `ir::exec`, every corpus module; skip list pinned) |
 | `tests/ir_verilog_golden.rs`                        |        5 | workspace integration (golden IR-emitted Verilog snapshots, banner line stripped)                         |
-| `tests/synth_flow.rs`                               |        5 | workspace integration (Yosys netlist in Icarus vs `ir::exec`; `mimz build` flow; needs the OSS CAD Suite) |
+| `tests/synth_flow.rs`                               |        6 | workspace integration (Yosys netlist in Icarus vs `ir::exec`; `mimz build` flow; needs the OSS CAD Suite) |
 | `tests/lab_lessons.rs`                              |        1 | workspace integration (lab content gate, site plan W6)                                                    |
 | `tests/lsp.rs`                                      |        1 | workspace integration (smoke)                                                                             |
 | `tests/morph.rs`                                    |       20 | workspace integration                                                                                     |
@@ -494,7 +494,7 @@ against a bare bundle-typed `fn` parameter inside that fn's own body
 | `tests/test_run.rs`                                 |        9 | workspace integration                                                                                     |
 | `tests/translate.rs`                                |       15 | workspace integration                                                                                     |
 | `tests/wasm_parity.rs`                              |        2 | workspace integration (CLI vs. WASM)                                                                      |
-| **Total**                                           | **1687** |                                                                                                           |
+| **Total**                                           | **1688** |                                                                                                           |
 
 Fixture counts (current): **120** error fixtures (`tests/fixtures/errors/*.mimz`,
 plus a `README.md` and the `e0110_support/` helper folder) · **8** grammar

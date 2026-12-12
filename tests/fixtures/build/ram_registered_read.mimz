@@ -1,0 +1,26 @@
+// Fixture: a 256 x 8 RAM with a REGISTERED read (`r <- m[raddr]`). Yosys folds
+// the output register into a synchronous read port and maps the memory to one
+// iCE40 block RAM (SB_RAM40_4K). Pinned by `tests/synth_flow.rs`.
+
+module RamReg {
+  clock clk
+  reset rst
+
+  in  we: bit
+  in  waddr: bits[8]
+  in  wdata: bits[8]
+  in  raddr: bits[8]
+  out rdata: bits[8]
+
+  mem m: bits[8][256] = 0
+  reg r: bits[8] = 0
+
+  on rise(clk) {
+    if we {
+      m[waddr] <- wdata
+    }
+    r <- m[raddr]
+  }
+
+  rdata = r
+}
