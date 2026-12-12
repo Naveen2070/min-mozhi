@@ -159,13 +159,15 @@ mimz build examples/english/blinker.mimz --board icebreaker --pcf pins.pcf
 mimz build design.mimz --board icebreaker --param LIMIT=6000000
 mimz build design.mimz --pcf pins.pcf --freq 24 -o out/design.bin
 mimz build top.mimz --board icebreaker --extern-src vendor/pll.v
-mimz build design.mimz --board icebreaker --netlist json
+mimz build design.mimz --board icebreaker --netlist verilog
 ```
 
-`--netlist json` hands Yosys the IR as a JSON netlist (`read_json`) instead of
-structural Verilog. The two give the same hardware; the JSON form spells every
-width and sign as an explicit bit list, so it is a second, independent route
-from the IR to Yosys. The default stays `verilog`.
+By default `mimz build` hands Yosys the IR as a JSON netlist (`read_json`).
+`--netlist verilog` (or `netlist = "verilog"` under `[build]`) goes through
+structural Verilog instead. The two give the same hardware: a test simulates
+both synthesized netlists of every example and they agree. The JSON form spells
+every width and sign as an explicit bit list, so no Verilog width rule can
+change its meaning.
 
 ### Pins
 
@@ -220,7 +222,7 @@ work folder: design/build/Blinker
 
 - The bitstream goes to `<top>.bin` next to the source, or `-o <path>`.
 - The work folder (`<source dir>/build/<top>/`, or `--work <dir>`) holds the
-  emitted Verilog (`top.v`), the pin file nextpnr used (`pins.pcf`), the
+  emitted netlist (`top.json`, or `top.v` with `--netlist verilog`), the pin file nextpnr used (`pins.pcf`), the
   synthesized netlist and every tool's log. Each build overwrites it.
 - The frequency line is nextpnr's result after routing: the fastest clock the
   placed design can run at, and whether it meets the target (`--freq`, else
@@ -464,7 +466,7 @@ board = "icebreaker"    # default --board
 pcf = "pins.pcf"        # default --pcf (relative to this file)
 toolchain = "C:/oss-cad-suite"  # OSS CAD Suite root (MIMZ_OSS_CAD wins)
 freq = 12               # default --freq, in MHz
-netlist = "verilog"     # default --netlist: verilog | json
+netlist = "json"        # default --netlist: json | verilog
 ```
 
 Relative paths in `[build]` (and `[compile] verilog_files`) are read from the

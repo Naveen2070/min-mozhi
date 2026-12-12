@@ -4,12 +4,13 @@
 use super::toolchain::{Toolchain, needs_noabc};
 use std::path::{Path, PathBuf};
 
-/// Which netlist format Yosys reads: structural Verilog (the default) or its
-/// JSON netlist (`mimz_core::backend::json`).
+/// Which netlist format Yosys reads: its JSON netlist
+/// (`mimz_core::backend::json`, the default since 2026-12-12) or structural
+/// Verilog.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Netlist {
-    #[default]
     Verilog,
+    #[default]
     Json,
 }
 
@@ -350,7 +351,7 @@ Info: Max frequency for clock 'clk$a': 11.00 MHz (FAIL at 12.00 MHz)
         assert_eq!(Netlist::parse("verilog"), Some(Netlist::Verilog));
         assert_eq!(Netlist::parse("edif"), None);
         assert_eq!(Netlist::Json.file_name(), "top.json");
-        assert_eq!(Netlist::default(), Netlist::Verilog);
+        assert_eq!(Netlist::default(), Netlist::Json);
     }
 
     #[test]

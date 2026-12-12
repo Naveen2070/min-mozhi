@@ -145,6 +145,15 @@ jobs:
           REQUIRE_YOSYS: "1"
           REQUIRE_IVERILOG: "1"
 
+      - name: JSON vs Verilog netlist cross-check (whole corpus)
+        # JSON is the default netlist; this keeps it equal to the Verilog
+        # route on every example (about five minutes).
+        run: cargo test --test ir_json_crosscheck
+        env:
+          REQUIRE_YOSYS: "1"
+          REQUIRE_IVERILOG: "1"
+          MIMZ_CROSSCHECK: "1"
+
   bench:
     name: mimz-bench correctness gate
     runs-on: ubuntu-latest

@@ -362,46 +362,44 @@ fn build(args: &[&str]) -> std::process::Output {
     support::mimz().arg("build").args(args).output().unwrap()
 }
 
-/// Blinker + iCEBreaker + the fixture PCF, into `dir` (work folder and bin).
+/// Blinker + iCEBreaker + the fixture PCF, into `dir` (work folder and bin),
+/// with the default netlist.
 fn build_blinker(dir: &std::path::Path) -> std::process::Output {
-    let src = support::repo().join("examples/english/blinker.mimz");
-    let pcf = support::repo().join("tests/fixtures/build/blinker.pcf");
-    build(&[
-        src.to_str().unwrap(),
-        "--board",
-        "icebreaker",
-        "--pcf",
-        pcf.to_str().unwrap(),
-        "--work",
-        dir.join("work").to_str().unwrap(),
-        "-o",
-        dir.join("out.bin").to_str().unwrap(),
-    ])
+    build_blinker_with(dir, &[])
 }
 
-/// The JSON netlist flow end to end: `--netlist json` writes `top.json` (no
-/// `top.v`), Yosys reads it with `read_json`, and nextpnr/icepack finish.
+fn build_blinker_with(dir: &std::path::Path, extra: &[&str]) -> std::process::Output {
+    let src = support::repo().join("examples/english/blinker.mimz");
+    let pcf = support::repo().join("tests/fixtures/build/blinker.pcf");
+    build(
+        &[
+            src.to_str().unwrap(),
+            "--board",
+            "icebreaker",
+            "--pcf",
+            pcf.to_str().unwrap(),
+            "--work",
+            dir.join("work").to_str().unwrap(),
+            "-o",
+            dir.join("out.bin").to_str().unwrap(),
+        ]
+        .iter()
+        .chain(extra)
+        .copied()
+        .collect::<Vec<_>>(),
+    )
+}
+
+/// The JSON netlist flow end to end (the default, and `--netlist json`): writes
+/// `top.json` (no `top.v`), Yosys reads it with `read_json`, and nextpnr/icepack finish.
 #[test]
 fn mimz_build_with_the_json_netlist_produces_a_bitstream() {
     if support::require_yosys().is_none() {
         return;
     }
+    // No `--netlist`: JSON is the default.
     let dir = scratch("blinker_json");
-    let src = support::repo().join("examples/english/blinker.mimz");
-    let pcf = support::repo().join("tests/fixtures/build/blinker.pcf");
-    let out = build(&[
-        src.to_str().unwrap(),
-        "--board",
-        "icebreaker",
-        "--pcf",
-        pcf.to_str().unwrap(),
-        "--netlist",
-        "json",
-        "--work",
-        dir.join("work").to_str().unwrap(),
-        "-o",
-        dir.join("out.bin").to_str().unwrap(),
-    ]);
+    let out = build_blinker(&dir);
     assert!(
         out.status.success(),
         "{}",
@@ -418,13 +416,14 @@ fn mimz_build_produces_a_bitstream() {
         return;
     }
     let dir = scratch("blinker");
-    let out = build_blinker(&dir);
+    let out = build_blinker_with(&dir, &["--netlist", "verilog"]);
     assert!(
         out.status.success(),
         "{}",
         String::from_utf8_lossy(&out.stderr)
     );
     assert!(std::fs::metadata(dir.join("out.bin")).unwrap().len() > 1000);
+    assert!(!dir.join("work").join("top.json").exists());
     // `--work` is honoured: logs and Verilog land there, not next to the source.
     assert!(dir.join("work").join("yosys.log").is_file());
     assert!(dir.join("work").join("top.v").is_file());
