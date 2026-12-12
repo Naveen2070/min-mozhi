@@ -1,6 +1,6 @@
 # Phase 2 - Yosys JSON backend (synthesis v1, phase 2)
 
-> Status: ✅ built 2026-12-12 (opt-in; Verilog stays the default). Part of [`phase-2-ir-synthesis.md`](phase-2-ir-synthesis.md)
+> Status: ✅ built 2026-12-12 (default netlist since 2026-12-12; `--netlist verilog` remains). Part of [`phase-2-ir-synthesis.md`](phase-2-ir-synthesis.md)
 > "Synthesis path". The IR contract is [`spec/07-ir.md`](../../spec/07-ir.md).
 
 ## Goal
@@ -23,8 +23,9 @@ Yosys JSON netlist that Yosys reads with `read_json`. It sits beside
 
 ## Non-goals
 
-- Replacing the Verilog backend. `mimz build` keeps Verilog as the default; JSON
-  is opt-in until it has matched Verilog on the whole corpus.
+- Removing the Verilog backend. It stays as `--netlist verilog` and is the
+  oracle the JSON backend is cross-checked against. JSON became the default
+  once it matched Verilog on the whole corpus (part 4).
 - Any change to the IR. Everything below is a mapping of existing cells.
 - Timing constraints, other FPGA families, SystemVerilog.
 
@@ -136,10 +137,11 @@ resolve. Diagnostics reuse the E150x family; no new codes expected.
 - [x] `BlackBox` and `extern` parameters
 - [x] `mimz build --netlist json` and `[build] netlist`
 - [x] Tests 1 to 6 above; docs (guide 11, architecture, spec/07, test map)
-- [ ] Decide whether JSON becomes the default. Not yet: the Icarus equivalence
-      check (part 3) runs on the 8-design subset `synth_flow.rs` uses, and
-      part 4 (a cross-check on every corpus module) is not built. Part 2 (Yosys
-      reads and `check -assert`s every corpus module) is.
+- [x] Part 4: `tests/ir_json_crosscheck.rs` synthesizes every corpus module
+      (without black boxes, over 200) through both flows and compares Icarus
+      traces and ports. Takes about 5 minutes, so it is opt-in locally
+      (`MIMZ_CROSSCHECK=1`) and runs in CI.
+- [x] JSON becomes the default netlist (2026-12-12).
 
 ## What building it found
 
