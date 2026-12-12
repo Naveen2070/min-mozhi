@@ -46,9 +46,11 @@ language-feature work, now that Enum Variant Construction has shipped
       `NetId`/`Bits` (LSB-first), 30 `CellKind` variants (arithmetic/logic/compare/
       mux/concat/slice/`Dff`/`Mem`/`BlackBox`/`Const`), `Module::signals` for
       named-net lookup. Contract written up as `spec/07-ir.md` (2026-10-02),
-      which also records a synthesis blocker found while writing it:
-      `elaborate` drops `async reset`'s async marker, so the IR models every
-      reset as synchronous (spec/07 section 3.6)
+      which also recorded a synthesis blocker found while writing it
+      (`elaborate` dropped `async reset`'s marker, so every reset was
+      synchronous); **resolved 2026-10-02** by the `Adff` cell kind (spec/07
+      v0.2, section 3.5; `docs/audit/gaps.md` GAP-1 sub-gap). The remaining
+      reset limits are in spec/07 section 3.6
 - [x] AST → IR lowering (enums encoded, match → mux trees, regs → FF cells) -
       **✅ DONE 2026-09-04, extended through 2026-09-08** (`ir/lower.rs`) -
       consumes the promoted `elaborate::Design`; registers → `Dff`, memories →
