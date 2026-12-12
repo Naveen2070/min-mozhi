@@ -489,7 +489,6 @@ wire k3: bits[8] = 161                // decimal - must fit the target width
 - An unsized literal adapts to the context width if it fits; otherwise it is a
   compile error (never a silent wrap).
 - **Arithmetic / reduction built-ins** (added v0.2.7):
-
   - `min(a, b)` / `max(a, b)` take two operands of the same width (a literal
     adapts to the sized side, like a comparison) and return that type.
   - `abs(x)` takes a `signed[N]` and returns `signed[N+1]` (room for `abs(MIN)`).
@@ -516,7 +515,6 @@ wire k3: bits[8] = 161                // decimal - must fit the target width
   exactly where a constant is - a width `bits[clog2(DEPTH)]`, a `const`, a
   `repeat` bound - and is a compile error (E0407) in a runtime value position
   (assign it to a `const` first).
-
   - `clog2(1)` = `clog2(2)` = 1, `clog2(3)` = `clog2(4)` = 2, `clog2(8)` = 3,
     `clog2(9)` = 4. The argument must const-evaluate to `>= 1` (E0202 otherwise).
   - Min-Mozhi has no zero-width signal (`bits[0]` does not exist), so `clog2`
@@ -717,6 +715,11 @@ module RegFile {
   rdata = m[raddr]            // combinational, indexed read
 }
 ```
+
+> **Hardware note.** `rdata = m[raddr]` is a combinational read: on an FPGA it
+> is built from flip-flops and LUTs. To get block RAM, register the read
+> (`reg r` and `r <- m[raddr]` in the `on` block); see
+> [`docs/guide/11-toolchain.md`](../docs/guide/11-toolchain.md).
 
 A `mem` is an **addressable memory** - `DEPTH` cells, each of an element type
 (`bit` / `bits[W]` / `signed[W]`), declared `mem name: <element>[DEPTH] = init`.

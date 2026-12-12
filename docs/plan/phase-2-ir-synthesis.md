@@ -186,15 +186,21 @@ Synthesis v1 is two phases, both from the same IR (Decision 2026-10-02,
 - [ ] **v1 phase 2:** IR → Yosys JSON netlist (`read_json`), a second
       backend from the same IR (not a conversion of the Verilog); exact
       bit-for-net mapping, no Verilog width/sign rules in between
-- Known limit for both: the IR's memory read is combinational, so Yosys
-  builds memories from flip-flops, not iCE40 block RAM. Block RAM needs a
-  registered-read form in the IR (later item).
+- Block RAM needs **no new IR form** (checked 2026-12-12, Yosys 0.33). A
+  memory whose read feeds a register (`reg r <- m[raddr]`) already maps to one
+  iCE40 `SB_RAM40_4K`: Yosys folds the output register into a synchronous read
+  port. Only a combinational read (`rdata = m[raddr]`) is built from
+  flip-flops (a 256 x 8 RAM: 2048 flip-flops + 1880 LUTs, against 1 block RAM
+  - about 27 flip-flops + 15 LUTs). The flip-flops left beside the block RAM
+    are Yosys's own write-port handling: hand-written Verilog gives the same
+    count. Pinned by `tests/synth_flow.rs`
+    (`a_registered_read_maps_to_block_ram_and_a_combinational_read_does_not`,
+    and `RamReg` in the Icarus equivalence set).
 - Design: `docs/superpowers/specs/2026-10-02-synthesis-v1-design.local.md`
   (`mimz build --board icebreaker`, PCF + board presets, toolchain from
   PATH or a suite root, verified by IR-Verilog and post-synthesis
   simulation against `ir::exec`).
-- **Non-goals for v1:** block RAM inference (needs a registered-read form
-  in the IR); timing constraints beyond `--freq`; FPGA families other than
+- **Non-goals for v1:** timing constraints beyond `--freq`; FPGA families other than
   iCE40; flashing a board (`iceprog`, for when a board arrives); moving
   `mimz compile` onto the IR; source locations in multi-file projects;
   fixing BUG-77/78/79. **Known difference (BUG-79):** in hierarchical
