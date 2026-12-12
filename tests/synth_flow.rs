@@ -43,6 +43,14 @@ const SUBSET: &[Case] = &[
         &[],
         Some("rst"),
     ),
+    // A registered read: Yosys maps it to a block RAM, whose cell model must
+    // still match `ir::exec` (read-before-write, power-on init 0).
+    (
+        "tests/fixtures/build/ram_registered_read.mimz",
+        "RamReg",
+        &[],
+        Some("rst"),
+    ),
 ];
 
 /// The shared `stimulus` drives a 1-bit reset 1,0,1,0..., so a counter never
@@ -61,6 +69,26 @@ fn reset_once(stim: &mut [Vec<(String, u128)>], reset: Option<&str>) {
     // A misspelled reset name would silently leave the entry free-running on
     // the 1,0,1,0 reset again.
     assert!(found, "reset port `{r}` is not an input of this module");
+}
+
+/// Make `RamReg` observable: write every tick (`we` high) and read, from the
+/// next tick on, the address written the tick before. The shared pseudo-random
+/// stimulus reads addresses nothing ever wrote, so `rdata` would stay at the
+/// init value and the comparison would prove nothing.
+fn read_back_previous_write(stim: &mut [Vec<(String, u128)>]) {
+    let get = |tick: &[(String, u128)], n: &str| tick.iter().find(|(k, _)| k == n).unwrap().1;
+    let mut prev = 0;
+    for tick in stim.iter_mut() {
+        let waddr = get(tick, "waddr");
+        for (n, v) in tick.iter_mut() {
+            match n.as_str() {
+                "we" => *v = 1,
+                "raddr" => *v = prev,
+                _ => {}
+            }
+        }
+        prev = waddr;
+    }
 }
 
 /// Distinct values `port` takes over a trace.
@@ -108,6 +136,9 @@ fn synthesized_netlists_match_ir_exec() {
         let work = synthesize(&tc, &e, &format!("{file}:{top}"));
         let mut stim = stimulus(&m, 8);
         reset_once(&mut stim, *reset);
+        if *top == "RamReg" {
+            read_back_previous_write(&mut stim);
+        }
         let want = exec_trace(&m, &stim);
         // Not vacuous: the oracle's outputs must actually move.
         match *top {
@@ -115,6 +146,7 @@ fn synthesized_netlists_match_ir_exec() {
             "Counter" => assert!(distinct(&want, "count") > 2, "Counter barely counts"),
             "ACounter" => assert!(distinct(&want, "count") > 2, "ACounter barely counts"),
             "Top" => assert!(distinct(&want, "total") > 2, "Top total barely moves"),
+            "RamReg" => assert!(distinct(&want, "rdata") > 1, "RamReg rdata never moves"),
             _ => {}
         }
         let tb = testbench(&e, &clock_ports(&m), &stim);
@@ -188,6 +220,51 @@ fn synthesize(tc: &mimz::build::toolchain::Toolchain, e: &Emitted, label: &str) 
         String::from_utf8_lossy(&out.stderr)
     );
     work
+}
+
+/// How many cells of `kind` the synthesized netlist instantiates.
+fn count_cells(netlist: &std::path::Path, kind: &str) -> usize {
+    std::fs::read_to_string(netlist.join("synth.v"))
+        .unwrap()
+        .lines()
+        .filter(|l| l.split_whitespace().next() == Some(kind))
+        .count()
+}
+
+/// Block RAM needs no registered-read form in the IR: a `reg` that takes
+/// `m[raddr]` is folded by Yosys into a synchronous read port, so the memory
+/// becomes one iCE40 `SB_RAM40_4K`. The same RAM read combinationally
+/// (`rdata = m[raddr]`) cannot, and is built from flip-flops. Pin both so a
+/// regression in the emitted Verilog shape (or a Yosys change) is noticed.
+#[test]
+fn a_registered_read_maps_to_block_ram_and_a_combinational_read_does_not() {
+    let Some(tc) = support::require_yosys() else {
+        return;
+    };
+    let build = |file: &str, top: &str| {
+        let m = lower(file, top, &[]);
+        let e = mimz_core::backend::verilog::emit(&m);
+        synthesize(&tc, &e, &format!("{top}_resources"))
+    };
+    let reg = build("tests/fixtures/build/ram_registered_read.mimz", "RamReg");
+    assert_eq!(count_cells(&reg, "SB_RAM40_4K"), 1, "registered read");
+    // Block RAM holds the 2048 bits, so the flip-flop count stays far below
+    // that (about 30 here: the write port and its bypass).
+    let ffs = count_cells(&reg, "SB_DFF")
+        + count_cells(&reg, "SB_DFFE")
+        + count_cells(&reg, "SB_DFFSR")
+        + count_cells(&reg, "SB_DFFESR");
+    assert!(ffs < 100, "registered read used {ffs} flip-flops");
+
+    let comb = build(
+        "tests/fixtures/build/ram_combinational_read.mimz",
+        "RamComb",
+    );
+    assert_eq!(count_cells(&comb, "SB_RAM40_4K"), 0, "combinational read");
+    assert!(
+        count_cells(&comb, "SB_DFFE") >= 2048,
+        "combinational read should be built from flip-flops"
+    );
 }
 
 /// `ir::exec` has no notion of time between edges, so an asynchronous reset's

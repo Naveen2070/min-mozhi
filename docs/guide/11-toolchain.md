@@ -246,7 +246,12 @@ last lines.
   `--board`, `mimz build` still targets the iCE40 UP5K in the SG48 package (the
   first output line says `target: up5k sg48`); a different iCE40 chip would
   give a `.bin` that does not fit it.
-- Memories are built from logic, not the FPGA's block RAM.
+- A memory becomes block RAM only when its read is **registered**. Write
+  `reg r: bits[8] = 0` and `r <- m[raddr]` inside an `on` block, and Yosys
+  maps `m` to an iCE40 block RAM (`SB_RAM40_4K`, 4 Kbit each). A combinational
+  read (`rdata = m[raddr]`) is built from flip-flops and LUTs instead: fine for
+  a small register file, far too big for a large memory. The registered read
+  adds one cycle of latency.
 - No timing constraints beyond `--freq`.
 - Simulation and hardware can differ for a design with **more than one reset**
   in a hierarchy: `mimz sim` resets every register when any reset is high

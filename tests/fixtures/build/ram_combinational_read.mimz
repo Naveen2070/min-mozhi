@@ -1,0 +1,24 @@
+// Fixture: the same 256 x 8 RAM with a COMBINATIONAL read (`rdata = m[raddr]`).
+// Yosys cannot use a block RAM for this on iCE40, so it builds the memory from
+// flip-flops and LUTs. The control for `ram_registered_read.mimz`; pinned by
+// `tests/synth_flow.rs`.
+
+module RamComb {
+  clock clk
+
+  in  we: bit
+  in  waddr: bits[8]
+  in  wdata: bits[8]
+  in  raddr: bits[8]
+  out rdata: bits[8]
+
+  mem m: bits[8][256] = 0
+
+  on rise(clk) {
+    if we {
+      m[waddr] <- wdata
+    }
+  }
+
+  rdata = m[raddr]
+}
