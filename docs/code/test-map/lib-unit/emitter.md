@@ -1,4 +1,4 @@
-# Unit: emitter (`crates/mimz-core/src/emit_verilog/`, 93 tests)
+# Unit: emitter (`crates/mimz-core/src/emit_verilog/`, 95 tests)
 
 > Back to [Test Map Index](../index.md) · [Overview](../../10-test-map.md)
 
@@ -134,6 +134,13 @@ byte-identical either way.
 | `structurally_matched_drive_emits_same_as_nominal_match`               | at a `=` drive                             |
 | `structurally_matched_fn_arg_emits_same_as_nominal_match`              | as a `fn` argument                         |
 | `structurally_matched_fn_return_is_a_diagnostic_same_as_nominal_match` | and the return case errors identically too |
+
+## emit_verilog/tests/wire_inference.rs (2 tests)
+
+| Test                                                          | Locks in                                                                                        |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `an_inferred_wire_emits_the_same_verilog_as_the_written_type` | `wire x = expr` and `wire x: <type> = expr` emit byte-identical Verilog for 8 expression shapes |
+| `an_inferred_wire_follows_a_parameter_override`               | the inferred width stays an expression over `W`, so `Inner(W: 16)` gets the wider wire          |
 
 ## emit_verilog/tests/hoist_declaration_order.rs (9 tests)
 

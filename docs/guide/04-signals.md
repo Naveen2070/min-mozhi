@@ -33,6 +33,20 @@ driver:
 wire doubled: bits[9] = x + x
 ```
 
+The type can be left out when the expression already says it:
+
+```mimz
+wire doubled = x + x       // bits[9], from the widths of x
+```
+
+The compiler works the type out from the signals declared **above** the wire:
+a name, `+ - *` (which grow by the usual lossless rule), the same-width
+operators, comparisons, joins `{a, b}`, slices with plain-number bounds,
+`extend`/`signed`/`unsigned`, a memory read, `if`/`match`. For anything else (a
+bare number, a shift, a function call, an instance output) it stops with
+`E1117` and you write the type. The checker still checks the expression
+against the type it worked out, so a mix-up is an ordinary width error.
+
 Output ports, by contrast, are declared in the port list and driven combinationally:
 
 ```mimz
