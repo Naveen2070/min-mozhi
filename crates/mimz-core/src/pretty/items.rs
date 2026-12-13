@@ -294,14 +294,29 @@ impl Pretty {
                 };
                 self.line(&s);
             }
-            ModuleItem::Wire { name, ty, init } => {
-                let s = format!(
-                    "{} {}: {} = {}",
-                    self.kw(Kw::Wire),
-                    name.name,
-                    self.ty(ty, ind),
-                    self.expr(init, ind)
-                );
+            ModuleItem::Wire {
+                name,
+                ty,
+                init,
+                inferred,
+            } => {
+                // An inferred wire prints as written: no `: type`.
+                let s = if *inferred {
+                    format!(
+                        "{} {} = {}",
+                        self.kw(Kw::Wire),
+                        name.name,
+                        self.expr(init, ind)
+                    )
+                } else {
+                    format!(
+                        "{} {}: {} = {}",
+                        self.kw(Kw::Wire),
+                        name.name,
+                        self.ty(ty, ind),
+                        self.expr(init, ind)
+                    )
+                };
                 self.line(&s);
             }
             ModuleItem::Reg { name, ty, reset } => {

@@ -13,6 +13,7 @@ mod hoist_declaration_order;
 mod module_scoped_enums;
 mod structural_match;
 mod valid_bundle_sugar;
+mod wire_inference;
 
 fn parse(src: &str) -> File {
     parser::parse(lexer::lex(src).unwrap()).unwrap()
