@@ -4,6 +4,10 @@
 
 Changelog of test-count changes (newest first):
 
+- 2026-12-13 wire type inference: **1721 → 1737** (+16): 12 in
+  `parser/tests/wire_inference.rs`, 2 in `emit_verilog/tests/wire_inference.rs`,
+  2 in `checker/tests/widths.rs`. Master count and badge updated.
+
 - 2026-08-23 the site Learning Lab (/lab, BETA) ships its content gate:
   **1319 → 1320** with the new `tests/lab_lessons.rs` (1 test) - compiles
   every `site/content/lab/*.md` starter/solution/verify fence, proves each

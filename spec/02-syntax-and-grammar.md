@@ -1,6 +1,6 @@
 # Min-Mozhi - Syntax & Grammar
 
-> **Spec v0.2.33.** English flavor shown; see `03-keywords-trilingual.md` for
+> **Spec v0.2.34.** English flavor shown; see `03-keywords-trilingual.md` for
 > Tanglish/Tamil keyword equivalents. The grammar is identical across all
 > three flavors. File extension: **`.mimz`** · CLI: **`mimz`**.
 
@@ -179,6 +179,15 @@ module Alu(WIDTH: int = 8) {
   it does **not** prove exhaustiveness - keep a `_` arm (or exact literal
   coverage). Binary only for now.
 - `wire name: type = expr` introduces a named combinational signal.
+- `wire name = expr` leaves the type out and takes it from `expr`. The width
+  stays an expression over the module's parameters. Only the forms whose type
+  is read off a declaration or follows a fixed rule are inferred (a name, `+`
+  `-` `*`, the same-width operators, comparisons and reductions, joins and
+  literal-bound slices, `extend`/`trunc`/`signed`/`unsigned`/`abs`/`min`/`max`,
+  a memory read, `if`/`match`), using only signals declared above the wire.
+  Anything else (a bare number, a shift, a `fn` call, an instance output) is
+  `E1117`: write the type. The checker then checks the expression against the
+  inferred type like a written one.
 
 ### 1.4 State machines - `enum` + `match`
 
@@ -1642,6 +1651,11 @@ because the `_` alternative provides no binding for `x`.
 
 ## Changelog
 
+- **v0.2.34 (2026-12-13):** **wire type inference** (section 1.3). `wire name
+= expr` may leave out `: type`. Grammar: the `: type` of a `wire` is optional.
+  New parse error **`E1117`** (the type cannot be worked out; write it). The AST
+  keeps the filled-in type and a flag, so the checker, emitter and simulator are
+  unchanged and the pretty-printer prints the wire as written.
 - **v0.2.33 (2026-10-06):** **omitted child `clock`/`reset` must have a
   parent signal** (section 1.5, instances). An instance that leaves out a
   child's `clock` or `reset` connection needs a same-named `clock`/`reset`
