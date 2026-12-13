@@ -576,3 +576,24 @@ fn repeat_index_out_of_range_at_the_last_iteration_is_e0406() {
         "the failing iteration's value is named"
     );
 }
+
+// ---- wire type inference hands the checker a type; it still checks it ----
+
+#[test]
+fn an_inferred_wire_is_checked_against_its_inferred_type() {
+    // `a & b` takes `a`'s type, `bits[8]`; `b` is `bits[4]`, so the ordinary
+    // operand-match rule fires, as it would for a written type.
+    let d = check_one(
+        "module M {\n  in a: bits[8]\n  in b: bits[4]\n  out y: bits[8]\n  wire x = a & b\n  y = x\n}\n",
+    )
+    .unwrap_err();
+    assert!(d.iter().any(|d| d.code == Some("E0402")), "{d:?}");
+}
+
+#[test]
+fn an_inferred_wire_passes_where_the_written_one_would() {
+    check_one(
+        "module M {\n  in a: bits[8]\n  in b: bits[8]\n  out y: bits[9]\n  wire x = a + b\n  y = x\n}\n",
+    )
+    .unwrap();
+}

@@ -7,7 +7,7 @@ impl Emitter<'_> {
     pub(super) fn emit_drives(&mut self, items: &[ModuleItem]) {
         for item in items {
             match item {
-                ModuleItem::Wire { name, ty, init } => {
+                ModuleItem::Wire { name, ty, init, .. } => {
                     // `emit_drives` (unlike the `flat`-driven loops above) walks
                     // the RAW module item list, not `flatten_items`'s output —
                     // same precedent as `SyncLoop`/`ForEach` below: a bare

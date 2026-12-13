@@ -354,7 +354,7 @@ fn module_items(items: &mut [ModuleItem], visit: &mut dyn FnMut(&mut String)) {
                 type_widths(ty, visit);
             }
             ModuleItem::Clock(n) | ModuleItem::Reset { name: n, .. } => visit(&mut n.name),
-            ModuleItem::Wire { name, ty, init } => {
+            ModuleItem::Wire { name, ty, init, .. } => {
                 visit(&mut name.name);
                 type_widths(ty, visit);
                 expr(init, visit);

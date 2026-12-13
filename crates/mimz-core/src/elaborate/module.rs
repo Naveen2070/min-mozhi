@@ -501,7 +501,7 @@ impl<'a> Elaboration<'a> {
                     self.resets.push(n.name.clone());
                     self.async_reset |= *is_async;
                 }
-                ModuleItem::Wire { name, ty, init } => {
+                ModuleItem::Wire { name, ty, init, .. } => {
                     // Bundle wire → N scalar wires, each driven by the corresponding
                     // field of the bundle init expression (must be a BundleLit).
                     if let Some((bname, args)) = bundle_type_info(ty, self.bundle_reg, &self.enums)
