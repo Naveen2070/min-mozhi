@@ -325,8 +325,10 @@ VHDL/Verilog/SV, ordered cheapest-first; these precede the original Tier-3 list:
 - [ ] **Channels tier (a)** (3.1) - Decoupled-style valid/ready/data bundles,
       explicit handshake + must-consume lint on unused channel reads
       (the honest salvage of affine tokens, 1.3)
-- [ ] Wire type inference (2.3 other half) - `wire sum = a + b`; widths.rs
-      already computes the type, only the parser requires the annotation
+- [x] Wire type inference (2.3 other half) - `wire sum = a + b` - **DONE
+      2026-12-13** (spec v0.2.34). Done in the parser (symbolic type from the
+      signals above), not widths.rs; shifts, calls and instance outputs still
+      need the annotation (E1117)
 - [x] **`default` assignments** (salvaged from 3.2) - value unless assigned this cycle - **DONE 2026-06-30** (branch `phase-2-default-and-const-if`, spec v0.2.17)
 - [x] **Item-level const-`if`** (salvaged from 2.6; section 9 confirms 8.4) -
       conditional elaboration as a **keyword**, not a `$` sigil; the general

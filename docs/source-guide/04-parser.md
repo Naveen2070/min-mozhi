@@ -192,7 +192,7 @@ optional `doc: STRING` line and otherwise only port/clock/reset items - a
 
 ---
 
-## Parser Error Codes (`E1101`–`E1116`)
+## Parser Error Codes (`E1101`–`E1117`)
 
 Every parser error produces a stable diagnostic code and mandatory teaching help line:
 
@@ -212,3 +212,4 @@ Every parser error produces a stable diagnostic code and mandatory teaching help
 - `E1114`: `sim` block syntax error
 - `E1115`: `??` operator or valid-bundle type error
 - `E1116`: Unknown `sync.*` method call
+- `E1117`: A `wire name = expr` whose type cannot be worked out (write the type)

@@ -227,7 +227,8 @@ mimz/ (workspace root)
 │   │       │   ├── mod.rs                     # entry, Parser state + Profile, plumbing
 │   │       │   ├── items/                     # file/module/inst/seq/test/func/bundle/extern items
 │   │       │   ├── expr.rs                    # precedence climbing, patterns
-│   │       │   └── tests/                     # unit tests, split by topic (14 files)
+│   │       │   ├── infer.rs                   # wire type inference (E1117)
+│   │       │   └── tests/                     # unit tests, split by topic (15 files)
 │   │       ├── emit_verilog/
 │   │       │   ├── mod.rs                     # Project symtab, entry, helpers
 │   │       │   ├── module/                    # ports, drives, seq, instances, funcs (8 files)

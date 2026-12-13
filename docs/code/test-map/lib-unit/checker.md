@@ -1,4 +1,4 @@
-# Unit: checker (`crates/mimz-core/src/checker/tests/`, 293 tests)
+# Unit: checker (`crates/mimz-core/src/checker/tests/`, 295 tests)
 
 > Back to [Test Map Index](../index.md) · [Overview](../../10-test-map.md)
 
@@ -57,7 +57,7 @@ before, just organized by file and given a row if it lacked one.
 | `const_overflow_is_e0202`                                              | a `const` expression that overflows is E0202                                                       |
 | `reg_without_reset_declaration_is_e0301`                               | a `reg` with no `reset` line is E0301                                                              |
 
-## checker/tests/widths.rs (68 tests)
+## checker/tests/widths.rs (70 tests)
 
 The width slice (E0401–E0410) added error paths for every code (several
 codes get two angles, e.g. `extend`-narrowing AND `trunc`-widening for
@@ -130,6 +130,8 @@ E0407) plus clean passes.
 | `comparison_with_a_const_passes`                                      | comparing a signal against a compile-time `const` checks clean                                                            |
 | `defaultless_param_module_is_checked_per_instantiation`               | a module with no param defaults is checked under each instantiation's concrete binding                                    |
 | `repeat_index_out_of_range_at_the_last_iteration_is_e0406`            | `repeat` bodies are width-checked per iteration value, not just once                                                      |
+| `an_inferred_wire_is_checked_against_its_inferred_type`               | `wire x = a & b` with `b` narrower: the inferred `bits[8]` is checked by the ordinary operand rule (E0402)                |
+| `an_inferred_wire_passes_where_the_written_one_would`                 | `wire x = a + b` (inferred `bits[9]`) feeds a `bits[9]` port cleanly                                                      |
 
 ## checker/tests/drivers.rs (17 tests)
 
