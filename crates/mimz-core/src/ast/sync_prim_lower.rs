@@ -44,7 +44,7 @@ pub fn expand_sync_prims(items: &[ModuleItem]) -> Vec<ModuleItem> {
                     out.push(item.clone());
                 }
             }
-            ModuleItem::Wire { name, ty, init } => {
+            ModuleItem::Wire { name, ty, init, .. } => {
                 if let ExprKind::Call {
                     func: Builtin::SyncPulse,
                     args,
@@ -233,6 +233,7 @@ fn lower_pulse(wire_name: &Ident, wire_ty: &Type, args: &[Expr]) -> Vec<ModuleIt
             },
             span: sp,
         },
+        inferred: false,
     };
 
     vec![
@@ -432,6 +433,7 @@ mod tests {
                 ],
                 sp,
             ),
+            inferred: false,
         }];
         let out = expand_sync_prims(&items);
 

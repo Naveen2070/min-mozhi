@@ -560,10 +560,14 @@ pub enum ModuleItem {
     Wire {
         /// The wire's name.
         name: Ident,
-        /// Hardware type of the wire.
+        /// Hardware type of the wire: written, or (`inferred`) worked out by
+        /// the parser from `init`.
         ty: Type,
         /// The driving expression.
         init: Expr,
+        /// `true` for `wire name = expr`, whose `: type` was left out and
+        /// filled in by the parser. Printing leaves the type out again.
+        inferred: bool,
     },
     /// `reg name: type = reset_value` — the reset value is mandatory
     /// (safety rule: no uninitialized state).

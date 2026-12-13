@@ -1,6 +1,7 @@
 //! Module bodies: the `module` declaration, the per-item dispatch in a
 //! module body, and `port` declarations.
 
+use super::super::infer::Sig;
 use super::super::*;
 
 impl Parser {
@@ -38,6 +39,7 @@ impl Parser {
             }
         }
         self.expect(TokKind::LBrace, "`{` to start the module body")?;
+        self.sigs.clear();
         let mut items = Vec::new();
         let end = loop {
             self.skip_newlines();
@@ -76,6 +78,23 @@ impl Parser {
     /// `lhs <- rhs` outside an `on` block is caught here with a teaching
     /// error rather than a generic parse failure.
     pub(super) fn module_item(&mut self) -> Option<ModuleItem> {
+        let item = self.module_item_raw()?;
+        // Remember the declared type, for wire type inference below it.
+        match &item {
+            ModuleItem::Port { name, ty, .. }
+            | ModuleItem::Wire { name, ty, .. }
+            | ModuleItem::Reg { name, ty, .. } => {
+                self.sigs.insert(name.name.clone(), Sig::Value(ty.clone()));
+            }
+            ModuleItem::Mem { name, ty, .. } => {
+                self.sigs.insert(name.name.clone(), Sig::Mem(ty.clone()));
+            }
+            _ => {}
+        }
+        Some(item)
+    }
+
+    fn module_item_raw(&mut self) -> Option<ModuleItem> {
         match self.peek_kind().clone() {
             TokKind::Kw(Kw::In) | TokKind::Kw(Kw::Out) => self.port(),
             TokKind::Kw(Kw::Clock) => {
@@ -109,15 +128,31 @@ impl Parser {
             TokKind::Kw(Kw::Wire) => {
                 self.bump();
                 let name = self.ident("a wire name")?;
-                self.expect(TokKind::Colon, "`:` then the wire's type")?;
-                let ty = self.ty()?;
+                // `wire name = expr`: the type is worked out from `expr`.
+                let written = if self.at(&TokKind::Assign) {
+                    None
+                } else {
+                    self.expect(TokKind::Colon, "`:` then the wire's type")?;
+                    Some(self.ty()?)
+                };
                 self.expect(
                     TokKind::Assign,
                     "`=` — every wire is driven where it is declared",
                 )?;
                 let init = self.expr()?;
+                // Inferred before the line ends, so a failure recovers at the
+                // right newline (not the next line's).
+                let (ty, inferred) = match written {
+                    Some(ty) => (ty, false),
+                    None => (self.infer_wire_type(&name, &init)?, true),
+                };
                 self.terminator();
-                Some(ModuleItem::Wire { name, ty, init })
+                Some(ModuleItem::Wire {
+                    name,
+                    ty,
+                    init,
+                    inferred,
+                })
             }
             TokKind::Kw(Kw::Reg) => {
                 self.bump();
