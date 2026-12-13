@@ -1,4 +1,4 @@
-# Unit: parser (`crates/mimz-core/src/parser/tests/`, 102 tests)
+# Unit: parser (`crates/mimz-core/src/parser/tests/`, 114 tests)
 
 > Back to [Test Map Index](../index.md) · [Overview](../../10-test-map.md)
 
@@ -174,6 +174,23 @@ organized by file.
 | `signed_n_question_desugars_to_valid_signed`                                    | `signed[8]?` desugars to the built-in `__ValidSigned` bundle type with `N=8`                                                                          |
 | `double_question_on_a_type_is_rejected`                                         | `bits[8]??` (double `?`) is E1115, not silently accepted                                                                                              |
 | `mem_declaration_still_parses_to_the_same_shape_after_array_type_grammar_lands` | `mem`'s own declaration grammar is unaffected by the `T?`/array-type grammar work - `ty` stays a scalar, `depth` a separate `Expr` (regression guard) |
+
+## parser/tests/wire_inference.rs (12 tests)
+
+| Test                                                             | Locks in                                                                                        |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `a_name_takes_its_declared_type`                                 | `wire x = a` has `a`'s type (`bits`, `signed`, `bit`)                                           |
+| `lossless_arithmetic_grows_like_the_checker_says`                | `+`/`-` give `W + 1`, `*` gives `W + W`, signed only when both sides are                        |
+| `same_width_operators_keep_the_operand_type`                     | `+%`, `&`, `~`, `min` keep the type; a bare number takes the other side's                       |
+| `comparisons_reductions_and_logic_are_one_bit`                   | comparisons, reductions, `&&`, `nand` give `bit`                                                |
+| `joins_slices_casts_and_selects`                                 | joins, replication, literal-bound slices, `extend`, `signed`/`unsigned`, `abs`, `-`, bit select |
+| `a_memory_read_has_the_element_type`                             | `m[i]` is the memory's element type                                                             |
+| `if_and_match_take_the_first_branch_with_a_type`                 | `if`/`match` take the first branch that has a type                                              |
+| `a_wire_can_use_an_earlier_inferred_wire`                        | an inferred wire is visible to the wires below it                                               |
+| `a_written_type_is_not_marked_inferred`                          | `wire x: T = e` keeps `inferred == false`                                                       |
+| `what_cannot_be_inferred_is_e1117_with_a_help_line`              | a bare number, a shift, a later name, `a + 1`, a non-literal slice, `u.q`, a memory are E1117   |
+| `a_failed_inference_does_not_swallow_the_next_line`              | two bad wires in a row are both reported (recovery at the right newline)                        |
+| `an_inferred_wire_prints_without_its_type_and_reparses_the_same` | the pretty-printer leaves the type out again, and the output is a fixed point                   |
 
 The error-path tests assert on message/help **substrings** (loose, so
 wording can be polished) AND on the stable E-code (tight - the

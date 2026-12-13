@@ -6,12 +6,13 @@ able to map "the spec says X" to "the function that parses X" in seconds.
 
 ## File layout
 
-| File      | Owns                                                                                  |
-| --------- | ------------------------------------------------------------------------------------- |
-| `mod.rs`  | `parse()` / `parse_recover()` entries, `Parser` state, token plumbing, error recovery |
-| `items/`  | File level, modules, `on`-blocks, `repeat`, `test` blocks, `fn` declarations          |
-| `expr.rs` | Expressions: precedence climbing, `if`/`match`, patterns, builtins, `FnCall`          |
-| `tests/`  | Unit tests, split by topic (see [`10-test-map.md`](10-test-map.md))                   |
+| File       | Owns                                                                                  |
+| ---------- | ------------------------------------------------------------------------------------- |
+| `mod.rs`   | `parse()` / `parse_recover()` entries, `Parser` state, token plumbing, error recovery |
+| `items/`   | File level, modules, `on`-blocks, `repeat`, `test` blocks, `fn` declarations          |
+| `expr.rs`  | Expressions: precedence climbing, `if`/`match`, patterns, builtins, `FnCall`          |
+| `infer.rs` | Wire type inference (`wire x = expr`): a symbolic type from the signals above; E1117  |
+| `tests/`   | Unit tests, split by topic (see [`10-test-map.md`](10-test-map.md))                   |
 
 The `items/` submodule splits item parsing across files by grammar
 section: `items/mod.rs` (shared `ty`/`lvalue`/`repeat_block` helpers +
@@ -191,7 +192,7 @@ parsed in `expr.rs` alongside built-in calls - the distinction
 (user fn vs. built-in) is resolved at the expression level by name
 recognition; width/arity checking and recursion detection are
 checker passes (E0801–E0805). Every parse
-error carries a stable code (**E1101–E1116** - `self.error(span, code,
+error carries a stable code (**E1101–E1117** - `self.error(span, code,
 msg, help)` makes the code and help mandatory; catalog and the E1101 grouping rule in
 [`06-diagnostics.md`](06-diagnostics.md)).
 

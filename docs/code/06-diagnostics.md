@@ -120,6 +120,7 @@ not here - `ALL_SIM_CODES` lives in `crates/mimz-sim`, not `mimz-core`.
 | E1114 | `sim` block syntax (`speed`/`bind` clause is malformed)                         |
 | E1115 | `??` applied to an already-optional type (`bits[8]??`)                          |
 | E1116 | unknown `sync.*` method (only `double_flop`/`pulse` exist)                      |
+| E1117 | cannot work out the type of `wire name = expr` (write the type)                 |
 | E1201 | imported file does not exist                                                    |
 | E1202 | bad standard-library import (`std.<module>` shape / unknown module)             |
 | E1501 | `mimz build`: a top-level port bit has no FPGA pin                              |
