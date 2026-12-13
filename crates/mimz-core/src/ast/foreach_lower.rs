@@ -348,10 +348,16 @@ fn subst_module_item(it: &ModuleItem, target: &str, replacement: &Expr) -> Modul
             name: name.clone(),
             is_async: *is_async,
         },
-        ModuleItem::Wire { name, ty, init } => ModuleItem::Wire {
+        ModuleItem::Wire {
+            name,
+            ty,
+            init,
+            inferred,
+        } => ModuleItem::Wire {
             name: name.clone(),
             ty: ty.clone(),
             init: subst_expr(init, target, replacement),
+            inferred: *inferred,
         },
         ModuleItem::Reg { name, ty, reset } => ModuleItem::Reg {
             name: name.clone(),

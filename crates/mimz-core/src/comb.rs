@@ -235,7 +235,7 @@ pub fn eval_outputs(
                     out_order.push((name.name.clone(), w, s));
                 }
             }
-            ModuleItem::Wire { name, ty, init } => {
+            ModuleItem::Wire { name, ty, init, .. } => {
                 let (w, s) = value::type_width(ty, &ints, name.span)?;
                 sig_ty.insert(name.name.clone(), (w, s));
                 drivers.insert(name.name.clone(), init.clone());

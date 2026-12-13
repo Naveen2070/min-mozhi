@@ -18,6 +18,7 @@ mod reset_and_thamizh_order;
 mod safety_and_precedence;
 mod test_blocks_sim_and_recovery;
 mod valid_bundle_sugar;
+mod wire_inference;
 
 fn parse_ok(src: &str) -> File {
     parse(lex(src).expect("lex error")).expect("parse error")

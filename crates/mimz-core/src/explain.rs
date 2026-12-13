@@ -936,6 +936,17 @@ const EXPLANATIONS: &[(&str, &str)] = &[
          primitives are `sync.double_flop` and `sync.pulse`.\n\n\
          Fix: spell the method as `sync.double_flop(...)` or `sync.pulse(...)`.",
     ),
+    (
+        "E1117",
+        "E1117 — cannot work out a wire's type\n\n\
+         `wire name = expr` leaves out the type, so the compiler reads it off\n\
+         the expression. It can do that for a name, `+ - *`, the same-width\n\
+         operators, comparisons, joins, slices with plain-number bounds, casts,\n\
+         a memory read and `if`/`match`, using only signals declared above the\n\
+         wire. A bare number, a shift, a `fn` call, an instance output or a name\n\
+         declared further down has no type it can read.\n\n\
+         Fix: write the type: `wire name: bits[N] = ...`.",
+    ),
     // ----- E12xx: loader -----
     (
         "E1201",

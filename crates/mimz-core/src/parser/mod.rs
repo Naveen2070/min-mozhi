@@ -21,6 +21,7 @@
 //! - `expr.rs`  — expressions: precedence climbing, match arms, builtins
 
 mod expr;
+mod infer;
 mod items;
 #[cfg(test)]
 mod tests;
@@ -68,6 +69,7 @@ fn run(toks: Vec<Token>) -> (File, Vec<Diag>) {
         profile: Profile::CodeOrder,
         depth: 0,
         too_deep: false,
+        sigs: std::collections::HashMap::new(),
     };
     let file = p.file();
     (file, p.diags)
@@ -98,6 +100,9 @@ pub(crate) struct Parser {
     depth: usize,
     /// Latch so the depth-limit diagnostic (E1113) is emitted only once.
     too_deep: bool,
+    /// Signals declared so far in the module being parsed, for wire type
+    /// inference (`infer.rs`). Cleared at each `module`.
+    sigs: std::collections::HashMap<String, infer::Sig>,
 }
 
 /// Hard cap on recursive-descent nesting. Each level of source nesting costs
