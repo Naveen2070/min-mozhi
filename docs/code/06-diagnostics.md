@@ -94,42 +94,43 @@ the WASM playground's single-source path). Catalogued in
 [`13-tooling.md`](13-tooling.md#s0xxx--runtime-diagnostic-codes-r2-docsauditreview-2026-07-17md),
 not here - `ALL_SIM_CODES` lives in `crates/mimz-sim`, not `mimz-core`.
 
-| Code  | Meaning                                                                         |
-| ----- | ------------------------------------------------------------------------------- |
-| E1001 | unterminated block comment                                                      |
-| E1002 | unterminated string                                                             |
-| E1003 | Tamil digits in a literal (ASCII digits are universal)                          |
-| E1004 | malformed number                                                                |
-| E1005 | reserved word used as a name                                                    |
-| E1006 | division `/` does not exist (teaches the hardware cost)                         |
-| E1007 | modulo `%` does not exist (teaches `+%`/slicing)                                |
-| E1008 | unexpected character                                                            |
-| E1101 | expected-X-found-Y family (incl. terminators, missing `}`)                      |
-| E1102 | bad top-level item                                                              |
-| E1103 | enum needs at least one variant                                                 |
-| E1104 | register has no reset value, or memory has no init value                        |
-| E1105 | `<-` outside an `on` block                                                      |
-| E1106 | `=` inside an `on` block                                                        |
-| E1107 | `test` block syntax (name, body statements)                                     |
-| E1108 | value-driving `if` without `else` (the latch lesson)                            |
-| E1109 | chained comparison                                                              |
-| E1110 | call errors (not a builtin, wrong arity)                                        |
-| E1111 | parameter/const type is not `int`/`bool`                                        |
-| E1112 | unknown `syntax` profile (only `thamizh` is valid)                              |
-| E1113 | nested too deeply to parse safely, or empty `()` on a tag-only enum variant     |
-| E1114 | `sim` block syntax (`speed`/`bind` clause is malformed)                         |
-| E1115 | `??` applied to an already-optional type (`bits[8]??`)                          |
-| E1116 | unknown `sync.*` method (only `double_flop`/`pulse` exist)                      |
-| E1117 | cannot work out the type of `wire name = expr` (write the type)                 |
-| E1201 | imported file does not exist                                                    |
-| E1202 | bad standard-library import (`std.<module>` shape / unknown module)             |
-| E1501 | `mimz build`: a top-level port bit has no FPGA pin                              |
-| E1502 | `mimz build`: a PCF line names something that is not a top-level port           |
-| E1503 | `mimz build`: unknown `--board` preset                                          |
-| E1504 | `mimz build`: `yosys`, `nextpnr-ice40` or `icepack` not found                   |
-| E1505 | `mimz build`: an extern module has no Verilog source file                       |
-| E1506 | `mimz build`: PCF file unreadable or malformed line (not `set_io <name> <pin>`) |
-| E1507 | `mimz build`: the PCF gives one port bit two different pins                     |
+| Code  | Meaning                                                                                  |
+| ----- | ---------------------------------------------------------------------------------------- |
+| E1001 | unterminated block comment                                                               |
+| E1002 | unterminated string                                                                      |
+| E1003 | Tamil digits in a literal (ASCII digits are universal)                                   |
+| E1004 | malformed number                                                                         |
+| E1005 | reserved word used as a name                                                             |
+| E1006 | division `/` does not exist (teaches the hardware cost)                                  |
+| E1007 | modulo `%` does not exist (teaches `+%`/slicing)                                         |
+| E1008 | unexpected character                                                                     |
+| E1101 | expected-X-found-Y family (incl. terminators, missing `}`)                               |
+| E1102 | bad top-level item                                                                       |
+| E1103 | enum needs at least one variant                                                          |
+| E1104 | register has no reset value, or memory has no init value                                 |
+| E1105 | `<-` outside an `on` block                                                               |
+| E1106 | `=` inside an `on` block                                                                 |
+| E1107 | `test` block syntax (name, body statements)                                              |
+| E1108 | value-driving `if` without `else` (the latch lesson)                                     |
+| E1109 | chained comparison                                                                       |
+| E1110 | call errors (not a builtin, wrong arity)                                                 |
+| E1111 | parameter/const type is not `int`/`bool`                                                 |
+| E1112 | unknown `syntax` profile (only `thamizh` is valid)                                       |
+| E1113 | nested too deeply to parse safely, or empty `()` on a tag-only enum variant              |
+| E1114 | `sim` block syntax (`speed`/`bind` clause is malformed)                                  |
+| E1115 | `??` applied to an already-optional type (`bits[8]??`)                                   |
+| E1116 | unknown `sync.*` method (only `double_flop`/`pulse` exist)                               |
+| E1118 | malformed `pipeline(...)`, `stages` not 1 to 256, or `pipeline` not a wire's whole value |
+| E1117 | cannot work out the type of `wire name = expr` (write the type)                          |
+| E1201 | imported file does not exist                                                             |
+| E1202 | bad standard-library import (`std.<module>` shape / unknown module)                      |
+| E1501 | `mimz build`: a top-level port bit has no FPGA pin                                       |
+| E1502 | `mimz build`: a PCF line names something that is not a top-level port                    |
+| E1503 | `mimz build`: unknown `--board` preset                                                   |
+| E1504 | `mimz build`: `yosys`, `nextpnr-ice40` or `icepack` not found                            |
+| E1505 | `mimz build`: an extern module has no Verilog source file                                |
+| E1506 | `mimz build`: PCF file unreadable or malformed line (not `set_io <name> <pin>`)          |
+| E1507 | `mimz build`: the PCF gives one port bit two different pins                              |
 
 Grouping rule: E1101 deliberately covers the whole expected/found
 family - those messages share one translation shape; the codes that

@@ -54,7 +54,7 @@ min-mozhi/
 ├── tests/                       # 23 test files + fixtures/golden/icarus
 ├── benches/compile.rs           # Criterion micro-benchmarks
 ├── fuzz/                        # 4 libFuzzer targets
-├── examples/                    # english/tanglish/tamil: 44 each, mixed: 43, tamil-pure: 25 (200 total)
+├── examples/                    # english/tanglish/tamil: 45 each, mixed: 44, tamil-pure: 25 (204 total)
 │   └── {english,tanglish,tamil,tamil-pure,mixed}/
 ├── demo/                        # Real hardware demos (alu, cpu)
 ├── editors/vscode/              # VS Code extension (plain JS)
