@@ -947,6 +947,17 @@ const EXPLANATIONS: &[(&str, &str)] = &[
          declared further down has no type it can read.\n\n\
          Fix: write the type: `wire name: bits[N] = ...`.",
     ),
+    (
+        "E1118",
+        "E1118 — malformed `pipeline(...)`\n\n\
+         `wire p = pipeline(expr, stages = N, clock = c)` delays `expr` by `N`\n\
+         rising edges of `c`. The call needs both `stages` and `clock`, `stages`\n\
+         must be a plain number from 1 to 256 (each stage is a register), and\n\
+         the call must be the whole value of a wire, not part of a bigger\n\
+         expression.\n\n\
+         Fix: `wire p = pipeline(a * b, stages = 3, clock = clk)`, then use `p`\n\
+         wherever the delayed value is needed.",
+    ),
     // ----- E12xx: loader -----
     (
         "E1201",

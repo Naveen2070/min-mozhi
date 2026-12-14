@@ -351,7 +351,7 @@ impl Parser {
                 _ => {
                     let start = self.peek().span;
                     match self.module_item() {
-                        Some(i) => items.push(i),
+                        Some(i) => self.push_module_item(&mut items, i),
                         None => {
                             self.sync_to_newline();
                             items.push(ModuleItem::Error(self.span_since(start)));
@@ -422,7 +422,7 @@ impl Parser {
                 _ => {
                     let start = self.peek().span;
                     match self.module_item() {
-                        Some(i) => items.push(i),
+                        Some(i) => self.push_module_item(&mut items, i),
                         None => {
                             self.sync_to_newline();
                             items.push(ModuleItem::Error(self.span_since(start)));

@@ -58,7 +58,7 @@ impl Parser {
             }
             let start = self.peek().span;
             match self.module_item() {
-                Some(item) => items.push(item),
+                Some(item) => self.push_module_item(&mut items, item),
                 None => {
                     self.sync_to_newline();
                     items.push(ModuleItem::Error(self.span_since(start)));
@@ -71,6 +71,12 @@ impl Parser {
             items,
             span: start.join(end),
         })
+    }
+
+    /// Add `item` to a module body, preceded by whatever it expanded into.
+    pub(super) fn push_module_item(&mut self, items: &mut Vec<ModuleItem>, item: ModuleItem) {
+        items.append(&mut self.extra);
+        items.push(item);
     }
 
     /// One item in a module body, dispatched on the leading keyword.
@@ -139,12 +145,26 @@ impl Parser {
                     TokKind::Assign,
                     "`=` — every wire is driven where it is declared",
                 )?;
-                let init = self.expr()?;
+                // `wire p = pipeline(expr, stages = N, clock = c)` expands to
+                // stage registers; the wire reads the last one.
+                let pipe = if self.at_kw(Kw::Pipeline) {
+                    Some(self.pipeline_call()?)
+                } else {
+                    None
+                };
+                let init = match &pipe {
+                    Some(p) => p.inner.clone(),
+                    None => self.expr()?,
+                };
                 // Inferred before the line ends, so a failure recovers at the
                 // right newline (not the next line's).
                 let (ty, inferred) = match written {
                     Some(ty) => (ty, false),
                     None => (self.infer_wire_type(&name, &init)?, true),
+                };
+                let init = match pipe {
+                    Some(p) => self.pipeline_items(&name, &ty, p),
+                    None => init,
                 };
                 self.terminator();
                 Some(ModuleItem::Wire {
@@ -393,7 +413,7 @@ impl Parser {
                 _ => {
                     let start = self.peek().span;
                     match self.module_item() {
-                        Some(i) => items.push(i),
+                        Some(i) => self.push_module_item(&mut items, i),
                         None => {
                             self.sync_to_newline();
                             items.push(ModuleItem::Error(self.span_since(start)));

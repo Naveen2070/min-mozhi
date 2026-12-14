@@ -1,0 +1,32 @@
+// Min-Mozhi example: a pipelined multiplier
+// `pipeline(expr, stages = 3, clock = clk)` is `expr` delayed by 3 rising edges
+// of `clk`: three registers after the multiply, which a synthesis tool can move
+// back into it to shorten the longest path. The price is latency - the product
+// shows up 3 cycles after its inputs. The stage registers reset to 0.
+
+module Mac {
+  clock clk
+  reset rst
+
+  in a: bits[8]
+  in b: bits[8]
+  out y: bits[16]
+
+  wire product = pipeline(a * b, stages = 3, clock = clk)
+
+  y = product
+}
+
+test "the product arrives three cycles late" for Mac {
+  rst = 1
+  tick(clk)
+  rst = 0
+  a = 3
+  b = 5
+  tick(clk)
+  expect y == 0
+  tick(clk)
+  expect y == 0
+  tick(clk)
+  expect y == 15
+}

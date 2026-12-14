@@ -116,6 +116,10 @@ pub enum Kw {
     /// fails a run — pure observation. PROVISIONAL Tanglish/Tamil
     /// spellings, see `keywords.toml`.
     Cover,
+    /// `pipeline` / `kuzhaai` / `குழாய்` — `wire p = pipeline(expr, stages = N,
+    /// clock = c)`: `expr` delayed N rising edges of `c`. PROVISIONAL
+    /// Tanglish/Tamil spellings, see `keywords.toml`.
+    Pipeline,
 }
 
 /// Which keyword skin a spelling came from (spec/03 Layer 1).

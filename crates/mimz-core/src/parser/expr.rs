@@ -748,6 +748,17 @@ impl Parser {
                 None
             }
             TokKind::Kw(Kw::If) => self.if_expr(),
+            TokKind::Kw(Kw::Pipeline) => {
+                let span = self.peek().span;
+                self.error(
+                    span,
+                    "E1118",
+                    "`pipeline` is only allowed as a wire's value",
+                    "write it as the whole value of a wire: `wire p = pipeline(expr, stages = 3, clock = clk)`; \
+                     then use `p` wherever you need the delayed value",
+                );
+                None
+            }
             TokKind::Kw(Kw::Sync) => self.sync_prim_call(),
             TokKind::Kw(Kw::Match) => self.match_expr(),
             TokKind::Ident(name) => {
