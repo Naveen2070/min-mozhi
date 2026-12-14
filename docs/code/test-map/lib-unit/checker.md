@@ -1,4 +1,4 @@
-# Unit: checker (`crates/mimz-core/src/checker/tests/`, 295 tests)
+# Unit: checker (`crates/mimz-core/src/checker/tests/`, 299 tests)
 
 > Back to [Test Map Index](../index.md) · [Overview](../../10-test-map.md)
 
@@ -132,6 +132,15 @@ E0407) plus clean passes.
 | `repeat_index_out_of_range_at_the_last_iteration_is_e0406`            | `repeat` bodies are width-checked per iteration value, not just once                                                      |
 | `an_inferred_wire_is_checked_against_its_inferred_type`               | `wire x = a & b` with `b` narrower: the inferred `bits[8]` is checked by the ordinary operand rule (E0402)                |
 | `an_inferred_wire_passes_where_the_written_one_would`                 | `wire x = a + b` (inferred `bits[9]`) feeds a `bits[9]` port cleanly                                                      |
+
+## checker/tests/clocks.rs - `pipeline` (4 tests, counted in the file's total above)
+
+| Test                                                                 | Locks in                                                                    |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `a_pipeline_checks_clean`                                            | a `pipeline` wire passes every checker pass                                 |
+| `a_pipeline_output_belongs_to_its_clock_domain`                      | reading it raw in another clock's block is the ordinary CDC error (E0701)   |
+| `a_pipeline_on_a_name_that_is_not_a_clock_is_an_error`               | `clock = en` (a data input) is rejected                                     |
+| `a_pipeline_whose_wire_type_does_not_fit_the_value_is_a_width_error` | `wire p: bits[4] = pipeline(a /* bits[8] */, ...)` is a width error (E04xx) |
 
 ## checker/tests/drivers.rs (17 tests)
 

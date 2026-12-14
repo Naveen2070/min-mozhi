@@ -1,4 +1,4 @@
-# Unit: parser (`crates/mimz-core/src/parser/tests/`, 114 tests)
+# Unit: parser (`crates/mimz-core/src/parser/tests/`, 122 tests)
 
 > Back to [Test Map Index](../index.md) · [Overview](../../10-test-map.md)
 
@@ -174,6 +174,19 @@ organized by file.
 | `signed_n_question_desugars_to_valid_signed`                                    | `signed[8]?` desugars to the built-in `__ValidSigned` bundle type with `N=8`                                                                          |
 | `double_question_on_a_type_is_rejected`                                         | `bits[8]??` (double `?`) is E1115, not silently accepted                                                                                              |
 | `mem_declaration_still_parses_to_the_same_shape_after_array_type_grammar_lands` | `mem`'s own declaration grammar is unaffected by the `T?`/array-type grammar work - `ty` stays a scalar, `depth` a separate `Expr` (regression guard) |
+
+## parser/tests/pipeline.rs (8 tests)
+
+| Test                                                                 | Locks in                                                                                       |
+| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `a_pipeline_expands_to_stage_registers_one_clocked_block_and_a_wire` | N hidden regs, one `on rise(clk)` block that loads stage 0 and shifts, the wire reads the last |
+| `the_stage_registers_reset_to_zero`                                  | every stage register's reset value is 0                                                        |
+| `the_type_is_the_written_one_or_inferred_from_the_value`             | the wire and its registers take the written type, or the value's (inferred)                    |
+| `the_arguments_may_come_in_either_order_and_name_any_clock`          | `clock = other, stages = 2` works and clocks the block by `other`                              |
+| `all_three_flavors_spell_the_call_the_same`                          | `pipeline`, `kuzhaai`, `குழாய்` give the same expansion                                         |
+| `a_malformed_pipeline_is_e1118_with_a_help_line`                     | missing clock/stages, 0 or over 256 stages, a non-number, duplicates, unknown arg, nested use  |
+| `a_bad_pipeline_does_not_swallow_the_next_line`                      | two bad wires in a row are both reported                                                       |
+| `a_pipeline_works_inside_a_repeat_body_item_list`                    | the expansion is spliced in front of the wire inside a `repeat` body                           |
 
 ## parser/tests/wire_inference.rs (12 tests)
 

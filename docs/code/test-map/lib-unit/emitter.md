@@ -1,4 +1,4 @@
-# Unit: emitter (`crates/mimz-core/src/emit_verilog/`, 95 tests)
+# Unit: emitter (`crates/mimz-core/src/emit_verilog/`, 97 tests)
 
 > Back to [Test Map Index](../index.md) · [Overview](../../10-test-map.md)
 
@@ -134,6 +134,13 @@ byte-identical either way.
 | `structurally_matched_drive_emits_same_as_nominal_match`               | at a `=` drive                             |
 | `structurally_matched_fn_arg_emits_same_as_nominal_match`              | as a `fn` argument                         |
 | `structurally_matched_fn_return_is_a_diagnostic_same_as_nominal_match` | and the return case errors identically too |
+
+## emit_verilog/tests/pipeline.rs (2 tests)
+
+| Test                                                                 | Locks in                                                                          |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `a_pipeline_emits_the_same_verilog_as_the_registers_written_by_hand` | `pipeline(a * b, stages = 3, clock = clk)` equals the hand-written shift register |
+| `a_pipeline_has_one_register_per_stage_and_one_clocked_block`        | 3 stages give 3 `reg`s and a single `always @(posedge clk)`                       |
 
 ## emit_verilog/tests/wire_inference.rs (2 tests)
 

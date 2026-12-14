@@ -177,7 +177,7 @@ The top-level suite:
 
 ## `examples/` - Designs in All Five Flavors
 
-The `examples/` directory holds 200 top-level `.mimz` files across **five** keyword flavors: English (44), Tanglish (44), Tamil (44), mixed (43), and tamil-pure (25). Each of the four non-pure flavors also carries `lib/`/`std/` twin subfolders (+6 files each → 224 recursive). Think of it as the compiler's "hello world" collection showing that every keyword flavor works identically.
+The `examples/` directory holds 204 top-level `.mimz` files across **five** keyword flavors: English (45), Tanglish (45), Tamil (45), mixed (44), and tamil-pure (25). Each of the four non-pure flavors also carries `lib/`/`std/` twin subfolders (+6 files each → 224 recursive). Think of it as the compiler's "hello world" collection showing that every keyword flavor works identically.
 
 The tests iterate two tables in `tests/examples.rs`: `BASE_EXAMPLES` (43 designs that exist in all four flavors, checked byte-identical after reskin) and `PURE_TAMIL` (16 pure-Tamil twins, exempt from byte-identity and instead proven equivalent by canonical renaming). Adding a row to either table extends coverage without adding a `#[test]`.
 
