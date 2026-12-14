@@ -1,6 +1,6 @@
 # Min-Mozhi - Syntax & Grammar
 
-> **Spec v0.2.34.** English flavor shown; see `03-keywords-trilingual.md` for
+> **Spec v0.2.35.** English flavor shown; see `03-keywords-trilingual.md` for
 > Tanglish/Tamil keyword equivalents. The grammar is identical across all
 > three flavors. File extension: **`.mimz`** · CLI: **`mimz`**.
 
@@ -188,6 +188,14 @@ module Alu(WIDTH: int = 8) {
   Anything else (a bare number, a shift, a `fn` call, an instance output) is
   `E1117`: write the type. The checker then checks the expression against the
   inferred type like a written one.
+- `wire name = pipeline(expr, stages = N, clock = c)` is `expr` delayed by `N`
+  rising edges of `c`: `N` registers after the logic (reset 0, like any `reg`)
+  and one `on rise(c)` block, written for you. `N` is a plain number from 1 to
+  256; `clock` is required. The type is the wire's written type, or `expr`'s
+  (inferred). The value arrives `N` cycles late and reads 0 until then. It must
+  be a wire's whole value, and the result is in `c`'s clock domain. This is
+  latency made visible, not an optimizer: the compiler does no retiming and
+  never promises a clock speed.
 
 ### 1.4 State machines - `enum` + `match`
 
@@ -1651,6 +1659,12 @@ because the `_` alternative provides no binding for `x`.
 
 ## Changelog
 
+- **v0.2.35 (2026-12-14):** **`pipeline(expr, stages = N, clock = c)`** (section
+  1.3). A wire's value may be `expr` delayed `N` rising edges of clock `c`.
+  Expanded by the parser into `N` registers (reset 0) plus one `on rise(c)`
+  block; no new node downstream. `pipeline` is now a keyword (spec/03 v0.2.28).
+  New parse error **`E1118`** (malformed call, `stages` not a plain number of
+  1 to 256, or `pipeline` anywhere but a wire's whole value).
 - **v0.2.34 (2026-12-13):** **wire type inference** (section 1.3). `wire name
 = expr` may leave out `: type`. Grammar: the `: type` of a `wire` is optional.
   New parse error **`E1117`** (the type cannot be worked out; write it). The AST

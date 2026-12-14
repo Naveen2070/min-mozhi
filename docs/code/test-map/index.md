@@ -93,12 +93,12 @@ flavors + **16** pure-Tamil twins.
 ### Lib Unit Tests
 
 - [`lib-unit/keyword-table.md`](lib-unit/keyword-table.md) - Keyword table (15 tests)
-- [`lib-unit/lexer.md`](lib-unit/lexer.md) - Lexer (15 tests)
-- [`lib-unit/parser.md`](lib-unit/parser.md) - Parser (114 tests across 14 files)
-- [`lib-unit/checker.md`](lib-unit/checker.md) - Checker (295 tests across 11 files)
+- [`lib-unit/lexer.md`](lib-unit/lexer.md) - Lexer (16 tests)
+- [`lib-unit/parser.md`](lib-unit/parser.md) - Parser (122 tests across 15 files)
+- [`lib-unit/checker.md`](lib-unit/checker.md) - Checker (299 tests across 11 files)
 - [`lib-unit/widths-pass.md`](lib-unit/widths-pass.md) - Widths pass internals (5 tests)
 - [`lib-unit/transliteration.md`](lib-unit/transliteration.md) - Transliteration (7 tests)
-- [`lib-unit/emitter.md`](lib-unit/emitter.md) - Emitter (95 tests, excl. translit + testbench rows)
+- [`lib-unit/emitter.md`](lib-unit/emitter.md) - Emitter (97 tests, excl. translit + testbench rows)
 - [`lib-unit/testbench-emitter.md`](lib-unit/testbench-emitter.md) - Testbench emitter (5 tests)
 - [`lib-unit/lint.md`](lib-unit/lint.md) - Lint (5 tests)
 - [`lib-unit/explain.md`](lib-unit/explain.md) - Explain (3 tests)

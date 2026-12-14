@@ -228,7 +228,8 @@ mimz/ (workspace root)
 │   │       │   ├── items/                     # file/module/inst/seq/test/func/bundle/extern items
 │   │       │   ├── expr.rs                    # precedence climbing, patterns
 │   │       │   ├── infer.rs                   # wire type inference (E1117)
-│   │       │   └── tests/                     # unit tests, split by topic (15 files)
+│   │       │   ├── pipeline.rs                # `pipeline(...)` expansion (E1118)
+│   │       │   └── tests/                     # unit tests, split by topic (16 files)
 │   │       ├── emit_verilog/
 │   │       │   ├── mod.rs                     # Project symtab, entry, helpers
 │   │       │   ├── module/                    # ports, drives, seq, instances, funcs (8 files)
@@ -294,7 +295,7 @@ mimz/ (workspace root)
 │   │   └── led.rs, speaker.rs, uart_rx.rs, uart_tx.rs   # peripherals
 │   └── ir/                                # (planned, Phase 2)
 ├── tests/                               # 23 integration test files
-│   ├── examples.rs                        # all 200 examples (english/tanglish/tamil: 44 each, mixed: 43, tamil-pure: 25)
+│   ├── examples.rs                        # all 204 examples (english/tanglish/tamil: 45 each, mixed: 44, tamil-pure: 25)
 │   ├── cli.rs                             # CLI surface: init / doctor / completions
 │   ├── errors.rs                          # broken fixtures, one code per E-code
 │   ├── icarus.rs                          # iverilog lint + self-checking TBs + our_simulator_matches_icarus_bit_for_bit (~21 ex)
@@ -344,7 +345,7 @@ min-mozhi/
 ├── tests/                      # integration tests (23 files)
 ├── benches/                    # Criterion micro-benchmarks
 ├── fuzz/                       # libFuzzer targets (4)
-├── examples/                   # .mimz programs (english/tanglish/tamil: 44 each, mixed: 43, tamil-pure: 25 = 200)
+├── examples/                   # .mimz programs (english/tanglish/tamil: 45 each, mixed: 44, tamil-pure: 25 = 204)
 ├── demo/                       # alu + cpu hardware demos
 ├── editors/vscode/             # VS Code extension (grammar + LSP client)
 ├── site/                       # Astro documentation website (deployed)

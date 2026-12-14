@@ -57,6 +57,22 @@ t = a & b
 Either way a combinational signal has exactly one driver. Combinational logic must not form a
 loop - `wire w: bits[8] = w + 1` is rejected as a cycle (`E0504`).
 
+## `pipeline`: a value that arrives late on purpose
+
+A long chain of logic limits how fast the clock can run. Cutting it with registers
+shortens each piece, at the price of **latency**: the result appears a few cycles
+after the inputs. `pipeline` writes those registers for you:
+
+```mimz
+wire product = pipeline(a * b, stages = 3, clock = clk)
+```
+
+`product` is `a * b` delayed by 3 rising edges of `clk`: it reads 0 for the first
+3 cycles after reset, then follows the inputs 3 cycles late. `stages` is a plain
+number from 1 to 256 and `clock` is required. It must be a wire's whole value.
+The compiler only inserts the registers (after the logic, where a synthesis
+tool's retimer can move them); it does not promise a faster clock.
+
 ## `reg`: registers (memory)
 
 A `reg` is a register: it **remembers** a value between clock edges. Because real

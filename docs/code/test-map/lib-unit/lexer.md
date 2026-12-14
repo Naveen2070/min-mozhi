@@ -1,4 +1,4 @@
-# Unit: lexer (`crates/mimz-core/src/lexer/tests.rs`, 15 tests)
+# Unit: lexer (`crates/mimz-core/src/lexer/tests.rs`, 16 tests)
 
 > Back to [Test Map Index](../index.md) · [Overview](../../10-test-map.md)
 
@@ -14,6 +14,7 @@
 | `a_reserved_word_is_an_error`                            | a still-reserved word (`inout`) is a clean E1005, not a silent identifier - `fall`/`mem`/`sync` were each promoted to active, so the check moved to a word that is still reserved |
 | `mem_is_an_active_keyword`                               | `mem`/`ninaivagam`/`நினைவகம்` lex as KW_MEM in all three flavors (A4 promoted it from reserved)                                                                                    |
 | `async_is_an_active_keyword`                             | `async`/`otthisaivatra`/`ஒத்திசைவற்ற` lex as KW_ASYNC in all three flavors (A5 promoted it from reserved)                                                                           |
+| `pipeline_is_an_active_keyword`                          | `pipeline`/`kuzhaai`/`குழாய்` lex as KW_PIPELINE in all three flavors (promoted from reserved 2026-12-14; the Tanglish/Tamil words are placeholders)                               |
 | `dont_care_binary_literal_lexes_to_masked_int`           | `0b1??` lexes to `MaskedInt` (value/mask/width); plain `0b101` stays `Int` (A2)                                                                                                   |
 | `fn_keyword_lexes_in_all_flavors`                        | `fn`/`function`/`saarbu`/`சார்பு` lex as KW_FN (Phase 2)                                                                                                                           |
 | `rarrow_token_lexes`                                     | `->` lexes as RArrow (for fn returns and sync loops)                                                                                                                              |
