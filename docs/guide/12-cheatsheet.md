@@ -182,6 +182,7 @@ This is a selection, not the catalog. The full list is in
 | `E1111` | parameter/const type must be `int`/`bool`                        |
 | `E1113` | expression nested too deeply to parse safely                     |
 | `E1116` | unknown `sync.*` method (only `double_flop` and `pulse` exist)   |
+| `E1118` | malformed `pipeline(...)` call, or not a wire's whole value      |
 | `E1117` | cannot work out a wire's type (`wire x = expr`); write the type  |
 | `W0001` | (warning) file mixes Tamil keywords with English/Tanglish        |
 | `W0002` | (`mimz lint`) signal name is not `snake_case`                    |
