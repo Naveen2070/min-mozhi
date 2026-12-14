@@ -11,6 +11,7 @@ mod extern_and_arrays;
 mod fn_loop;
 mod hoist_declaration_order;
 mod module_scoped_enums;
+mod pipeline;
 mod structural_match;
 mod valid_bundle_sugar;
 mod wire_inference;

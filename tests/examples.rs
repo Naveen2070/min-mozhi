@@ -12,7 +12,7 @@ const FLAVORS: [&str; 4] = ["english", "tanglish", "tamil", "mixed"];
 
 /// Every base example name (relative path without extension). Each appears
 /// once per flavor folder — `4 * BASE_EXAMPLES.len()` files total.
-const BASE_EXAMPLES: [&str; 43] = [
+const BASE_EXAMPLES: [&str; 44] = [
     "adder",
     "alu",
     "async_reset",
@@ -56,6 +56,7 @@ const BASE_EXAMPLES: [&str; 43] = [
     "enum_construct",
     "sync_double_flop",
     "sync_pulse",
+    "pipeline",
 ];
 
 /// Pure-Tamil showcase examples (Tamil keywords AND identifiers), each paired

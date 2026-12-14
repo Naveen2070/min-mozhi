@@ -122,3 +122,46 @@ fn sync_double_flop_hidden_in_a_sync_loop_body_is_e0705() {
     let src = "module M {\n  clock clk_a\n  clock clk_b\n  in x: bit\n  reset rst\n  reg r: bit = 0\n  on rise(clk_a) {\n    r <- x\n  }\n  sync loop s on rise(clk_b) (i: 0..2) -> result: bit = 0 {\n    result <- sync.double_flop(r, clk_a, clk_b)\n  }\n}\n";
     assert!(any_code(src, "E0705"), "{:?}", errs(src));
 }
+
+// ---- `pipeline(expr, stages = N, clock = c)` expands to registers on `c` ----
+
+#[test]
+fn a_pipeline_checks_clean() {
+    check_one(
+        "module M {\n  clock clk\n  reset rst\n  in a: bits[8]\n  out y: bits[8]\n  wire p = pipeline(a, stages = 2, clock = clk)\n  y = p\n}\n",
+    )
+    .unwrap();
+}
+
+#[test]
+fn a_pipeline_output_belongs_to_its_clock_domain() {
+    // `p` is a register output of `clk_a`; reading it raw in `clk_b` is the
+    // ordinary cross-domain error (CDC), exactly as for a hand-written register.
+    let d = check_one(
+        "module M {\n  clock clk_a\n  clock clk_b\n  reset rst\n  in a: bits[8]\n  reg q: bits[8] = 0\n  wire p = pipeline(a, stages = 2, clock = clk_a)\n  on rise(clk_b) {\n    q <- p\n  }\n}\n",
+    )
+    .unwrap_err();
+    assert!(d.iter().any(|d| d.code == Some("E0701")), "{d:?}");
+}
+
+#[test]
+fn a_pipeline_on_a_name_that_is_not_a_clock_is_an_error() {
+    let d = check_one(
+        "module M {\n  clock clk\n  reset rst\n  in a: bits[8]\n  in en: bit\n  out y: bits[8]\n  wire p = pipeline(a, stages = 2, clock = en)\n  y = p\n}\n",
+    )
+    .unwrap_err();
+    assert!(!d.is_empty());
+}
+
+#[test]
+fn a_pipeline_whose_wire_type_does_not_fit_the_value_is_a_width_error() {
+    let d = check_one(
+        "module M {\n  clock clk\n  reset rst\n  in a: bits[8]\n  out y: bits[4]\n  wire p: bits[4] = pipeline(a, stages = 2, clock = clk)\n  y = p\n}\n",
+    )
+    .unwrap_err();
+    assert!(
+        d.iter()
+            .any(|d| d.code.is_some_and(|c| c.starts_with("E04"))),
+        "{d:?}"
+    );
+}
