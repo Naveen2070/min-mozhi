@@ -116,11 +116,12 @@ impl KeywordTable {
 /// Without this list, DELETING a `[keywords.*]` entry would silently
 /// demote that keyword to a plain identifier (the unknown-key panic only
 /// guards the other direction). Update together with [`Kw`] and the TOML.
-const REQUIRED_KEYS: [&str; 44] = [
+const REQUIRED_KEYS: [&str; 45] = [
     "module", "in", "out", "wire", "reg", "mem", "clock", "reset", "async", "on", "rise", "fall",
     "if", "else", "match", "enum", "let", "const", "repeat", "import", "true", "false", "test",
     "for", "tick", "expect", "and", "or", "not", "syntax", "thamizh", "fn", "default", "bundle",
     "return", "loop", "sync", "sim", "bind", "speed", "foreach", "extern", "assert", "cover",
+    "pipeline",
 ];
 
 /// The parsed, validated `keywords.toml` table — loaded once, lazily, on
@@ -233,6 +234,7 @@ fn kw_for_key(key: &str) -> Option<Kw> {
         "foreach" => Kw::Foreach,
         "assert" => Kw::Assert,
         "cover" => Kw::Cover,
+        "pipeline" => Kw::Pipeline,
         _ => return None,
     })
 }
@@ -397,8 +399,8 @@ mod tests {
     #[test]
     fn canonical_spellings_lists_every_keyword_in_a_flavor() {
         let en = TABLE.canonical_spellings(Flavor::English);
-        // One spelling per keyword (REQUIRED_KEYS has 44).
-        assert_eq!(en.len(), 44);
+        // One spelling per keyword (REQUIRED_KEYS has 45).
+        assert_eq!(en.len(), 45);
         assert!(en.contains(&"module"));
         assert!(en.contains(&"reg"));
         // Tamil column gives the Tamil spellings, never the English ones.

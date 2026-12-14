@@ -13,6 +13,7 @@ mod fn_decl_thamizh_and_stmts;
 mod fn_decls;
 mod item_grammar;
 mod module_refs_and_arrays;
+mod pipeline;
 mod repeat_loop_foreach;
 mod reset_and_thamizh_order;
 mod safety_and_precedence;

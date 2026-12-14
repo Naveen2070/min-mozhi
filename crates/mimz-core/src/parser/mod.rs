@@ -23,6 +23,7 @@
 mod expr;
 mod infer;
 mod items;
+mod pipeline;
 #[cfg(test)]
 mod tests;
 
@@ -70,6 +71,7 @@ fn run(toks: Vec<Token>) -> (File, Vec<Diag>) {
         depth: 0,
         too_deep: false,
         sigs: std::collections::HashMap::new(),
+        extra: Vec::new(),
     };
     let file = p.file();
     (file, p.diags)
@@ -103,6 +105,10 @@ pub(crate) struct Parser {
     /// Signals declared so far in the module being parsed, for wire type
     /// inference (`infer.rs`). Cleared at each `module`.
     sigs: std::collections::HashMap<String, infer::Sig>,
+    /// Items a construct expands to besides the one it returns (the stage
+    /// registers of a `pipeline`); the module-body loops put them in front
+    /// of the returned item (`push_module_item`).
+    extra: Vec<ModuleItem>,
 }
 
 /// Hard cap on recursive-descent nesting. Each level of source nesting costs

@@ -26,7 +26,6 @@ reserved = [
   "struct", # orphaned: bundles/interfaces shipped as `bundle` (2026-07-16); no feature owns this reservation now — release candidate, needs a maintainer decision
   "secret",
   "declassify",
-  "pipeline",
   "interface",
   "chan",
   "prove",
@@ -322,3 +321,13 @@ tamil = "அன்னிய"      # PROVISIONAL — pending native review
 en = "speed"
 tanglish = "vegam" # PROVISIONAL — pending native review
 tamil = "வேகம்" # PROVISIONAL — pending native review
+
+# Pipeline-stage call (`wire p = pipeline(expr, stages = 3, clock = clk)`: `expr`
+# delayed by 3 rising edges). Promoted from reserved 2026-12-14. Tanglish/Tamil
+# are PROVISIONAL dev/testing placeholders — kuzhaai/குழாய் ("pipe") — chosen by
+# the assistant, NOT reviewed by a native speaker; the maintainer will pick the
+# real spellings (R9/R11).
+[keywords.pipeline]
+en = "pipeline"
+tanglish = "kuzhaai" # PROVISIONAL — placeholder, pending the maintainer's choice
+tamil = "குழாய்" # PROVISIONAL — placeholder, pending the maintainer's choice

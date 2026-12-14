@@ -137,6 +137,19 @@ fn async_is_an_active_keyword() {
 }
 
 #[test]
+fn pipeline_is_an_active_keyword() {
+    // Promoted from reserved 2026-12-14, with provisional Tanglish/Tamil
+    // placeholder spellings. All three flavors lex to `Kw::Pipeline`.
+    for src in ["pipeline", "kuzhaai", "குழாய்"] {
+        let toks = lex(src).unwrap();
+        assert!(
+            toks[0].is_kw(Kw::Pipeline),
+            "`{src}` should lex to Kw::Pipeline"
+        );
+    }
+}
+
+#[test]
 fn fn_keyword_lexes_in_all_flavors() {
     for src in ["fn f", "function f", "saarbu f", "சார்பு f"] {
         let toks = lex(src).unwrap();
