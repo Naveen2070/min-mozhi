@@ -351,6 +351,7 @@ VHDL/Verilog/SV, ordered cheapest-first; these precede the original Tier-3 list:
       regenerated, Icarus differential green, `DEPTH=5` sim verified
 - [ ] `pipeline(stages = N)` (salvaged from 6.1) - inserts N register stages +
       vendor retiming attribute; never promises Fmax
+      (design: [`phase-2-pipeline-stages.md`](phase-2-pipeline-stages.md))
 - [ ] **`prove` blocks** (6.3) - emit SystemVerilog assertions + drive
       SymbiYosys (never in-house SMT; the Icarus lean-on-tools pattern)
 - [ ] Prove-backed shared-resource access (1.1 via 6.3) - checker accepts a
