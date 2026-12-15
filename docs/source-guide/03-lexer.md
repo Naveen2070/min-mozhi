@@ -6,7 +6,7 @@ The lexer is where your source text gets chopped into **tokens** - the smallest 
 
 ## `crates/mimz-core/src/lexer/token.rs` - What a Token Looks Like
 
-**`Kw` enum** - Lists all 44 keywords: `Module`, `In`, `Out`, `Wire`, `Reg`, `Mem`, `Clock`, `Reset`, `Async`, `On`, `Rise`, `Fall`, `If`, `Else`, `Match`, `Enum`, `Let`, `Const`, `Repeat`, `Loop`, `Foreach`, `Sync`, `Import`, `True`, `False`, `Test`, `For`, `Tick`, `Expect`, `And`, `Or`, `Not`, `Syntax`, `Thamizh`, `Fn`, `Default`, `Bundle`, `Assert`, `Cover`, `Return`, `Sim`, `Bind`, `Extern`, `Speed`.
+**`Kw` enum** - Lists all 45 keywords: `Module`, `In`, `Out`, `Wire`, `Reg`, `Mem`, `Clock`, `Reset`, `Async`, `On`, `Rise`, `Fall`, `If`, `Else`, `Match`, `Enum`, `Let`, `Const`, `Repeat`, `Loop`, `Foreach`, `Sync`, `Import`, `True`, `False`, `Test`, `For`, `Tick`, `Expect`, `And`, `Or`, `Not`, `Syntax`, `Thamizh`, `Fn`, `Default`, `Bundle`, `Assert`, `Cover`, `Return`, `Sim`, `Bind`, `Extern`, `Speed`, `Pipeline`.
 
 The important thing: `தொகுதி` and `thoguthi` and `module` all become `Kw::Module`. The flavor is recorded separately.
 
@@ -91,7 +91,7 @@ This loads `lang/keywords.toml` (embedded at build time) and builds two lookup t
 - A required keyword key is missing (enforced by `REQUIRED_KEYS`)
 - A spelling appears in two different keywords
 
-**`REQUIRED_KEYS`** is a list of 44 keys (all 44 active keywords in the language) that MUST be in the TOML. Without this guard, accidentally deleting `[keywords.module]` would silently turn `module` into a plain identifier.
+**`REQUIRED_KEYS`** is a list of 45 keys (all 45 active keywords in the language) that MUST be in the TOML. Without this guard, accidentally deleting `[keywords.module]` would silently turn `module` into a plain identifier.
 
 **`kw_for_key(key)`** maps TOML key strings to `Kw` enum variants. Adding a new keyword means adding it here AND in the TOML.
 
