@@ -24,14 +24,14 @@ Source: [`review-2026-08-02.md`](review-2026-08-02.md).
 
 | ID                                                                                                                                                   | Gap                                                                              | Severity   | Status |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ---------- | ------ |
-| [GAP-1](#gap-1-high-architectural---no-ir-widthkind-semantics-implemented-three-times)                                                               | No IR; width/kind semantics implemented three times                              | HIGH       | OPEN   |
+| [GAP-1](#gap-1-high-architectural---no-ir-widthkind-semantics-implemented-three-times)                                                               | No IR (IR now exists); width/kind semantics still implemented three times        | HIGH       | OPEN   |
 | [GAP-2](#gap-2-medium---simulator-is-2-state-with-a-whole-value-unknown-flag-no-xz-no-tri-state)                                                     | 2-state simulator; no X/Z, no tri-state/`inout`                                  | MEDIUM     | OPEN   |
 | [GAP-3](#gap-3-medium---parser-violates-the-projects-own-mandatory-help-contract)                                                                    | Parser violates the mandatory-help contract (14/60 sites)                        | MEDIUM     | CLOSED |
 | [GAP-4](#gap-4-lowmedium---string-keyed-name-resolution-throughout-no-interning)                                                                     | String-keyed name resolution; no interning                                       | LOW→MEDIUM | OPEN   |
 | [GAP-5](#gap-5-high-testing---no-declared-type-vs-produced-value-oracle-self-determined-positions-ungenerated)                                       | No declared-type-vs-value oracle; self-determined positions ungenerated          | HIGH       | CLOSED |
 | [GAP-6](#gap-6-medium-language---no-assertions-assertassumecover)                                                                                    | No assertions (`assert`/`assume`/`cover`)                                        | MEDIUM     | CLOSED |
 | [GAP-7](#gap-7-medium-language---no-enumbits-cast)                                                                                                   | No enum↔bits cast                                                                | MEDIUM     | CLOSED |
-| [GAP-8](#gap-8-medium-language---surface-gaps-division-attributes-pipelines-type-generics)                                                           | Surface gaps: division, attributes, pipelines, type generics                     | MEDIUM     | OPEN   |
+| [GAP-8](#gap-8-medium-language---surface-gaps-division-attributes-pipelines-type-generics)                                                           | Surface gaps: division, attributes, pipelines (done), type generics              | MEDIUM     | OPEN   |
 | [GAP-9](#gap-9-medium-dx---lsp-feature-set-and-missing-fix-it-spans)                                                                                 | LSP feature set + missing fix-it spans                                           | MEDIUM     | OPEN   |
 | [GAP-10](#gap-10-low-process---no-coverage-measurement-checker-and-emitter-unfuzzed)                                                                 | No coverage measurement; checker and emitter unfuzzed                            | LOW        | OPEN   |
 | [GAP-11](#gap-11-medium-testing---the-width-conformance-oracle-is-vacuous-and-ci-fuzzes-at-a-depth-that-finds-nothing)                               | Width-conformance oracle vacuous; CI fuzzes 20 seeds                             | MEDIUM     | CLOSED |
@@ -45,12 +45,20 @@ Source: [`review-2026-08-02.md`](review-2026-08-02.md).
 | [GAP-19](#gap-19-medium-testing-closed-2026-08-18---wasm_parity-skips-silently-and-ci-never-builds-the-artifact-it-needs)                            | `wasm_parity` skips silently; CI never builds the artifact it needs              | MEDIUM     | CLOSED |
 | [GAP-20](#gap-20-high-testing-open---the-three-pre-declaration-render-sites-are-outside-every-oracle-and-no-test-elaborates-the-corpus-it-ships)     | Three pre-declaration render sites outside every oracle; corpus never elaborated | HIGH       | OPEN   |
 | [GAP-21](#gap-21-low-language-open---clog2param-cannot-size-a-port-verilog-2005-port-list-scoping)                                                   | `clog2(PARAM)` cannot size a port (Verilog-2005 port-list scoping)               | LOW        | OPEN   |
+| [GAP-22](#gap-22-low-language-open---wire-type-inference-covers-a-subset-of-expressions)                                                             | Wire type inference covers a subset of expressions                               | LOW        | OPEN   |
+| [GAP-23](#gap-23-low-language-open---pipeline-v1-limits)                                                                                             | `pipeline` v1 limits                                                             | LOW        | OPEN   |
+| [GAP-24](#gap-24-medium-process-open---the-synthesis-flow-has-never-run-on-real-hardware)                                                            | The synthesis flow has never run on real hardware                                | MEDIUM     | OPEN   |
 
 ---
 
 ## GAP-1 (HIGH, architectural) - No IR; width/kind semantics implemented three times
 
-**Status:** OPEN. Filed 2026-08-02. As of 2026-09-23, every `ir::lower`/
+**Status:** PARTLY RESOLVED, headline claim stays OPEN. Filed 2026-08-02.
+**Re-checked 2026-12-15:** the title's "No IR" is stale. `ir::lower`, the
+optimizer passes, the Verilog and Yosys-JSON backends and `mimz ir` all exist,
+and every file under `examples/` lowers (232 of 232 in a 2026-12-15 probe).
+What remains true is that the checker, emitter and simulator keep their own
+type models next to the IR. As of 2026-09-23, every `ir::lower`/
 `ir::validate` sub-gap tracked under this entry was RESOLVED except one:
 the arithmetic family's `signed` flag not round-tripping through IR text
 (below, filed 2026-09-21, latent/unreachable today). The 2026-09-27
@@ -2424,7 +2432,11 @@ The checker requires `Ty::Enum` and returns `bits(en.inferred_total_width)`
 
 ## GAP-8 (MEDIUM, language) - Surface gaps: division, attributes, pipelines, type generics
 
-**Status:** OPEN. Filed 2026-08-02.
+**Status:** OPEN (partly done). Filed 2026-08-02. **Pipelines shipped
+2026-12-14:** `pipeline(expr, stages = N, clock = c)` (spec/02 v0.2.35). The
+spelling of its Tanglish and Tamil keyword is a provisional placeholder
+pending native review. Still open: 8a division, attributes, and type
+generics. The limits of the shipped `pipeline` are tracked as GAP-23.
 
 Grouped because each is individually small to state and each blocks a specific
 downstream domain.
@@ -3709,3 +3721,67 @@ per-instance `const if` elaboration design in
 [`docs/Ideas/language_plan.md`](../Ideas/language_plan.md) section 13, since
 both need definition-site-vs-instance-site resolution machinery. Found by the
 2026-08-22 doc-code audit (M11/L1).
+
+---
+
+## GAP-22 (LOW, language, OPEN) - Wire type inference covers a subset of expressions
+
+**Status:** OPEN. Filed 2026-12-15.
+
+**What.** `wire x = expr` with the type omitted (spec/02 v0.2.34) is inferred
+by the parser (`parser/infer.rs`) from signals declared **above** the wire.
+It reports E1117 ("write the type") for: shifts, calls to a user `fn`,
+instance outputs, bundle fields, names declared below the wire, and slices
+whose bounds are not both literal integers.
+
+**Why it matters.** The failure is honest and early, and writing the type
+always works. The cost is that the shorthand reads as inconsistent: some
+expressions infer and similar ones do not.
+
+**Evidence.** `crates/mimz-core/src/parser/tests/wire_inference.rs`.
+
+**Recommended direction.** Inference needs the project's signatures (fn
+return types, instance port types), which the parser does not have. Moving it
+into the checker or elaborator would cover those, but must keep the type
+symbolic over module parameters. A slice with symbolic bounds must not be
+inferred as `hi - lo + 1` inside a type: that was hoisted as a hidden
+`__mimz_sub_1` and broke emit ordering (see GAP-18).
+
+---
+
+## GAP-23 (LOW, language, OPEN) - `pipeline` v1 limits
+
+**Status:** OPEN. Filed 2026-12-15.
+
+**What.** `pipeline` is expanded in the parser into hidden registers
+(`__pipe_<wire>_<i>`), so: (1) `stages` must be a plain integer literal 1 to
+256, not a `const` or parameter; (2) AST-based tools (`translate --order`)
+print the expanded registers, not the call; (3) `stages` is an English
+identifier in every flavor; (4) reset is fixed at 0, with no per-stage
+control; (5) its Tanglish (`kuzhaai`) and Tamil spellings are provisional,
+not native-reviewed.
+
+**Not verified.** Whether the hidden names can collide when a `pipeline` sits
+inside a `repeat` has not been tested. Test it before relying on it.
+
+**Recommended direction.** Allow a const-expression `stages` once the parser
+can fold constants; choose the final keyword spellings; consider keeping the
+call in the AST and expanding later if round-tripping tools need it.
+
+---
+
+## GAP-24 (MEDIUM, process, OPEN) - The synthesis flow has never run on real hardware
+
+**Status:** OPEN. Filed 2026-12-15.
+
+**What.** The flow `mimz build` to Yosys `synth_ice40`, nextpnr-ice40 and
+icepack is exercised only by tests and a cross-check of the JSON netlist
+against the Verilog output. No design has been programmed onto a board, and
+no pin constraint, clock or timing result has been checked on silicon.
+
+**Why it matters.** Every other check is against simulation. Pin mapping,
+reset polarity, clock-domain behavior and the emulated peripherals can only
+be confirmed on hardware. It is the main reason a final release should wait.
+
+**Recommended direction.** Run `demo/alu` and `demo/cpu` on one board and
+record the result in the audit log. Gate a non-RC release on it.
