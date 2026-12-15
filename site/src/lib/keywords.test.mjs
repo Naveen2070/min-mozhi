@@ -80,7 +80,7 @@ assert.equal(by.marked_by_trailing.tanglish, "mt_t");
 // --- the real file ---------------------------------------------------------
 // Structural only. The exact PROVISIONAL set is expected to shrink as
 // native-speaker review lands, so it is not pinned here.
-const real = loadKeywords(); // throws if the 44/12 counts drift
+const real = loadKeywords(); // throws if the 45/11 counts drift
 assert.equal(real.version, 1);
 for (const k of real.keywords) {
   assert.ok(k.name && !k.name.includes("]"), `bad table name: ${k.name}`);
