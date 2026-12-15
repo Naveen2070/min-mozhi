@@ -81,7 +81,7 @@ module M {
 }
 ```
 
-The full table of all 44 keywords in all three flavors is in the
+The full table of all 45 keywords in all three flavors is in the
 [cheat sheet](12-cheatsheet.md). The single source of truth is
 [`../../lang/keywords.toml`](../../lang/keywords.toml).
 
