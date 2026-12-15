@@ -23,6 +23,33 @@ use mimz::sim::elaborate::elaborate_project;
 use mimz::sim::run::{SimOpts, Timeline, comb_run, run};
 use mimz::sim::vcd::to_vcd;
 
+/// A fresh, empty scratch directory for one file or one tool run (BUG-82).
+///
+/// The tests used to write fixed names straight into the shared temp
+/// directory, so two tests handling the same example, or two `cargo test`
+/// runs sharing one `/tmp`, overwrote each other's files. Each call now gets
+/// its own directory under a per-process one.
+fn scratch() -> PathBuf {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let dir = std::env::temp_dir()
+        .join(format!("mimz_icarus_{}", std::process::id()))
+        .join(format!("s{}", NEXT.fetch_add(1, Ordering::Relaxed)));
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+/// The working directory `vvp` runs in. A testbench's `$dumpfile` writes its
+/// `.vcd` here, so this one is shared by every call in the process and the
+/// caller deletes the file it expects. Per-process, never the shared temp root.
+fn scratch_cwd() -> PathBuf {
+    let dir = std::env::temp_dir()
+        .join(format!("mimz_icarus_{}", std::process::id()))
+        .join("cwd");
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
 mod support;
 use support::{
     clocked_testbench, comb_testbench, compile_example, corpus_files, gen_vectors, mimz,
@@ -116,7 +143,7 @@ fn clocked_assert_halts_real_iverilog_when_it_fires() {
     };
     let src = "module M {\n  clock clk\n  reset rst\n  out y: bit\n  reg r: bit = 0\n  \
                on rise(clk) {\n    assert(r == 0)\n    r <- 1\n  }\n  y = r\n}\n";
-    let src_path = std::env::temp_dir().join("mimz_gap6_t11_assert_src.mimz");
+    let src_path = scratch().join("mimz_gap6_t11_assert_src.mimz");
     std::fs::write(&src_path, src).unwrap();
     let design_v = compile_example(&src_path);
 
@@ -131,9 +158,9 @@ fn clocked_assert_halts_real_iverilog_when_it_fires() {
                 $display(\"SHOULD NOT REACH: assert did not halt simulation\");\n    \
                 $finish;\n  \
               end\nendmodule\n";
-    let tb_path = std::env::temp_dir().join("mimz_gap6_t11_assert_tb.v");
+    let tb_path = scratch().join("mimz_gap6_t11_assert_tb.v");
     std::fs::write(&tb_path, tb).unwrap();
-    let vvp_out = std::env::temp_dir().join("mimz_gap6_t11_assert.vvp");
+    let vvp_out = scratch().join("mimz_gap6_t11_assert.vvp");
 
     let build = tool(&bin, "iverilog")
         .arg("-o")
@@ -177,7 +204,7 @@ fn clocked_cover_counts_real_edges_under_iverilog() {
     };
     let src = "module M {\n  clock clk\n  reset rst\n  out y: bit\n  reg r: bit = 0\n  \
                on rise(clk) {\n    cover(r == 0)\n    r <- 1\n  }\n  y = r\n}\n";
-    let src_path = std::env::temp_dir().join("mimz_gap6_cover_t11_src.mimz");
+    let src_path = scratch().join("mimz_gap6_cover_t11_src.mimz");
     std::fs::write(&src_path, src).unwrap();
     let design_v = compile_example(&src_path);
 
@@ -215,9 +242,9 @@ fn clocked_cover_counts_real_edges_under_iverilog() {
         .expect("compiled Verilog must declare exactly one cover counter reg");
     let tb = tb.replace("__cover_%COVER_KEY%_count", cover_reg);
 
-    let tb_path = std::env::temp_dir().join("mimz_gap6_cover_t11_tb.v");
+    let tb_path = scratch().join("mimz_gap6_cover_t11_tb.v");
     std::fs::write(&tb_path, &tb).unwrap();
-    let vvp_out = std::env::temp_dir().join("mimz_gap6_cover_t11.vvp");
+    let vvp_out = scratch().join("mimz_gap6_cover_t11.vvp");
 
     let build = tool(&bin, "iverilog")
         .arg("-o")
@@ -268,7 +295,7 @@ fn comb_cover_counts_a_condition_true_from_time_zero_exactly_once() {
         return;
     };
     let src = "module M {\n  in a: bits[4]\n  out y: bits[4]\n  cover(a == a)\n  y = a\n}\n";
-    let src_path = std::env::temp_dir().join("mimz_task8_comb_cover_t0_src.mimz");
+    let src_path = scratch().join("mimz_task8_comb_cover_t0_src.mimz");
     std::fs::write(&src_path, src).unwrap();
     let design_v = compile_example(&src_path);
 
@@ -287,9 +314,9 @@ fn comb_cover_counts_a_condition_true_from_time_zero_exactly_once() {
          M uut (.a(a), .y(y));\n  initial begin\n    #1;\n    \
          $display(\"HITS %0d\", uut.{cover_reg});\n    $finish;\n  end\nendmodule\n"
     );
-    let tb_path = std::env::temp_dir().join("mimz_task8_comb_cover_t0_tb.v");
+    let tb_path = scratch().join("mimz_task8_comb_cover_t0_tb.v");
     std::fs::write(&tb_path, &tb).unwrap();
-    let vvp_out = std::env::temp_dir().join("mimz_task8_comb_cover_t0.vvp");
+    let vvp_out = scratch().join("mimz_task8_comb_cover_t0.vvp");
 
     let build = tool(&bin, "iverilog")
         .arg("-o")
@@ -385,7 +412,7 @@ fn every_emitted_verilog_passes_iverilog() {
 /// Compile one example with `--emit-testbench`; return `(out.v, out_tb.v)` if a testbench was generated.
 fn compile_example_tb(path: &Path) -> Option<(PathBuf, PathBuf)> {
     let name = path.display().to_string().replace(['\\', '/', ':'], "_");
-    let out_v = std::env::temp_dir().join(format!("mimz_icarus_tb_{name}.v"));
+    let out_v = scratch().join(format!("mimz_icarus_tb_{name}.v"));
 
     let stem = out_v.file_stem().unwrap().to_os_string();
     let mut tb_name = stem.clone();
@@ -495,7 +522,7 @@ fn every_emitted_testbench_reports_pass_under_vvp() {
             let Some(name) = rest.strip_suffix(';') else {
                 continue;
             };
-            let vvp_out = std::env::temp_dir().join(format!("mimz_bug64_{safe}_{name}.vvp"));
+            let vvp_out = scratch().join(format!("mimz_bug64_{safe}_{name}.vvp"));
             let build = tool(&bin, "iverilog")
                 .arg("-o")
                 .arg(&vvp_out)
@@ -510,9 +537,9 @@ fn every_emitted_testbench_reports_pass_under_vvp() {
                 path.display(),
                 String::from_utf8_lossy(&build.stderr)
             );
-            let vcd_out = std::env::temp_dir().join(format!("{name}.vcd"));
+            let vcd_out = scratch_cwd().join(format!("{name}.vcd"));
             let sim = tool(&bin, "vvp")
-                .current_dir(std::env::temp_dir())
+                .current_dir(scratch_cwd())
                 .arg(&vvp_out)
                 .output()
                 .unwrap();
@@ -582,15 +609,15 @@ fn emitted_testbench_reset_deassert_does_not_race_the_dut() {
                 reg r: bits[4] = 5\n  on rise(clk) {\n    r <- r\n  }\n  y = r\n}\n\n\
                 test \"reset value survives exactly one tick\" for Latch {\n  \
                 rst = 1\n  tick(clk)\n  rst = 0\n  tick(clk)\n  expect y == 5\n}\n";
-    let path = std::env::temp_dir().join("mimz_bug51_reset_race.mimz");
+    let path = scratch().join("mimz_bug51_reset_race.mimz");
     std::fs::write(&path, src).unwrap();
     let Some((v, tb)) = compile_example_tb(&path) else {
         panic!("expected a testbench for a file with a `test` block");
     };
 
     let tb_module = "reset_value_survives_exactly_one_tick_tb";
-    let vvp_out = std::env::temp_dir().join("mimz_bug51_reset_race.vvp");
-    let vcd_out = std::env::temp_dir().join(format!("{tb_module}.vcd"));
+    let vvp_out = scratch().join("mimz_bug51_reset_race.vvp");
+    let vcd_out = scratch_cwd().join(format!("{tb_module}.vcd"));
     let build = tool(&bin, "iverilog")
         .arg("-o")
         .arg(&vvp_out)
@@ -605,7 +632,7 @@ fn emitted_testbench_reset_deassert_does_not_race_the_dut() {
         String::from_utf8_lossy(&build.stderr)
     );
     let sim = tool(&bin, "vvp")
-        .current_dir(std::env::temp_dir())
+        .current_dir(scratch_cwd())
         .arg(&vvp_out)
         .output()
         .unwrap();
@@ -650,15 +677,15 @@ fn emitted_testbench_prints_the_cover_summary() {
                 y = r\n}\n\ntest \"drive one cycle\" for Cov {\n  \
                 rst = 1\n  tick(clk)\n  rst = 0\n  tick(clk)\n  tick(clk)\n  \
                 expect y == 1\n}\n";
-    let path = std::env::temp_dir().join("mimz_task8_cover_summary.mimz");
+    let path = scratch().join("mimz_task8_cover_summary.mimz");
     std::fs::write(&path, src).unwrap();
     let Some((v, tb)) = compile_example_tb(&path) else {
         panic!("expected a testbench for a file with a `test` block");
     };
 
     let tb_module = "drive_one_cycle_tb";
-    let vvp_out = std::env::temp_dir().join("mimz_task8_cover_summary.vvp");
-    let vcd_out = std::env::temp_dir().join(format!("{tb_module}.vcd"));
+    let vvp_out = scratch().join("mimz_task8_cover_summary.vvp");
+    let vcd_out = scratch_cwd().join(format!("{tb_module}.vcd"));
     let build = tool(&bin, "iverilog")
         .arg("-o")
         .arg(&vvp_out)
@@ -673,7 +700,7 @@ fn emitted_testbench_prints_the_cover_summary() {
         String::from_utf8_lossy(&build.stderr)
     );
     let sim = tool(&bin, "vvp")
-        .current_dir(std::env::temp_dir())
+        .current_dir(scratch_cwd())
         .arg(&vvp_out)
         .output()
         .unwrap();
@@ -706,7 +733,7 @@ fn run_self_checking_ex(bin: &Path, base: &Path, table: &[(&str, &str)]) {
         assert!(tb.exists(), "missing testbench {}", tb.display());
         let design = compile_example(&base.join(example));
         let tb_module = tb_file.trim_end_matches(".v");
-        let vvp_out = std::env::temp_dir().join(format!("mimz_icarus_{tb_module}.vvp"));
+        let vvp_out = scratch().join(format!("mimz_icarus_{tb_module}.vvp"));
 
         let out = tool(bin, "iverilog")
             .arg("-o")
