@@ -436,16 +436,20 @@ mod tests {
             stream.write_all(b"A").unwrap();
         });
         sent.join().unwrap();
-        // Poll drive() until the byte has arrived and been queued — the
-        // accept + read happen on a background thread, so the first few
-        // drive() calls may still see an empty queue (idle-high).
+        // Poll drive() until the byte has arrived and been queued. The
+        // accept + read happen on a background thread, so the first calls
+        // may still see an empty queue (idle-high). Wait on a wall-clock
+        // deadline, not a call count: a count finishes in microseconds and
+        // fails on a loaded machine (BUG-81).
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
         let mut bits = Vec::new();
-        for _ in 0..200 {
+        while std::time::Instant::now() < deadline {
             let bit = rx.drive().unwrap();
             bits.push(bit);
-            if bits.len() >= 4 + 4 * 8 + 4 && bits.contains(&0) {
+            if bit == 0 {
                 break;
             }
+            std::thread::sleep(std::time::Duration::from_millis(1));
         }
         assert!(bits.contains(&0), "never saw a start bit: {bits:?}");
     }
