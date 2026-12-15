@@ -13,8 +13,8 @@ import path from "node:path";
 
 // Counts as of keyword-set v1. Asserted at load so a drift in keywords.toml
 // fails the site build loudly instead of silently changing a published page.
-const EXPECTED_KEYWORDS = 44;
-const EXPECTED_RESERVED = 12;
+const EXPECTED_KEYWORDS = 45;
+const EXPECTED_RESERVED = 11;
 
 /**
  * Split `rest` at the first `#` that is outside a quoted string.
