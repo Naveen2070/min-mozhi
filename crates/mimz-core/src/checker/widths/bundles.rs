@@ -51,6 +51,7 @@ impl<'a> Checker<'a> {
         // Field types must be self-contained, so the outer scope is
         // deliberately excluded here, not carried over by omission.
         let mut tmp = Wcx {
+            inst_slots: HashMap::new(),
             file: bfile,
             sc: Rc::new(Scope {
                 names: HashMap::new(),

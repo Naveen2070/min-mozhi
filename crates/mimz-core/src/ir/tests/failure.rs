@@ -10,10 +10,11 @@ use std::collections::BTreeMap;
 /// from `make(v).<field>`, so the failing expression sits on the `wire h` line.
 const LIMITATION: &str = "bundle Handshake(W: int = 8) {\n  valid: bit\n  data:  bits[W]\n}\n\nfn make(v: bit) -> Handshake(W: 8) {\n  { valid: v, data: 0 }\n}\n\nmodule Top {\n  in  v: bit\n  out o: bit\n  wire h: Handshake(W: 8) = make(v)\n  o = h.valid\n}\n";
 
-/// Real source that hits a broken invariant in `ir::lower`: the checker
-/// accepts a live read of instance `s[-1]` at `i == 0` (gaps.md, "the checker
-/// accepts an out-of-range instance-array index"), so `s__-1_y` has no driver.
-const INTERNAL: &str = "module Pass {\n  in  x: bit\n  out y: bit\n  y = x\n}\n\nmodule Top {\n  in  a: bits[4]\n  out o: bits[4]\n  repeat i: 0..4 {\n    let s[i] = Pass() { x: a[i] }\n    o[i] = if a[3] { 0 } else { s[i - 1].y }\n  }\n}\n";
+/// Real source that hits a broken invariant in `ir::lower`: the checker only
+/// enumerates a `repeat` up to 256 iterations when it looks for out-of-range
+/// instance indices (BUG-78), so the 300-iteration array `s` is unchecked and
+/// the live read of `s[-1]` at `i == 0` leaves `s__-1_y` with no driver.
+const INTERNAL: &str = "module Pass {\n  in  x: bit\n  out y: bit\n  y = x\n}\n\nmodule Top {\n  in  a: bits[4]\n  out o: bits[4]\n  repeat k: 0..300 {\n    let s[k] = Pass() { x: a[0] }\n  }\n  repeat i: 0..4 {\n    o[i] = if a[3] { 0 } else { s[i - 1].y }\n  }\n}\n";
 
 fn lower_top(src: &str) -> Result<crate::ir::Module, crate::ir::failure::Failure> {
     let file = crate::parser::parse(crate::lexer::lex(src).expect("lexes")).expect("parses");
