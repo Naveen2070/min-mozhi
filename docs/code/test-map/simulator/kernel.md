@@ -1,4 +1,4 @@
-# Unit: kernel (`crates/mimz-sim/src/sim/kernel.rs`, 29 tests)
+# Unit: kernel (`crates/mimz-sim/src/sim/kernel.rs`, 31 tests)
 
 > Back to [Test Map Index](../index.md) · [Overview](../../10-test-map.md)
 
@@ -39,3 +39,5 @@ Shares the value model + expression evaluator with `comb` via
 | `extern_instance_is_a_hard_error_in_strict_mode`                      | an `extern module` with no simulation model is `S0113` under `--extern-sim strict`                        |
 | `extern_instance_output_is_unknown_tainted_in_warn_mode`              | …and in warn mode its outputs become unknown-tainted instead                                              |
 | `extern_taint_survives_one_level_of_real_module_nesting`              | that taint propagates out through an enclosing real module                                                |
+| `a_parent_reset_does_not_clear_a_child_wired_to_another_reset`        | BUG-79: a register is cleared only by its own reset, not by any reset in the design                       |
+| `a_childs_own_reset_still_clears_it`                                  | …and its own reset still clears it                                                                        |
