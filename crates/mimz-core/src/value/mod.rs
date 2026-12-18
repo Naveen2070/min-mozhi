@@ -322,6 +322,36 @@ pub fn resize_to_width(v: Val, w: u32, signed: bool) -> Val {
     Val::new_wide(wide::extend(&v.to_limbs(), v.width, w, v.signed), w, signed)
 }
 
+/// BUG-77: an integer literal evaluates at its minimal natural width, but the
+/// checker types an `if`/`match` as ALL its branches unified, so a literal
+/// that wins against a wider sibling must be widened to that sibling's width
+/// before an enclosing `~`, `-`, concat or index sees it (the way Verilog and
+/// `ir::lower` size it). Only a bare literal needs this; any other branch
+/// already carries its declared width. A sibling that cannot be evaluated
+/// (it names an enum payload binding, say) is ignored.
+fn widen_to_siblings<'e, R: Resolver>(
+    r: &mut R,
+    taken: Val,
+    taken_expr: &Expr,
+    siblings: impl Iterator<Item = &'e Expr>,
+) -> Val {
+    if !matches!(taken_expr.kind, ExprKind::Int { .. }) {
+        return taken;
+    }
+    let mut width = taken.width;
+    for sibling in siblings {
+        if let Ok(v) = eval(r, sibling) {
+            width = width.max(v.width);
+        }
+    }
+    if width > taken.width {
+        let signed = taken.signed;
+        resize_to_width(taken, width, signed)
+    } else {
+        taken
+    }
+}
+
 /// Resolves names while an expression is evaluated: a signal/reg/wire to its
 /// current value, plus the compile-time integer environment for index and
 /// slice bounds. The two evaluators differ only in `signal`. `pub` (not just
@@ -408,18 +438,25 @@ pub fn eval<R: Resolver>(r: &mut R, e: &Expr) -> Result<Val, Box<Diag>> {
             binary_ctx(*op, l, rr, None, e.span)
         }
         ExprKind::IfExpr { cond, then, els } => {
-            if eval(r, cond)?.lsb() == 1 {
-                eval(r, then)
+            let (taken, other) = if eval(r, cond)?.lsb() == 1 {
+                (then, els)
             } else {
-                eval(r, els)
-            }
+                (els, then)
+            };
+            let v = eval(r, taken)?;
+            Ok(widen_to_siblings(r, v, taken, std::iter::once(&**other)))
         }
         ExprKind::Match { scrutinee, arms } => {
             let s = eval(r, scrutinee)?;
             for arm in arms {
                 for p in &arm.patterns {
                     if pattern_matches(p, &s) {
-                        return eval(r, &arm.value);
+                        let v = eval(r, &arm.value)?;
+                        let others = arms
+                            .iter()
+                            .filter(|a| !std::ptr::eq(*a, arm))
+                            .map(|a| &a.value);
+                        return Ok(widen_to_siblings(r, v, &arm.value, others));
                     }
                 }
             }
