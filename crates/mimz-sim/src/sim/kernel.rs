@@ -1079,6 +1079,40 @@ mod tests {
         assert_eq!(s.peek("q").unwrap(), Bits::Small(5));
     }
 
+    /// BUG-77: a literal branch of an `if`/`match` is sized to its widest
+    /// sibling, so the `~` around it flips all eight bits, as Verilog does.
+    #[test]
+    fn a_literal_if_branch_takes_its_siblings_width_under_not() {
+        let mut s = sim(
+            "module Probe(K: int = 0) {\n  in a: bits[8]\n  out n: bits[8]\n  n = ~(if K == 0 { 0 } else { a })\n}\n",
+        );
+        s.set("a", Bits::Small(5)).unwrap();
+        assert_eq!(s.peek("n").unwrap(), Bits::Small(0xFF));
+    }
+
+    #[test]
+    fn a_literal_if_branch_is_widened_whichever_way_a_runtime_condition_goes() {
+        // The condition is a signal, so either branch can be taken at run time.
+        let mut s = sim(
+            "module Probe {\n  in c: bit\n  in a: bits[8]\n  out n: bits[8]\n  n = ~(if c { 0 } else { a })\n}\n",
+        );
+        s.set("a", Bits::Small(5)).unwrap();
+        s.set("c", Bits::Small(1)).unwrap();
+        assert_eq!(s.peek("n").unwrap(), Bits::Small(0xFF));
+        s.set("c", Bits::Small(0)).unwrap();
+        assert_eq!(s.peek("n").unwrap(), Bits::Small(0xFA));
+    }
+
+    #[test]
+    fn a_literal_match_arm_takes_its_siblings_width_under_not() {
+        let mut s = sim(
+            "module Probe {\n  in sel: bits[2]\n  in a: bits[8]\n  out n: bits[8]\n  n = ~(match sel {\n    0 => 0\n    _ => a\n  })\n}\n",
+        );
+        s.set("a", Bits::Small(5)).unwrap();
+        s.set("sel", Bits::Small(0)).unwrap();
+        assert_eq!(s.peek("n").unwrap(), Bits::Small(0xFF));
+    }
+
     #[test]
     fn dual_edge_negedge_reg_captures_posedge_within_a_period() {
         // a (posedge) <- d; b (negedge) <- a. The rise-then-fall tick lets the
