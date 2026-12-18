@@ -44,13 +44,13 @@ clap_complete = "4.6.12"
 # File-watcher for `mimz check --watch` (bin-only). Optional + behind the
 # `watch` feature: notify pulls OS inotify/fsevent/ReadDirectoryChanges APIs that
 # do not build on wasm32, so the WASM crate (default-features = false) excludes it.
-notify = { version = "8", optional = true }
+notify = { version = "9", optional = true }
 # Terminal dashboard for hardware-emulation `sim` blocks (`mimz test --emulate`).
 # Optional + behind the `hw-emulation` feature: ratatui/crossterm pull terminal
 # APIs that do not build on wasm32, so the WASM crate (default-features = false)
 # excludes them, same as lsp/bench/watch. See
 # docs/superpowers/specs/2026-07-07-hw-emulation-led-design.local.md.
-ratatui = { version = "0.29", optional = true }
+ratatui = { version = "0.30", optional = true }
 crossterm = { version = "0.29", optional = true }
 # Real audio output for the `speaker` sim peripheral
 # (docs/superpowers/specs/2026-07-08-hw-emulation-speaker-design.local.md).
@@ -94,7 +94,7 @@ edition = "2024"
 [dev-dependencies]
 # Statistical per-phase micro-benchmarks (a SEPARATE harness from mimz-bench;
 # run with `cargo bench`). See docs/Ideas/benchmark_plan.md Phase 2.
-criterion = "0.7"
+criterion = "0.8"
 
 # Per-phase micro-benchmarks: isolate lexer/parser/checker/emit timings.
 [[bench]]
