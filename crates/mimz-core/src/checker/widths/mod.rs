@@ -268,7 +268,13 @@ struct Wcx<'a> {
     env: Env,
     /// signal name -> resolved type (ports, wires, regs, clocks, resets).
     sigs: HashMap<String, Ty<'a>>,
+    /// Instance array name -> the indices it declares (`let s[i] = ...` under
+    /// `repeat`), or `None` when they cannot be enumerated (BUG-78).
+    inst_slots: InstSlots,
 }
+
+/// Instance array name -> declared indices (`None`: not enumerable).
+type InstSlots = HashMap<String, Option<HashSet<i128>>>;
 
 /// A (file, module name, parameter binding) triple waiting to be checked.
 /// The file index disambiguates same-named modules from different files
@@ -299,6 +305,7 @@ impl<'a> Checker<'a> {
                     TopItem::Enum(e) => {
                         let env = self.file_consts[file].clone();
                         let mut cx = Wcx {
+                            inst_slots: HashMap::new(),
                             file,
                             sc: Rc::new(Scope {
                                 names: HashMap::new(),
@@ -411,12 +418,14 @@ impl<'a> Checker<'a> {
             }
         }
         let mut cx = Wcx {
+            inst_slots: HashMap::new(),
             file,
             sc,
             env,
             sigs: HashMap::new(),
         };
         self.collect_sigs(&mut cx, &m.items);
+        self.collect_inst_slots(&mut cx, &m.items, false);
         let mut found = Vec::new();
         self.walk_width_items(&mut cx, &m.items, &mut found);
         found

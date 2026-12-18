@@ -1,8 +1,9 @@
-// `mimz ir` CLI fixture: an internal compiler error. The checker accepts a
-// LIVE read of instance `s[-1]` at `i == 0` (the condition does not fold), so
-// ir::lower finds no driver for `s__-1_y` and panics on a broken invariant
-// (gaps.md, "the checker accepts an out-of-range instance-array index").
-// Replace this fixture with another Internal reproducer once that is fixed.
+// `mimz ir` CLI fixture: an internal compiler error. The checker enumerates a
+// `repeat` only up to 256 iterations when it looks for out-of-range instance
+// indices (BUG-78), so the 300-iteration array `s` is not checked: the second
+// loop reads instance `s[-1]` at `i == 0`, ir::lower finds no driver for `s__-1_y` and
+// panics on a broken invariant. Replace this fixture with another Internal
+// reproducer if the checker ever covers loops this long.
 module Pass {
   in  x: bit
   out y: bit
@@ -12,8 +13,10 @@ module Pass {
 module Top {
   in  a: bits[4]
   out o: bits[4]
+  repeat k: 0..300 {
+    let s[k] = Pass() { x: a[0] }
+  }
   repeat i: 0..4 {
-    let s[i] = Pass() { x: a[i] }
     o[i] = if a[3] { 0 } else { s[i - 1].y }
   }
 }

@@ -29,8 +29,13 @@ impl<'a> Checker<'a> {
         match &e.kind {
             ExprKind::IfExpr { cond, then, els } => {
                 self.check_cond(cx, cond);
+                let live = Self::const_branch(cx, cond);
+                let slots = Self::hide_slots_if(cx, live == Some(false));
                 self.check_expr(cx, then, expected.clone());
+                Self::restore_slots(cx, slots);
+                let slots = Self::hide_slots_if(cx, live == Some(true));
                 self.check_expr(cx, els, expected);
+                Self::restore_slots(cx, slots);
             }
             ExprKind::Match { scrutinee, arms } => {
                 let st = self.infer_ty(cx, scrutinee);
@@ -339,8 +344,13 @@ impl<'a> Checker<'a> {
             ExprKind::Binary { op, lhs, rhs } => self.binary_ty(cx, e, *op, lhs, rhs),
             ExprKind::IfExpr { cond, then, els } => {
                 self.check_cond(cx, cond);
+                let live = Self::const_branch(cx, cond);
+                let slots = Self::hide_slots_if(cx, live == Some(false));
                 let tt = self.infer_ty(cx, then);
+                Self::restore_slots(cx, slots);
+                let slots = Self::hide_slots_if(cx, live == Some(true));
                 let et = self.infer_ty(cx, els);
+                Self::restore_slots(cx, slots);
                 self.unify_arms(cx, e.span, &[(then.span, tt), (els.span, et)])
             }
             ExprKind::Match { scrutinee, arms } => {
@@ -739,6 +749,25 @@ impl<'a> Checker<'a> {
         }
     }
 
+    /// `Some(true)` when `cond` folds to a nonzero constant (only the `then`
+    /// branch is live), `Some(false)` when it folds to zero, `None` otherwise.
+    fn const_branch(cx: &Wcx<'a>, cond: &Expr) -> Option<bool> {
+        consteval::eval(cond, &cx.env).ok().map(|v| !v.is_zero())
+    }
+
+    /// A branch a constant condition never takes (`if i == 0 { cin } else
+    /// { fa[i - 1].cout }`) may name an instance slot that does not exist; it
+    /// is dead, so hide the slot table (BUG-78's E0415) while checking it.
+    fn hide_slots_if(cx: &mut Wcx<'a>, dead: bool) -> Option<super::InstSlots> {
+        dead.then(|| std::mem::take(&mut cx.inst_slots))
+    }
+
+    fn restore_slots(cx: &mut Wcx<'a>, slots: Option<super::InstSlots>) {
+        if let Some(s) = slots {
+            cx.inst_slots = s;
+        }
+    }
+
     /// `base.field` — enum variant, instance output, or bundle field (mirrors pass 6's
     /// resolution; here we only need the TYPE).
     fn field_ty(
@@ -759,9 +788,30 @@ impl<'a> Checker<'a> {
         // seeds `cx.sigs` directly instead. So an entry here means `name`
         // is a module port/wire/reg/param/mem/clock/reset; its absence
         // means we're in a fn body and `name` is a genuine fn parameter.
-        if let Some(bind) = cx.sc.names.get(name) {
+        let sc = std::rc::Rc::clone(&cx.sc);
+        if let Some(bind) = sc.names.get(name) {
             match bind {
-                Bind::Inst(inst) => return self.inst_output_ty(cx, inst, field),
+                Bind::Inst(inst) => {
+                    // BUG-78: `s[i - 1].y` at `i == 0` names an instance that
+                    // was never declared. A constant index outside the slots the
+                    // array declares is E0415 (as for an array); a runtime index
+                    // is left alone, like every other array read.
+                    if let ExprKind::Index { index, .. } = &base.kind
+                        && let Ty::CtInt(v) = self.infer_ty(cx, index)
+                        && let Some(Some(slots)) = cx.inst_slots.get(name)
+                        && !slots.contains(&v.to_i128_saturating())
+                    {
+                        self.err(
+                            cx.file,
+                            index.span,
+                            "E0415",
+                            format!("instance `{name}[{v}]` does not exist"),
+                            "the array declares only the indices its `repeat` produces",
+                        );
+                        return Ty::Unknown;
+                    }
+                    return self.inst_output_ty(cx, inst, field);
+                }
                 Bind::In | Bind::Out | Bind::Wire | Bind::Reg => {
                     // Possible bundle field access — check if this signal is
                     // bundle-typed (unchanged from before this task's Param

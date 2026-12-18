@@ -67,6 +67,7 @@ impl<'a> Checker<'a> {
                 && name.name == field.name
             {
                 let mut ccx = Wcx {
+                    inst_slots: HashMap::new(),
                     file: child.file,
                     sc: csc,
                     env: child.env,
@@ -164,6 +165,7 @@ impl<'a> Checker<'a> {
                     } if name.name == port.name => {
                         if let Some(csc) = &csc {
                             let mut ccx = Wcx {
+                                inst_slots: HashMap::new(),
                                 file: child.file,
                                 sc: csc.clone(),
                                 env: child.env.clone(),
