@@ -191,19 +191,24 @@ clean, plus the `sync.*` arg-shape and domain/placement rules.
 | `sync_double_flop_hidden_in_a_reg_reset_value_is_e0705`         | a `sync.double_flop` call hidden inside a reg's reset-value expression is still caught, E0705         |
 | `sync_double_flop_hidden_in_a_sync_loop_body_is_e0705`          | a `sync.double_flop` call hidden inside a `sync loop` body is still caught, E0705                     |
 
-## checker/tests/insts.rs (4 tests)
+## checker/tests/insts.rs (15 tests)
 
-| Test                                                  | Locks in                                                                  |
-| ----------------------------------------------------- | ------------------------------------------------------------------------- |
-| `unconnected_input_is_e0302_naming_it`                | an unconnected instance input is E0302, naming it                         |
-| `several_unconnected_inputs_are_listed_in_one_error`  | multiple unconnected inputs are listed together in one E0302              |
-| `clock_and_reset_ports_may_be_omitted`                | E0302 exempts clock/reset - implicit-by-name stays the emitter's contract |
-| `omitted_clock_with_no_parent_signal_is_e0304`        | omitted child clock with no same-named parent signal is E0304             |
-| `omitted_reset_with_no_parent_signal_is_e0304`        | omitted child reset with no same-named parent signal is E0304             |
-| `omitted_extern_clock_with_no_parent_signal_is_e0304` | same for an `extern module`'s clock (BUG-80's case)                       |
-| `omitted_clock_named_like_a_parent_const_is_e0304`    | a same-named parent `const` is not a signal - still E0304                 |
-| `explicitly_connected_clock_needs_no_parent_namesake` | an explicit `clk: sysclk` connection is never E0304                       |
-| `connecting_an_input_twice_is_e0302`                  | connecting the same instance input twice is E0302                         |
+| Test                                                            | Locks in                                                                    |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `unconnected_input_is_e0302_naming_it`                          | an unconnected instance input is E0302, naming it                           |
+| `several_unconnected_inputs_are_listed_in_one_error`            | multiple unconnected inputs are listed together in one E0302                |
+| `clock_and_reset_ports_may_be_omitted`                          | E0302 exempts clock/reset - implicit-by-name stays the emitter's contract   |
+| `omitted_clock_with_no_parent_signal_is_e0304`                  | omitted child clock with no same-named parent signal is E0304               |
+| `omitted_reset_with_no_parent_signal_is_e0304`                  | omitted child reset with no same-named parent signal is E0304               |
+| `omitted_extern_clock_with_no_parent_signal_is_e0304`           | same for an `extern module`'s clock (BUG-80's case)                         |
+| `omitted_clock_named_like_a_parent_const_is_e0304`              | a same-named parent `const` is not a signal - still E0304                   |
+| `explicitly_connected_clock_needs_no_parent_namesake`           | an explicit `clk: sysclk` connection is never E0304                         |
+| `connecting_an_input_twice_is_e0302`                            | connecting the same instance input twice is E0302                           |
+| `reading_an_instance_slot_below_the_array_is_e0415`             | BUG-78: `s[i - 1]` at `i == 0` names a slot the array never declares, E0415 |
+| `reading_an_instance_slot_past_the_array_is_e0415`              | …and a slot past the end likewise                                           |
+| `reading_an_instance_slot_in_range_is_accepted`                 | an in-range read stays clean                                                |
+| `an_instance_slot_declared_later_in_the_loop_is_still_in_range` | declaration order inside the module does not matter                         |
+| `a_foreach_range_instance_array_is_checked_too`                 | the `foreach` range form is enumerated like `repeat`                        |
 
 ## checker/tests/enums.rs (38 tests)
 
