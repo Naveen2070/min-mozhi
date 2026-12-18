@@ -50,6 +50,7 @@ impl<'a> Checker<'a> {
     pub(super) fn check_func_body_widths(&mut self, file: usize, func: &'a FuncDecl) {
         let env = self.file_consts[file].clone();
         let mut cx = Wcx {
+            inst_slots: HashMap::new(),
             file,
             sc: Rc::new(Scope {
                 names: HashMap::new(),
@@ -358,6 +359,7 @@ impl<'a> Checker<'a> {
     pub(super) fn fn_type_for_file(&mut self, ffile: usize, ty: &'a Type) -> Ty<'a> {
         let fenv = self.file_consts[ffile].clone();
         let mut fcx = Wcx {
+            inst_slots: HashMap::new(),
             file: ffile,
             sc: Rc::new(Scope {
                 names: HashMap::new(),

@@ -83,3 +83,61 @@ fn connecting_an_input_twice_is_e0302() {
     let d = first_err(&src, "E0302");
     assert!(d.msg.contains("twice"));
 }
+
+// ---- instance-array index range (E0415, BUG-78) -----------------------------
+
+const PASS: &str = "module Pass {\n  in x: bit\n  out y: bit\n  y = x\n}\n";
+
+#[test]
+fn reading_an_instance_slot_below_the_array_is_e0415() {
+    // `s[i - 1]` at `i == 0` is `s[-1]`, which `repeat i: 0..4` never declares.
+    let src = format!(
+        "{PASS}module Top {{\n  in a: bits[4]\n  out o: bits[4]\n  repeat i: 0..4 {{\n    let s[i] = Pass() {{ x: a[i] }}\n    o[i] = if a[3] {{ 0 }} else {{ s[i - 1].y }}\n  }}\n}}\n"
+    );
+    let d = first_err(&src, "E0415");
+    assert!(d.msg.contains("s[-1]"), "names the slot: {}", d.msg);
+}
+
+#[test]
+fn reading_an_instance_slot_past_the_array_is_e0415() {
+    let src = format!(
+        "{PASS}module Top {{\n  in a: bits[4]\n  out o: bits[4]\n  repeat i: 0..4 {{\n    let s[i] = Pass() {{ x: a[i] }}\n    o[i] = s[i + 1].y\n  }}\n}}\n"
+    );
+    assert!(any_code(&src, "E0415"));
+}
+
+#[test]
+fn reading_an_instance_slot_in_range_is_accepted() {
+    // Each bit reads its own slot, and bit 0 reads nothing below it.
+    let src = format!(
+        "{PASS}module Top {{\n  in a: bits[4]\n  out o: bits[4]\n  repeat i: 0..4 {{\n    let s[i] = Pass() {{ x: a[i] }}\n    o[i] = s[i].y\n  }}\n}}\n"
+    );
+    assert!(check_one(&src).is_ok(), "{:?}", check_one(&src).err());
+}
+
+#[test]
+fn an_instance_slot_declared_later_in_the_loop_is_still_in_range() {
+    // Reading `s[i + 1]` is fine for the slots that exist; declaration order
+    // inside the module does not matter.
+    let src = format!(
+        "{PASS}module Top {{\n  in a: bits[4]\n  out o: bits[3]\n  repeat i: 0..3 {{\n    o[i] = s[i + 1].y\n  }}\n  repeat j: 0..4 {{\n    let s[j] = Pass() {{ x: a[j] }}\n  }}\n}}\n"
+    );
+    assert!(check_one(&src).is_ok(), "{:?}", check_one(&src).err());
+}
+
+#[test]
+fn a_foreach_range_instance_array_is_checked_too() {
+    let src = format!(
+        "{PASS}module Top {{\n  in a: bits[4]\n  out o: bits[4]\n  foreach i in 0..4 {{\n    let s[i] = Pass() {{ x: a[i] }}\n    o[i] = if a[3] {{ 0 }} else {{ s[i - 1].y }}\n  }}\n}}\n"
+    );
+    assert!(any_code(&src, "E0415"));
+}
+
+#[test]
+fn a_dead_branch_under_a_constant_condition_may_name_a_missing_slot() {
+    // The ripple-adder idiom: the `else` arm is never taken at `i == 0`.
+    let src = format!(
+        "{PASS}module Top {{\n  in a: bits[4]\n  in cin: bit\n  out o: bits[4]\n  repeat i: 0..4 {{\n    let s[i] = Pass() {{ x: if i == 0 {{ cin }} else {{ s[i - 1].y }} }}\n    o[i] = s[i].y\n  }}\n}}\n"
+    );
+    assert!(check_one(&src).is_ok(), "{:?}", check_one(&src).err());
+}

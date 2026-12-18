@@ -2,6 +2,103 @@ use super::*;
 use crate::checker::names::Bind;
 
 impl<'a> Checker<'a> {
+    /// Record which indices each instance array declares, so a read of a slot
+    /// that does not exist (`s[i - 1].y` at `i == 0`) can be rejected (BUG-78).
+    /// `unknown` marks arrays whose indices cannot be enumerated here (inside a
+    /// `foreach`, or a `repeat` too long to unroll for checking): they are left
+    /// unchecked rather than guessed.
+    pub(super) fn collect_inst_slots(
+        &mut self,
+        cx: &mut Wcx<'a>,
+        items: &'a [ModuleItem],
+        unknown: bool,
+    ) {
+        for item in items {
+            match item {
+                ModuleItem::Inst(inst) => {
+                    let Some(index) = &inst.index else { continue };
+                    let name = inst.name.name.clone();
+                    let value = if unknown {
+                        None
+                    } else {
+                        consteval::eval(index, &cx.env)
+                            .ok()
+                            .map(|v| v.to_i128_saturating())
+                    };
+                    match (cx.inst_slots.get_mut(&name), value) {
+                        (Some(None), _) => {} // already unknown: stays unknown
+                        (_, None) => {
+                            cx.inst_slots.insert(name, None);
+                        }
+                        (Some(Some(set)), Some(v)) => {
+                            set.insert(v);
+                        }
+                        (None, Some(v)) => {
+                            cx.inst_slots.insert(name, Some(HashSet::from([v])));
+                        }
+                    }
+                }
+                ModuleItem::Repeat(r) => {
+                    let (Ok(lo), Ok(hi)) = (
+                        consteval::eval(&r.lo, &cx.env).map(|v| v.to_i128_saturating()),
+                        consteval::eval(&r.hi, &cx.env).map(|v| v.to_i128_saturating()),
+                    ) else {
+                        self.collect_inst_slots(cx, &r.items, true);
+                        continue;
+                    };
+                    if hi - lo > MAX_REPEAT_CHECKS {
+                        self.collect_inst_slots(cx, &r.items, true);
+                        continue;
+                    }
+                    for v in lo..hi {
+                        let shadowed = cx
+                            .env
+                            .insert(r.var.name.clone(), consteval::ConstVal::from_i128(v));
+                        self.collect_inst_slots(cx, &r.items, unknown);
+                        self.unshadow(cx, &r.var.name, shadowed);
+                    }
+                }
+                ModuleItem::ConstIf {
+                    cond, then, els, ..
+                } => {
+                    let val = consteval::eval(cond, &cx.env)
+                        .map(|v| v.to_i128_saturating())
+                        .unwrap_or(0);
+                    let branch = if val != 0 {
+                        then.as_slice()
+                    } else {
+                        els.as_deref().unwrap_or(&[])
+                    };
+                    self.collect_inst_slots(cx, branch, unknown);
+                }
+                ModuleItem::ForEach(fe) => match &fe.source {
+                    ForEachSource::Range { lo, hi } => {
+                        let (Ok(lo), Ok(hi)) = (
+                            consteval::eval(lo, &cx.env).map(|v| v.to_i128_saturating()),
+                            consteval::eval(hi, &cx.env).map(|v| v.to_i128_saturating()),
+                        ) else {
+                            self.collect_inst_slots(cx, &fe.items, true);
+                            continue;
+                        };
+                        if hi - lo > MAX_REPEAT_CHECKS {
+                            self.collect_inst_slots(cx, &fe.items, true);
+                            continue;
+                        }
+                        for v in lo..hi {
+                            let shadowed = cx
+                                .env
+                                .insert(fe.var.name.clone(), consteval::ConstVal::from_i128(v));
+                            self.collect_inst_slots(cx, &fe.items, unknown);
+                            self.unshadow(cx, &fe.var.name, shadowed);
+                        }
+                    }
+                    ForEachSource::Elements(_) => self.collect_inst_slots(cx, &fe.items, true),
+                },
+                _ => {}
+            }
+        }
+    }
+
     /// Resolve every declared signal's type up front (declaration order
     /// in a module is free, so uses may precede declarations). This is
     /// where E0410 (bad width expression) fires.
