@@ -229,11 +229,29 @@ impl Sim {
     /// Public within the sim so [`super::run`] can sample BETWEEN the rising and
     /// falling edges (matching the Verilog testbench's mid-cycle sample point).
     pub(super) fn tick_edge(&mut self, clock: &str, edge: Edge) -> Result<(), Box<Diag>> {
-        let reset_now = self
-            .design
-            .resets
-            .iter()
-            .any(|r| self.leaves.get(r).is_some_and(|v| v.lsb() == 1));
+        // Each register is cleared by ITS OWN reset (`Reg::reset_by`), not by
+        // "any reset in the design" (BUG-79): a child wired to a different
+        // reset than its parent keeps its value when only the parent's reset
+        // is high. A register with no reset is never cleared.
+        let reset_high =
+            |sim: &Self, name: &str| sim.leaves.get(name).is_some_and(|v| v.lsb() == 1);
+        let any_reset = self.design.resets.iter().any(|r| reset_high(self, r));
+        let is_reset = |sim: &Self, reg: &mimz_core::elaborate::Reg| {
+            reg.reset_by
+                .as_ref()
+                .is_some_and(|rr| reset_high(sim, &rr.signal))
+        };
+        // While a reset is high and EVERY register on this edge is held in
+        // reset, the `on` blocks are skipped as before (no side effects, no
+        // memory writes). With a mix, they run and each reset register's
+        // reset value then overrides the result.
+        let reset_now = any_reset
+            && self
+                .design
+                .regs
+                .iter()
+                .filter(|r| r.clock == clock && r.edge == edge)
+                .all(|r| is_reset(self, r));
 
         // Start from the current registers (hold-by-default), overlay this
         // edge's updates, then commit. Memory holds across reset (power-on
@@ -247,16 +265,7 @@ impl Sim {
         } else {
             BTreeMap::new()
         };
-        if reset_now {
-            for reg in &self.design.regs {
-                if reg.clock == clock && reg.edge == edge {
-                    next.insert(
-                        reg.name.clone(),
-                        value::from_const_at_width(&reg.reset, reg.width.bits, reg.width.signed),
-                    );
-                }
-            }
-        } else {
+        if !reset_now {
             // `cover_hits` is tallied into a local map, not `self.cover_hits`
             // directly — `env` (below) holds an immutable borrow of `self`
             // for this whole loop (needed to evaluate every proc's `cond`s
@@ -280,6 +289,15 @@ impl Sim {
             drop(env);
             for (span_start, hits) in new_hits {
                 *self.cover_hits.entry(span_start).or_insert(0) += hits;
+            }
+        }
+        // Reset wins over the `on`-block result, register by register.
+        for reg in &self.design.regs {
+            if reg.clock == clock && reg.edge == edge && is_reset(self, reg) {
+                next.insert(
+                    reg.name.clone(),
+                    value::from_const_at_width(&reg.reset, reg.width.bits, reg.width.signed),
+                );
             }
         }
         self.regs = next;
@@ -876,6 +894,13 @@ mod tests {
         Sim::new(elaborate(&f, None, &BTreeMap::new()).expect("elaborates"))
     }
 
+    /// As [`sim`], for a file with several modules: build `top`.
+    fn sim_module(src: &str, top: &str) -> Sim {
+        let f =
+            mimz_core::parser::parse(mimz_core::lexer::lex(src).expect("lexes")).expect("parses");
+        Sim::new(elaborate(&f, Some(top), &BTreeMap::new()).expect("elaborates"))
+    }
+
     #[test]
     fn a_clocked_assert_that_fires_stops_the_tick_with_s0501() {
         let mut k = sim(
@@ -1028,6 +1053,30 @@ mod tests {
         s.set("rst", Bits::Small(1)).unwrap();
         s.tick("clk").unwrap();
         assert_eq!(s.peek("count").unwrap(), Bits::Small(0));
+    }
+
+    /// BUG-79: two resets in one design. The child is wired to `sys_rst`, so
+    /// the parent's own `rst` must NOT clear the child's register.
+    const TWO_RESETS: &str = "module Child {\n  clock clk\n  async reset rst\n  in d: bits[4]\n  out q: bits[4]\n  reg r: bits[4] = 5\n  on rise(clk) {\n    r <- d\n  }\n  q = r\n}\nmodule Top {\n  clock clk\n  reset rst\n  async reset sys_rst\n  in d: bits[4]\n  out q: bits[4]\n  let c = Child() { d: d, rst: sys_rst }\n  q = c.q\n}\n";
+
+    #[test]
+    fn a_parent_reset_does_not_clear_a_child_wired_to_another_reset() {
+        let mut s = sim_module(TWO_RESETS, "Top");
+        s.set("sys_rst", Bits::Small(0)).unwrap();
+        s.set("rst", Bits::Small(1)).unwrap();
+        s.set("d", Bits::Small(9)).unwrap();
+        s.tick("clk").unwrap();
+        assert_eq!(s.peek("q").unwrap(), Bits::Small(9));
+    }
+
+    #[test]
+    fn a_childs_own_reset_still_clears_it() {
+        let mut s = sim_module(TWO_RESETS, "Top");
+        s.set("sys_rst", Bits::Small(1)).unwrap();
+        s.set("rst", Bits::Small(0)).unwrap();
+        s.set("d", Bits::Small(9)).unwrap();
+        s.tick("clk").unwrap();
+        assert_eq!(s.peek("q").unwrap(), Bits::Small(5));
     }
 
     #[test]
