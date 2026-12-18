@@ -3772,7 +3772,12 @@ call in the AST and expanding later if round-tripping tools need it.
 
 ## GAP-24 (MEDIUM, process, OPEN) - The synthesis flow has never run on real hardware
 
-**Status:** OPEN. Filed 2026-12-15.
+**Status:** OPEN, **deferred to before 1.0** (decision 2026-12-18). Filed 2026-12-15.
+The maintainer cannot yet afford a board, so the hardware run is not a gate
+for the 0.x releases. It is a hard gate for 1.0. Until it is done, the 0.3
+release notes and the README must say the `mimz build` flow is validated in
+simulation and by the Yosys cross-check, and has not run on a board. An
+outside report on issue #150 would clear it sooner.
 
 **What.** The flow `mimz build` to Yosys `synth_ice40`, nextpnr-ice40 and
 icepack is exercised only by tests and a cross-check of the JSON netlist
@@ -3784,4 +3789,4 @@ reset polarity, clock-domain behavior and the emulated peripherals can only
 be confirmed on hardware. It is the main reason a final release should wait.
 
 **Recommended direction.** Run `demo/alu` and `demo/cpu` on one board and
-record the result in the audit log. Gate a non-RC release on it.
+record the result in the audit log. Gate **1.0** on it (not the 0.x releases).
