@@ -4,22 +4,25 @@
 // a hardcoded count is a count that goes stale, and this project has already
 // proved that by carrying three different test counts in three files.
 //
-// The two constants below cannot be derived: the test count would require
-// running cargo inside a site build, and the safety-pass count is a prose
-// claim about the checker's structure rather than a countable thing.
+// The test count is read from the README's tests badge, which `tests/docs_sync.rs`
+// already keeps equal to the real `cargo test --workspace` total on every CI run -
+// so the landing page can never drift from it again (it once read 1320 against a
+// real 1763). The safety-pass count below is a prose claim about the checker's
+// structure rather than a countable thing, so it stays a constant.
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import path from "node:path";
 
 /**
- * Passing tests in `cargo test --workspace`.
- *
- * Re-derive with, from the repo root (PowerShell):
- *   $env:CARGO_BUILD_JOBS = "2"; cargo test --workspace -- --test-threads=4
- * then sum the "test result: ok. N passed" lines. Update README.md and
- * AGENTS.md in the same edit — this constant is the source of truth and those
- * two files quote it.
+ * The passing-test total from the README badge
+ * (`.../badge/tests-1763%20passing-brightgreen.svg`).
  */
-export const TEST_COUNT = 1320;
+export function parseTestCount(readme) {
+  const m = readme.match(/badge\/tests-(\d+)%20passing/);
+  if (!m) {
+    throw new Error("README.md: no tests badge (tests-N%20passing) found");
+  }
+  return Number(m[1]);
+}
 
 /** Safety passes in crates/mimz-core/src/checker/. Prose claim, not a file count. */
 export const SAFETY_PASSES = 9;
@@ -70,6 +73,10 @@ export function siteStats(repoRoot = defaultRoot()) {
     readFileSync(path.join(repoRoot, "Cargo.toml"), "utf-8"),
   );
 
+  const tests = parseTestCount(
+    readFileSync(path.join(repoRoot, "README.md"), "utf-8"),
+  );
+
   const examples = countExamples(path.join(repoRoot, "examples"));
 
   const chapters =
@@ -84,7 +91,7 @@ export function siteStats(repoRoot = defaultRoot()) {
     version,
     examples,
     chapters,
-    tests: TEST_COUNT,
+    tests,
     safetyPasses: SAFETY_PASSES,
   };
 }
