@@ -19,7 +19,8 @@
 | 1.8   | Grammar Engine (Tamil word order) | ✅ Complete                              | 2026-06-16 |
 | 1.5   | Own Simulator                     | ✅ Complete                              | 2026-06-22 |
 | **→** | **v0.1.0 public release**         | ✅ Complete                              | 2026-06-24 |
-| **→** | **v0.2.0 public release**         | 🟡 Prepared (tag pending)                | 2026-08-29 |
+| **→** | **v0.2.0 public release**         | ✅ Complete                              | 2026-08-29 |
+| **→** | **v0.3.0 public release**         | 🟡 In preparation                        | -          |
 | 2     | IR + Synthesis (Yosys/nextpnr)    | 🟡 In progress (language-features track) | -          |
 | 3     | Native FPGA bitstream             | ⏳ Planned                               | -          |
 | 4     | Ecosystem, stdlib, community      | ⏳ Ongoing                               | -          |
@@ -92,7 +93,7 @@ remediation plan ran in 5 stages (critical correctness fixes, checker-gated
 execution, and further hardening rounds); the audit trail in `docs/audit/`
 is the tracked source of truth for each item.
 
-**Language-features track - completed in v0.2.0:**
+**Language-features track - completed in v0.2.0 (and since):**
 
 - ✅ Packages/namespacing (2026-07-02)
 - ✅ `suzhal`/சுழல் bounded loop (2026-07-05)
@@ -108,7 +109,9 @@ is the tracked source of truth for each item.
 - ✅ Explicit CDC synchronizer primitives `sync.double_flop`/`sync.pulse` (2026-07-20)
 - ✅ Verilog FFI `extern module` + companion `.v` wiring (2026-07-15)
 - ✅ Hardware emulation `sim{}` blocks + `--emulate`/`--step` (2026-07-09)
-- Still open: channels tier (a), wire type inference, `pipeline(stages=N)`, `prove` blocks, G5 `secret`/`system_fault`
+- ✅ Wire type inference: `wire x = expr` with the type left off (2026-12-13)
+- ✅ `pipeline(expr, stages = N, clock = c)`: a value delayed N cycles (2026-12-14; the Tamil and Tanglish spellings are provisional)
+- Still open: channels tier (a), `prove` blocks, G5 `secret`/`system_fault`
 
 **IR/synthesis track - IR + optimizer ✅, synthesis v1 phase 1 ✅ (`mimz build`), phase 2 ✅ (Yosys JSON backend, the `mimz build` default since 2026-12-12).** Backend strategy: Verilog-2005 + Yosys
 is the standing plan, not a placeholder - own logic synthesis is
@@ -128,7 +131,8 @@ integration; it is not an alternative path toward an in-house synthesizer.
   cross-check against the Verilog flow)
 - ✅ Yosys + nextpnr flow scripted end-to-end: `mimz build blink.mimz --board
 icebreaker` (2026-10-04; iCE40 bitstream, post-synthesis simulation
-  against `ir::exec` in CI; not yet run on a real board)
+  against `ir::exec` in CI; not yet run on a real board - that run is a hard
+  requirement for 1.0, deferred until a board is available, tracked as GAP-24)
 - Study Yosys internals (techmapping, ABC interaction) to inform the above
 
 **Verilog FFI - ✅ Complete (2026-07-15, spec/02 section 1.5c).**

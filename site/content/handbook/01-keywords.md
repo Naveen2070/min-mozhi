@@ -1,6 +1,6 @@
 ---
 title: Keywords
-description: All 44 Min-Mozhi keywords in English, Tanglish and Tamil, plus aliases, reserved words and provisional spellings — generated from the compiler's own keyword table.
+description: All 45 Min-Mozhi keywords in English, Tanglish and Tamil, plus aliases, reserved words and provisional spellings — generated from the compiler's own keyword table.
 order: 1
 generated: keywords
 ---
