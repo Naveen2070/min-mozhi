@@ -68,6 +68,37 @@ mem  m: bits[8][16] = 0     // register array, needs an init value
 `reg` and `mem` **must** carry a reset/init value in their declaration —
 otherwise `E1104`. A module holding regs but with no `reset` port is `E0301`.
 
+### Leaving the type off a wire
+
+A `wire` may omit its type when it has an initializer; the compiler reads the
+type off the expression, using only signals declared **above** the wire:
+
+```mimz
+wire sum = a + b            // bits[N + 1] if a and b are bits[N]: lossless `+`
+wire same = a & b           // the operands' width
+wire hit = a == b           // bit
+```
+
+It works for names, `+ - *`, the same-width operators, comparisons, joins,
+slices with plain-number bounds, casts, memory reads and `if`/`match`. A bare
+number, a shift, a `fn` call, an instance output, or a name declared further
+down has no type to read - that is `E1117`, and the fix is to write the type.
+The checker still validates the value against the type it read, so a mismatch
+is an ordinary width error.
+
+### Delaying a value: `pipeline`
+
+```mimz
+wire product = pipeline(a * b, stages = 3, clock = clk)
+```
+
+`pipeline(expr, stages = N, clock = c)` is `expr` delayed by `N` rising edges
+of `c`: `N` registers (reset to 0) after the expression, so a synthesis tool can
+move them back into it to shorten the longest path. The price is latency. It
+must be a wire's **whole** value, `stages` must be a plain number from 1 to 256,
+and `clock` is required; anything else is `E1118`. The keyword `pipeline` has
+provisional Tamil and Tanglish spellings for now.
+
 ## Assignment
 
 | Operator | Drives         | Where                            |

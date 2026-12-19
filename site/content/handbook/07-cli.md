@@ -94,13 +94,15 @@ is a real terminal — see [quirks](/handbook/06-quirks).
 ### `build`
 
 `--board icebreaker` · `--pcf <file>` · `--freq <MHz>` · `-o <path.bin>` ·
-`--work <dir>` · `--module <M>` · `--param W=8` · `--extern-src <file>` ·
+`--netlist json|verilog` · `--work <dir>` · `--module <M>` · `--param W=8` · `--extern-src <file>` ·
 `--panic` · `-l/--lang`
 
 Runs Yosys, nextpnr-ice40 and icepack from the OSS CAD Suite (found through
 `MIMZ_OSS_CAD`, `mimz.toml [build] toolchain` or PATH). Every top-level port
 needs a pin: from the board preset, a `--pcf` file (`set_io <port> <pin>`), or
-both. Problems are `E1501`-`E1507`; `mimz explain E1501` for the long form.
+both. By default the design reaches Yosys as a JSON netlist built from the IR;
+`--netlist verilog` (or `[build] netlist = "verilog"` in `mimz.toml`) goes through
+structural Verilog instead. Problems are `E1501`-`E1507`; `mimz explain E1501` for the long form.
 The guide's toolchain chapter has the full walkthrough, including the
 iCEBreaker pin table.
 
