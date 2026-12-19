@@ -31,7 +31,7 @@ $ mimz explain E0401       # the full teaching text for one code
 $ mimz explain --list      # every code with a one-line summary
 ```
 
-`mimz explain` currently carries **100 E-codes and 3 W-codes**. Codes are
+`mimz explain` currently carries **111 E-codes and 3 W-codes**. Codes are
 case-insensitive.
 
 > **Gap worth knowing.** Three codes the compiler really emits have **no
@@ -52,21 +52,22 @@ case-insensitive.
 | `E000x` | 4     | duplicate names — modules, enums, consts, in-module names     |
 | `E01xx` | 11    | name resolution — unknown names, bad references, ambiguity    |
 | `E02xx` | 2     | compile-time evaluation — not constant, or overflow           |
-| `E03xx` | 3     | structural — missing `reset`, instance wiring, `repeat` scope |
+| `E03xx` | 4     | structural — missing `reset`, instance wiring, `repeat` scope |
 | `E04xx` | 20    | types and widths — the biggest family                         |
 | `E05xx` | 5     | drivers — multiple drivers, undriven outputs, comb cycles     |
 | `E06xx` | 2     | `match` — exhaustiveness and reachability                     |
 | `E07xx` | 5     | clock domains — CDC reads and the `sync.*` primitives         |
 | `E08xx` | 13    | functions, patterns, `default`, `const if`                    |
 | `E09xx` | 9     | bundles and valid-bundles                                     |
-| `E13xx` | 2     | `extern` module declarations                                  |
+| `E13xx` | 3     | `extern` module declarations                                  |
+| `E15xx` | 7     | `mimz build` - pins, boards, and the synthesis tools          |
 
 ## Lexer, parser, loader
 
 | Family  | Count | Subject                                                          |
 | ------- | ----- | ---------------------------------------------------------------- |
 | `E10xx` | 8     | unterminated comments/strings, Tamil digits, `/` and `%`, stray characters |
-| `E11xx` | 14    | grammar — including the "helpful refusal" codes below            |
+| `E11xx` | 16    | grammar — including the "helpful refusal" codes below            |
 | `E12xx` | 2     | imports — missing file, bad standard-library import              |
 
 Several `E11xx` codes exist purely to give a better message than "syntax error"
@@ -80,6 +81,14 @@ for a mistake carried over from another language:
 | `E1106` | `=` inside an `on` block                             |
 | `E1108` | value-driving `if` with no `else` (a latch)          |
 | `E1109` | a comparison chain that mixes direction              |
+
+Two more grammar codes belong to features that read a value off the program for
+you:
+
+| Code    | Meaning                                                                        |
+| ------- | ------------------------------------------------------------------------------ |
+| `E1117` | `wire x = expr` with no type, and the type cannot be read off `expr` - write it |
+| `E1118` | a malformed `pipeline(...)` - it needs `stages` and `clock`, and must be a wire's whole value |
 
 ## Warnings
 

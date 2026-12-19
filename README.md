@@ -103,8 +103,8 @@ cargo fmt --all && cargo clippy --workspace --all-targets -- -D warnings && carg
 
 ## Status
 
-**Phases 1, 1.8, and 1.5 complete - a working compiler _and_ simulator**, with
-**1320 passing tests**.
+**Phases 1, 1.8, and 1.5 complete - a working compiler _and_ simulator** - and
+the Phase 2 synthesis track is under way, with **1763 passing tests**.
 
 - **Compiler** - lexer (all three flavors) → parser → checker (every spec safety
   rule, stable `E`-codes) → Verilog emitter (`repeat` unrolling, Tamil→ASCII
@@ -118,6 +118,10 @@ cargo fmt --all && cargo clippy --workspace --all-targets -- -D warnings && carg
 - **Tooling** - `mimz lsp` (live VS Code diagnostics), `mimz check --json`/`--watch`,
   `mimz init` / `doctor` (alias `env`) / `completions <shell>` project & environment
   helpers, and `mimz-bench` (speed / accuracy / safety / coverage → HTML report).
+- **Synthesis (beta)** - `mimz ir` lowers a design to the Min-Mozhi IR and
+  `mimz build` takes it through Yosys, nextpnr and icepack to an iCE40 bitstream.
+  It is validated in simulation and by cross-checking the Yosys netlist against
+  the Verilog flow; it has **not yet run on a real board**.
 - **Hardware emulation (beta)** - `mimz test --emulate` drives real LED, audio,
   and UART peripherals bound in a `sim{}` test block, live in your terminal at
   throttled real-world timing.
