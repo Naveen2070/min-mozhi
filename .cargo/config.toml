@@ -5,5 +5,13 @@
 #   cargo test-summary --release
 #   cargo test-summary --test sim
 # Set REQUIRE_IVERILOG=1 in the env to make the Icarus differential mandatory.
+include = [{ path = "local.toml", optional = true }]
+
 [alias]
 test-summary = "run --quiet --manifest-path tools/test-summary/Cargo.toml --"
+
+# Optional machine-local settings (gitignored), for example where the OSS CAD
+# Suite lives so tests find it without exporting anything (docs/BUILD.md):
+#   [env]
+#   MIMZ_OSS_CAD = "/path/to/oss-cad-suite"
+#   MIMZ_IVERILOG = "/path/to/oss-cad-suite/bin"
