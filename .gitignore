@@ -60,3 +60,6 @@ site/src/lib/wasm/
 
 # Local-only working docs (plans/notes not part of project history)
 *.local.md
+
+# Machine-local cargo settings, included by .cargo/config.toml
+.cargo/local.toml
