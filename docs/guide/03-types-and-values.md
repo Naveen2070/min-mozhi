@@ -143,6 +143,8 @@ bundle AxiStream {
 module Node {
   in  bus_in:  AxiStream
   out bus_out: AxiStream
+
+  bus_out = bus_in
 }
 ```
 
