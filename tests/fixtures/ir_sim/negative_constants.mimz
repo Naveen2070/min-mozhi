@@ -54,3 +54,23 @@ test "t" for N {
   expect cc == 1
   expect lw == 5
 }
+
+module NamedConstant {
+  const K: int = 3
+  in a: signed[8]
+  in u: bits[8]
+  out eq: bit
+  out lt: bit
+  out s: signed[8]
+  eq = a == 0 - K
+  lt = a < K - 9
+  s = if u == 1 { K - 9 } else { a }
+}
+
+test "named" for NamedConstant {
+  a = -3
+  u = 1
+  expect eq == 1
+  expect lt == 0
+  expect s == -6
+}

@@ -2591,6 +2591,18 @@ struct HoistCallSite {
 #[allow(dead_code)]
 const HOIST_CALL_SITES: &[HoistCallSite] = &[
     HoistCallSite {
+        name: "Constant operand",
+        via: "hoist_slice_base_if_needed",
+        coverage: "Position: a named or computed constant beside a sized \
+            operand of a bitwise or wrapping operator, or of a comparison \
+            whose other side computes something (`size_constant_operand`). \
+            Contexts: module and fn bodies. Fires and doesn't fire: \
+            tests/fixtures/ir_sim/width_contexts.mimz, run against Icarus by \
+            tests/verilog_vs_sim.rs (a plain sibling in a comparison stays \
+            inline). None branch: a sibling with no known width leaves the \
+            constant as written.",
+    },
+    HoistCallSite {
         name: "Bitwise-not operand",
         via: "hoist_if_needed",
         coverage: "Position: `~`'s OPERAND, rendered inside a concat \

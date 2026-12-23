@@ -322,29 +322,32 @@ pub fn resize_to_width(v: Val, w: u32, signed: bool) -> Val {
     Val::new_wide(wide::extend(&v.to_limbs(), v.width, w, v.signed), w, signed)
 }
 
-/// An integer literal, or `+`/`-`/`*` and negation over literals only: a
-/// compile-time value with no width of its own.
-fn is_literal_arithmetic(e: &Expr) -> bool {
+/// Is `e` built from literals, named constants, `+`, `-`, `*` and negation?
+fn is_constant_arithmetic<R: Resolver>(r: &R, e: &Expr) -> bool {
     match &e.kind {
         ExprKind::Int { .. } => true,
+        ExprKind::Ident(name) => r.is_constant(name),
         ExprKind::Unary {
             op: UnOp::Neg,
             expr,
-        } => is_literal_arithmetic(expr),
+        } => is_constant_arithmetic(r, expr),
         ExprKind::Binary {
             op: BinOp::Add | BinOp::Sub | BinOp::Mul,
             lhs,
             rhs,
-        } => is_literal_arithmetic(lhs) && is_literal_arithmetic(rhs),
+        } => is_constant_arithmetic(r, lhs) && is_constant_arithmetic(r, rhs),
         _ => false,
     }
 }
 
-/// The value of [`is_literal_arithmetic`] `e`, computed exactly (a negative
+/// The value of [`is_constant_arithmetic`] `e`, computed exactly (a negative
 /// result is signed, so it sign-extends into a wider slot). `None` leaves `e`
 /// to the ordinary evaluator, which reports the error.
-fn fold_literal_arithmetic(e: &Expr) -> Option<Val> {
-    let cv = crate::checker::consteval::eval(e, &Default::default()).ok()?;
+fn fold_constant_arithmetic<R: Resolver>(r: &R, e: &Expr) -> Option<Val> {
+    if !is_constant_arithmetic(r, e) {
+        return None;
+    }
+    let cv = crate::checker::consteval::eval(e, &build_env(r.ints())).ok()?;
     let v = cv.to_i128_saturating();
     Some(if v < 0 {
         Val::from_int(v)
@@ -366,7 +369,7 @@ fn widen_to_siblings<'e, R: Resolver>(
     taken_expr: &Expr,
     siblings: impl Iterator<Item = &'e Expr>,
 ) -> Val {
-    if !is_literal_arithmetic(taken_expr) {
+    if !is_constant_arithmetic(r, taken_expr) {
         return taken;
     }
     let mut width = taken.width;
@@ -395,6 +398,10 @@ pub trait Resolver {
     fn signal(&mut self, name: &str) -> Result<Val, String>;
     /// The compile-time integer environment (params + consts).
     fn ints(&self) -> &BTreeMap<String, i128>;
+    /// Is `name` a compile-time constant here, rather than a signal or local?
+    fn is_constant(&self, name: &str) -> bool {
+        self.ints().contains_key(name)
+    }
     /// Is `name` a memory? Distinguishes `m[addr]` (a runtime-addressed memory
     /// read returning the element) from `s[i]` (a constant-indexed bit select).
     /// Resolvers without memory state (the combinational-only evaluator) say no.
@@ -459,8 +466,8 @@ pub fn eval<R: Resolver>(r: &mut R, e: &Expr) -> Result<Val, Box<Diag>> {
         | ExprKind::Binary {
             op: BinOp::Add | BinOp::Sub | BinOp::Mul,
             ..
-        } if is_literal_arithmetic(e) && fold_literal_arithmetic(e).is_some() => {
-            Ok(fold_literal_arithmetic(e).expect("just checked"))
+        } if fold_constant_arithmetic(r, e).is_some() => {
+            Ok(fold_constant_arithmetic(r, e).expect("just checked"))
         }
         ExprKind::Unary { op, expr } => Ok(unary(*op, eval(r, expr)?)),
         // BUG-34 (docs/audit/bugs.md): a fused `Shl`/`Shr` chain must be
