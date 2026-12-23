@@ -1,0 +1,52 @@
+// `~` over a width only known once the parameter is, `extend` to such a
+// width, and a negation compared with a literal.
+module Inv(K: int = 4) {
+  in b: bits[8]
+  in p: bits[K]
+  in sp: signed[K]
+  in a: signed[8]
+  out cut: bits[8]
+  out sliced: bits[8]
+  out shifted: bits[K]
+  out grown: signed[2 * K]
+  out padded: bits[K + 2]
+  out negated: bit
+  out after_shift: bits[16]
+  out masked: bits[16]
+  out minus: bit
+  cut = ~extend(trunc(b, K), 8)
+  sliced = ~extend(p[K - 2:0], 8)
+  shifted = ~(p[K - 1:0] << 0)
+  grown = ~extend(sp, 2 * K)
+  padded = ~extend(p, K + 2)
+  negated = -a < 0
+  after_shift = extend(~(b >> K), 16)
+  masked = extend(~((b >> K) & b), 16)
+  minus = (p - (~trunc(b, K))) < extend(p, K + 1)
+}
+
+module Wider {
+  in b: bits[8]
+  in p: bits[6]
+  in sp: signed[6]
+  in a: signed[8]
+  out cut: bits[8]
+  out sliced: bits[8]
+  out shifted: bits[6]
+  out grown: signed[12]
+  out padded: bits[8]
+  out negated: bit
+  out after_shift: bits[16]
+  out masked: bits[16]
+  out minus: bit
+  let c = Inv(K: 6) { b: b, p: p, sp: sp, a: a }
+  cut = c.cut
+  sliced = c.sliced
+  shifted = c.shifted
+  grown = c.grown
+  padded = c.padded
+  negated = c.negated
+  after_shift = c.after_shift
+  masked = c.masked
+  minus = c.minus
+}

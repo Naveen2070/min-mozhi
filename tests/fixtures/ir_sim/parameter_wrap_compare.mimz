@@ -1,0 +1,39 @@
+// A wrapping result compared in an instance NARROWER than the default.
+module Cmp(N: int = 8) {
+  in p: bits[N]
+  in q: bits[N]
+  in sp: signed[N]
+  in go: bit
+  out up: bit
+  out down: bit
+  out below: bit
+  out times: bit
+  out neg: bit
+  out picked: bit
+  up = (p +% 1) == 0
+  down = (q -% p) < 3
+  below = (p +% 1) < q
+  times = (p *% 3) == 1
+  neg = (sp +% 1) < 0
+  picked = (if go { p +% 1 } else { q }) == 0
+}
+
+module Narrow {
+  in p: bits[4]
+  in q: bits[4]
+  in sp: signed[4]
+  in go: bit
+  out up: bit
+  out down: bit
+  out below: bit
+  out times: bit
+  out neg: bit
+  out picked: bit
+  let c = Cmp(N: 4) { p: p, q: q, sp: sp, go: go }
+  up = c.up
+  down = c.down
+  below = c.below
+  times = c.times
+  neg = c.neg
+  picked = c.picked
+}

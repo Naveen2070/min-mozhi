@@ -129,8 +129,36 @@ pub(crate) fn unique_stem(stem: &str) -> String {
     format!("{stem}_{}_{n}", std::process::id())
 }
 
-/// Compile one example with mimz; return the generated `.v` path.
-pub(crate) fn compile_example(path: &Path) -> PathBuf {
+/// A file that is removed when the test is done with it.
+pub(crate) struct TempFile(PathBuf);
+
+impl std::ops::Deref for TempFile {
+    type Target = Path;
+    fn deref(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl AsRef<Path> for TempFile {
+    fn as_ref(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl AsRef<std::ffi::OsStr> for TempFile {
+    fn as_ref(&self) -> &std::ffi::OsStr {
+        self.0.as_os_str()
+    }
+}
+
+impl Drop for TempFile {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+/// Compile one example with mimz; return the generated `.v` file.
+pub(crate) fn compile_example(path: &Path) -> TempFile {
     let name = path.display().to_string().replace(['\\', '/', ':'], "_");
     let out_v = std::env::temp_dir().join(unique_stem(&format!("mimz_icarus_{name}")) + ".v");
     let out = mimz()
@@ -146,7 +174,7 @@ pub(crate) fn compile_example(path: &Path) -> PathBuf {
         path.display(),
         String::from_utf8_lossy(&out.stderr)
     );
-    out_v
+    TempFile(out_v)
 }
 
 /// Low-`w`-bits mask (`w >= 128` ⇒ all ones).

@@ -2591,6 +2591,17 @@ struct HoistCallSite {
 #[allow(dead_code)]
 const HOIST_CALL_SITES: &[HoistCallSite] = &[
     HoistCallSite {
+        name: "Parametric wrap in a comparison",
+        via: "hoist_slice_base_if_needed",
+        coverage: "Position: a comparison operand that is a wrapping \
+            operator, `if` or `match` whose width names a parameter \
+            (`hoist_parametric_wrap`). Contexts: module bodies. Fires: \
+            tests/fixtures/ir_sim/parameter_wrap_compare.mimz, run against \
+            Icarus by tests/verilog_vs_sim.rs. Doesn't fire: any operand of \
+            a fixed width (the goldens are unchanged). None branch: an \
+            operand with no known width is left as written.",
+    },
+    HoistCallSite {
         name: "Sign cast on a port connection",
         via: "hoist_slice_base_if_needed",
         coverage: "Position: an instance input whose connection renders as \

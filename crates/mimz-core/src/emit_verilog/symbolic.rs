@@ -174,8 +174,27 @@ impl Emitter<'_> {
             ExprKind::Match { arms, .. } => (arms.iter().map(|a| &a.value).collect(), false),
             _ => return known.map(Sym::number),
         };
-        // A one-bit result (a comparison, a reduction) depends on nothing.
-        if known == Some(1) {
+        // A comparison or a reduction is one bit whatever its operands are.
+        // (A signal that is one bit only at the default is not.)
+        let flag = match &expr.kind {
+            ExprKind::Binary { op, .. } => matches!(
+                op,
+                BinOp::Eq
+                    | BinOp::Ne
+                    | BinOp::Lt
+                    | BinOp::Le
+                    | BinOp::Gt
+                    | BinOp::Ge
+                    | BinOp::LogicAnd
+                    | BinOp::LogicOr
+            ),
+            ExprKind::Unary { op, .. } => !matches!(op, UnOp::Neg | UnOp::BitNot),
+            ExprKind::Call { func, .. } => {
+                matches!(func, Builtin::Nand | Builtin::Nor | Builtin::Xnor)
+            }
+            _ => false,
+        };
+        if flag {
             return Some(Sym::number(1));
         }
         // A constant takes its width from the other operands.
