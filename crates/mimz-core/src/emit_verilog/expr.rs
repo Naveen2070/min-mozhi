@@ -191,16 +191,21 @@ impl Emitter<'_> {
                 }
                 let base_text = self.render_shift_ctx_operand(&args[0], subst, arrays, true);
                 let named = self.hoist_slice_base_if_needed(base_text, k.width, k.signed, &args[0]);
+                let sym = self.param_width(&args[0]);
+                let own = sym.clone().unwrap_or_else(|| k.width.to_string());
                 let w_text = self.expr_subst(&args[1], subst, arrays);
                 let fill = if k.signed {
-                    format!("{named}[{}]", k.width - 1)
+                    match sym {
+                        Some(_) => format!("{named}[({own})-1]"),
+                        None => format!("{named}[{}]", k.width - 1),
+                    }
                 } else {
                     "1'b0".to_string()
                 };
                 let mut widened = String::from("{{(");
                 widened.push_str(&w_text);
                 widened.push_str(")-(");
-                widened.push_str(&k.width.to_string());
+                widened.push_str(&own);
                 widened.push_str("){");
                 widened.push_str(&fill);
                 widened.push_str("}}, ");
@@ -335,6 +340,79 @@ impl Emitter<'_> {
     /// Gives a constant operand the width of its sized sibling. Left to
     /// itself it is an unsized 32-bit value, which widens the sibling's own
     /// arithmetic and may not appear inside a concat (BUG-56).
+    /// Whether `expr` renders at a width nothing here can state: its own, or
+    /// that of the value an `extend` or a sign cast passes through. A `~`
+    /// over one stays context-determined, as braces would fix it too narrow.
+    fn width_unknown(
+        &self,
+        expr: &Expr,
+        decls: &HashMap<String, crate::width_rules::Kind>,
+    ) -> bool {
+        // As wide as whichever of its operands has a width of its own.
+        let all_unknown = |operands: &[&Expr]| {
+            operands
+                .iter()
+                .filter(|e| !crate::emit_verilog::kinds::is_constant(e, decls, &self.env))
+                .all(|e| self.width_unknown(e, decls))
+        };
+        match &expr.kind {
+            ExprKind::Call {
+                func: Builtin::Extend | Builtin::SignedCast | Builtin::UnsignedCast,
+                args,
+            } => {
+                let spelled =
+                    matches!(args.get(1), Some(w) if consteval::eval(w, &self.env).is_err());
+                !spelled && self.width_unknown(&args[0], decls)
+            }
+            // A right shift keeps its operand's width, whatever the amount.
+            ExprKind::Binary {
+                op: BinOp::Shr,
+                lhs,
+                ..
+            } => self.width_unknown(lhs, decls),
+            ExprKind::Binary {
+                op:
+                    BinOp::BitAnd
+                    | BinOp::BitOr
+                    | BinOp::BitXor
+                    | BinOp::AddWrap
+                    | BinOp::SubWrap
+                    | BinOp::MulWrap,
+                lhs,
+                rhs,
+            } => all_unknown(&[lhs, rhs]),
+            ExprKind::IfExpr { then, els, .. } => all_unknown(&[then, els]),
+            ExprKind::Match { arms, .. } => {
+                all_unknown(&arms.iter().map(|a| &a.value).collect::<Vec<_>>())
+            }
+            _ => crate::emit_verilog::kinds::infer_kind(expr, decls, &self.env).is_none(),
+        }
+    }
+
+    /// A comparison works at its widest operand, so a result that wraps (or
+    /// takes its width from a branch) is cut to its parametric width first.
+    /// At the default parameters a sized literal does that; in an instance
+    /// with a narrower one it does not.
+    fn hoist_parametric_wrap(
+        &mut self,
+        operand: &Expr,
+        text: String,
+        kind: crate::width_rules::Kind,
+    ) -> String {
+        let wraps = matches!(
+            operand.kind,
+            ExprKind::Binary {
+                op: BinOp::AddWrap | BinOp::SubWrap | BinOp::MulWrap,
+                ..
+            } | ExprKind::IfExpr { .. }
+                | ExprKind::Match { .. }
+        );
+        if !wraps || self.param_width(operand).is_none() {
+            return text;
+        }
+        self.hoist_slice_base_if_needed(text, kind.width, kind.signed, operand)
+    }
+
     fn size_constant_operand(
         &mut self,
         op: BinOp,
@@ -364,6 +442,7 @@ impl Emitter<'_> {
                 | ExprKind::Slice { .. }
                 | ExprKind::Index { .. }
                 | ExprKind::Field { .. }
+                | ExprKind::Unary { op: UnOp::Neg, .. }
         );
         if !(bitwise || (compare && !plain))
             || !is_constant(operand, decls, &self.env)
@@ -714,7 +793,19 @@ impl Emitter<'_> {
                     // wider position the new bits come out as ones. A concat
                     // inverts at the operand's own width. A constant has no
                     // width, and may not appear in a concat.
-                    if !crate::emit_verilog::kinds::is_constant(inner, &decls, &self.env) {
+                    // A part-select is as wide as it says, whatever the
+                    // parameters are.
+                    let part_select = matches!(
+                        inner.kind,
+                        ExprKind::Slice { .. }
+                            | ExprKind::Call {
+                                func: Builtin::Trunc,
+                                ..
+                            }
+                    );
+                    if !crate::emit_verilog::kinds::is_constant(inner, &decls, &self.env)
+                        && (part_select || !self.width_unknown(inner, &decls))
+                    {
                         // The operand has to be at its Mimz width first. With
                         // no known width it is a parameter-sized signal, which
                         // already is, or a symbolic `extend` to spell out.
@@ -791,7 +882,10 @@ impl Emitter<'_> {
                     let l = {
                         let text = self.expr_subst(lhs, subst, arrays);
                         match crate::emit_verilog::kinds::infer_kind(lhs, &decls, &self.env) {
-                            Some(k) => self.hoist_if_needed(lhs, text, k, &decls),
+                            Some(k) => {
+                                let text = self.hoist_if_needed(lhs, text, k, &decls);
+                                self.hoist_parametric_wrap(lhs, text, k)
+                            }
                             // NOT routed through `hoist_unresolved` (Task 1):
                             // a comparison's operands are self-determined
                             // in the Verilog LRM sense of "evaluated
@@ -813,7 +907,10 @@ impl Emitter<'_> {
                     let r = {
                         let text = self.expr_subst(rhs, subst, arrays);
                         match crate::emit_verilog::kinds::infer_kind(rhs, &decls, &self.env) {
-                            Some(k) => self.hoist_if_needed(rhs, text, k, &decls),
+                            Some(k) => {
+                                let text = self.hoist_if_needed(rhs, text, k, &decls);
+                                self.hoist_parametric_wrap(rhs, text, k)
+                            }
                             None => text, // see `lhs`'s arm immediately above
                         }
                     };
