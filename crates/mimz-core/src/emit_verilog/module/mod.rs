@@ -8,7 +8,7 @@ use funcs::collect_assigned;
 
 mod bundle_fields;
 mod drives;
-mod funcs;
+pub(super) mod funcs;
 mod instances;
 mod ports;
 mod seq;
@@ -144,6 +144,28 @@ impl<'a> Emitter<'a> {
             );
         }
         self.cover_ordinals = build_cover_ordinals(&flat);
+        self.param_widths.clear();
+        for item in &flat {
+            let none = HashMap::new();
+            match item {
+                ModuleItem::Port { name, ty, .. }
+                | ModuleItem::Wire { name, ty, .. }
+                | ModuleItem::Reg { name, ty, .. } => match ty {
+                    Type::Bundle { name: b, args } => {
+                        for (field, fty) in self.resolve_bundle_fields(b, args) {
+                            let wire = format!("{}_{field}", name.name);
+                            self.note_param_width(&wire, &fty, &none);
+                        }
+                    }
+                    _ => self.note_param_width(&name.name, ty, &none),
+                },
+                ModuleItem::Mem { name, ty, .. } => {
+                    let key = crate::emit_verilog::kinds::mem_elem_decl_key(&name.name);
+                    self.note_param_width(&key, ty, &none);
+                }
+                _ => {}
+            }
+        }
 
         // Parameters. The Verilog identifier is the bare name, UNLESS
         // another file also declares a module of this name — the

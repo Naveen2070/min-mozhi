@@ -1,0 +1,68 @@
+// BUG-99: a temporary wire must be as wide as the instance's parameter makes
+// it, not as wide as the default.
+module Calc(N: int = 4) {
+  in p: bits[N]
+  in q: bits[N]
+  in sp: signed[N]
+  in go: bit
+  out wrap_shift: bits[N]
+  out inverted: bits[N]
+  out reduced: bit
+  out widened: bits[16]
+  out signed_widened: signed[16]
+  out sum_cmp: bit
+  out not_if: bits[N]
+  out braced: bits[N + 4]
+  out braced_if: bits[N + 4]
+  out braced_mask: bits[N + 4]
+  out braced_sum: bits[N + 5]
+  out product: bit
+  out sliced: bits[N - 1]
+  wrap_shift = (p +% (3 - 1)) >> 1
+  inverted = ~(p +% 1)
+  reduced = &(p +% 1)
+  widened = extend(p +% 1, 16)
+  signed_widened = extend(sp >> 1, 16)
+  sum_cmp = (p + q) == 5
+  not_if = ~(if go { 0 } else { p })
+  braced = {p[3:0], min(p, 3)}
+  braced_if = {p[3:0], if go { p } else { 0 }}
+  braced_mask = {p[3:0], p & 1}
+  braced_sum = {p[3:0], p + q}
+  product = (p * q) > 200
+  sliced = (p +% q)[N - 2:0]
+}
+
+module Wide {
+  in p: bits[8]
+  in q: bits[8]
+  in sp: signed[8]
+  in go: bit
+  out wrap_shift: bits[8]
+  out inverted: bits[8]
+  out reduced: bit
+  out widened: bits[16]
+  out signed_widened: signed[16]
+  out sum_cmp: bit
+  out not_if: bits[8]
+  out braced: bits[12]
+  out braced_if: bits[12]
+  out braced_mask: bits[12]
+  out braced_sum: bits[13]
+  out product: bit
+  out sliced: bits[7]
+  let c = Calc(N: 8) { p: p, q: q, sp: sp, go: go }
+  wrap_shift = c.wrap_shift
+  inverted = c.inverted
+  reduced = c.reduced
+  widened = c.widened
+  signed_widened = c.signed_widened
+  sum_cmp = c.sum_cmp
+  not_if = c.not_if
+  braced = c.braced
+  braced_if = c.braced_if
+  braced_mask = c.braced_mask
+  braced_sum = c.braced_sum
+  product = c.product
+  sliced = c.sliced
+}

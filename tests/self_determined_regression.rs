@@ -2591,6 +2591,17 @@ struct HoistCallSite {
 #[allow(dead_code)]
 const HOIST_CALL_SITES: &[HoistCallSite] = &[
     HoistCallSite {
+        name: "Sign cast on a port connection",
+        via: "hoist_slice_base_if_needed",
+        coverage: "Position: an instance input whose connection renders as \
+            `$signed(..)` or `$unsigned(..)`, which Yosys asserts on. \
+            Contexts: module bodies. Fires: \
+            tests/fixtures/ir_sim/signed_port_connections.mimz and \
+            `a_port_connection_is_never_a_bare_sign_cast`. Doesn't fire: \
+            any other connection. None branch: a connection with no known \
+            width is left as written.",
+    },
+    HoistCallSite {
         name: "Constant operand",
         via: "hoist_slice_base_if_needed",
         coverage: "Position: a named or computed constant beside a sized \
