@@ -359,7 +359,7 @@ impl<'d, 's> Rw<'d, 's> {
                             .with_code("S0116"),
                         )
                     })?;
-                return Ok(int_expr(idx as i128, e.span));
+                return Ok(variant_value(edecl, idx, e.span));
             }
             // `inst.port` → flat wire `inst_port`.
             if self.insts.contains(b) {
@@ -628,5 +628,31 @@ impl<'d, 's> Rw<'d, 's> {
             // Unreachable on the sim path (strict-parsed tree); pass through.
             SeqStmt::Error(sp) => SeqStmt::Error(*sp),
         })
+    }
+}
+
+/// The value of a variant named without arguments: the tag sits above the
+/// payload bits of the widest variant, which read as zero.
+fn variant_value(e: &ast::EnumDecl, idx: usize, span: crate::span::Span) -> Expr {
+    let tag_w = clog2(e.variants.len());
+    let total_w = e.inferred_total_width.get().unwrap_or(tag_w);
+    let payload_w = total_w.saturating_sub(tag_w);
+    if payload_w == 0 {
+        return int_expr(idx as i128, span);
+    }
+    let mut limbs = vec![0u64; (total_w as usize).div_ceil(64)];
+    for bit in 0..tag_w {
+        if (idx >> bit) & 1 == 1 {
+            let at = (payload_w + bit) as usize;
+            limbs[at / 64] |= 1 << (at % 64);
+        }
+    }
+    let value = crate::bits::from_limbs(limbs, total_w);
+    Expr {
+        kind: ExprKind::Int {
+            raw: crate::bits::to_decimal_string(&value),
+            value,
+        },
+        span,
     }
 }
