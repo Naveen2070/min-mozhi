@@ -380,7 +380,13 @@ impl Emitter<'_> {
         if let ExprKind::Int { value, raw } = &operand.kind {
             let width = kind.width.max(crate::bits::natural_width(value));
             if bitwise {
-                return verilog_literal_sized(value, raw, width);
+                // One unsigned operand makes the whole expression unsigned.
+                let sized = verilog_literal_sized(value, raw, width);
+                return if kind.signed {
+                    sized.replacen('\'', "'s", 1)
+                } else {
+                    sized
+                };
             }
             if !kind.signed {
                 return verilog_literal_sized(value, raw, width);
