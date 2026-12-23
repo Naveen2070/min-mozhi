@@ -112,6 +112,10 @@ Building from source:
 - BUG-97: `mimz compile` read negative constant arithmetic as unsigned.
 - BUG-98: `mimz compile` inverted `~x` at the wider width, so `b + ~b` was
   wrong.
+- Known and open: BUG-99 (temporary wires use a parameter's default width) and
+  BUG-100 to BUG-103, BUG-106 and BUG-107.
+- BUG-104: `mimz sim` read a signal named like a file `const` as the constant.
+- BUG-105: a bare literal made signed Verilog arithmetic unsigned.
 
 ---
 

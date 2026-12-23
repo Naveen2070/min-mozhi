@@ -53,6 +53,15 @@ Building from source now needs **Rust 1.93**.
 
 ## Known issues
 
+- **A module with a width parameter can compile to wrong Verilog when an
+  instance overrides it.** An expression such as `(p +% 1) >> 1` or
+  `~(p +% 1)` on a `bits[N]` signal uses a temporary wire sized from the
+  default `N`, with no warning (BUG-99). `mimz sim` is right. Until it is fixed,
+  assign the inner result to a named `wire x: bits[N]` first.
+- A port, `fn` parameter or `let` named like a file `const` is compiled as the
+  constant (BUG-106). Rename one of them.
+- `mimz sim` rejects a signed value plus a positive literal (BUG-107), and
+  cannot read a bit with a runtime index, `b[k]` (BUG-100).
 - `mimz build` allows one write per memory per clock edge.
 - `mimz build` targets iCE40 only, `--freq` is its only timing control, and it
   does not flash the board.
