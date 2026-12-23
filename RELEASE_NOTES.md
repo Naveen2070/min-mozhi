@@ -53,12 +53,20 @@ Building from source now needs **Rust 1.93**.
 
 ## Known issues
 
+- **`mimz compile` can give wrong Verilog, with no warning, for:**
+  - `match` on a wrapping result, such as `match (b +% 1)` (BUG-111)
+  - `extend(signed(x), n)` on an instance port (BUG-110)
+  - a wrapping result inside `extend` when the width comes from a module
+    parameter (BUG-112)
+
+  `mimz sim` is right in all three. Name the inner result as a `wire` first.
+
 - A port, `fn` parameter or `let` named like a file `const` is compiled as the
   constant (BUG-106). Rename one of them.
 - `mimz sim` rejects a signed value plus a positive literal (BUG-107), and
   cannot read a bit with a runtime index, `b[k]` (BUG-100).
 - `mimz compile` stops on a module parameter inside `{..}`, such as
-  `{x, min(b, K)}` (BUG-109), on a payload argument that wraps,
+  `{x, min(b, K)}` or `{s[W - 2:0], s[W - 1]}` (BUG-109), on a payload argument that wraps,
   `Pk.Rd(a +% 1)` (BUG-103), and on a signal named like an enum constant
   (BUG-101).
 - `mimz build` allows one write per memory per clock edge.
