@@ -42,6 +42,9 @@ Synthesis (beta):
   reported as an IR limitation or an internal compiler error.
 - The Min-Mozhi IR (`spec/07-ir.md`) and its optimizer (constant folding, mux
   simplification, dead-cell elimination).
+- A register powers on at its declared value in `mimz build`, as in
+  `mimz compile`. A design that can write one memory twice on a clock edge is
+  reported as unsupported.
 - A memory read into a register synthesizes to iCE40 block RAM.
 - `mimz doctor` reports the synthesis tools (`yosys`, `nextpnr-ice40`,
   `icepack`) as an optional section.
@@ -74,7 +77,7 @@ hardware):
 - An omitted `clock`/`reset` connection with no same-named parent signal is
   `E0304` (BUG-80).
 - A constant read of an instance-array slot that does not exist is `E0415`
-  (BUG-78).
+  (BUG-78), and so is an instance-array index that uses a parameter (BUG-94).
 
 Building from source:
 
@@ -92,6 +95,16 @@ Building from source:
 - BUG-80: an unconnected clock/reset passed `mimz check` and left a floating
   net in the Verilog.
 - BUG-81, BUG-82: two flaky tests.
+- BUG-83 to BUG-87 (found by the review before the release): `mimz build`
+  produced wrong hardware for several `on` blocks on one edge, a narrow runtime
+  bit index, a nested `if` inside a `match`, a memory write during reset, and
+  two writes to one memory.
+- BUG-88: registers in `mimz build` ignored their declared power-on value.
+- BUG-89 to BUG-91: `mimz sim` read `0 - 1` as 3 in a `signed[4]`, dropped a
+  reset-less child's memory writes during the parent's reset, and rejected a
+  runtime bit index.
+- BUG-92: a file-level enum produced Verilog that did not elaborate.
+- BUG-93: wire inference sized `+`/`-` from the left operand.
 
 ---
 

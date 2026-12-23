@@ -70,6 +70,7 @@ wire product = pipeline(a * b, stages = 3, clock = clk)
 `product` is `a * b` delayed by 3 rising edges of `clk`: it reads 0 for the first
 3 cycles after reset, then follows the inputs 3 cycles late. `stages` is a plain
 number from 1 to 256 and `clock` is required. It must be a wire's whole value.
+The module needs a `reset`, because the inserted registers are cleared by it.
 The compiler only inserts the registers (after the logic, where a synthesis
 tool's retimer can move them); it does not promise a faster clock.
 
