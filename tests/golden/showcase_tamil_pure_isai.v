@@ -61,7 +61,7 @@ module isai #(
                         suram_ennnnikkai <= (suram_ennnnikkai + 20'd1);
                         if ((suram_ennnnikkai == ilakku)) begin
                             suram_ennnnikkai <= 0;
-                            maarrrru <= (~maarrrru);
+                            maarrrru <= {~maarrrru};
                         end
                     end
                 end

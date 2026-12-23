@@ -61,7 +61,7 @@ module MelodyPlayer #(
                         tone_cnt <= (tone_cnt + 20'd1);
                         if ((tone_cnt == target)) begin
                             tone_cnt <= 0;
-                            toggle <= (~toggle);
+                            toggle <= {~toggle};
                         end
                     end
                 end

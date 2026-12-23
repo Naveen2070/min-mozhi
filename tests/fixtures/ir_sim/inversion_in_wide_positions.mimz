@@ -1,0 +1,46 @@
+module Invert {
+  in a: bits[4]
+  in b: bits[8]
+  in s: signed[4]
+  in go: bit
+  out sum: bits[9]
+  out prod: bits[16]
+  out diff: bits[9]
+  out wide: bits[8]
+  out mixed: bits[8]
+  out branch: bits[16]
+  out eq: bit
+  out bit_eq: bit
+  out ssum: signed[5]
+  out inner: bits[8]
+  out plain: bits[8]
+  sum = b + ~b
+  prod = b * ~b
+  diff = ~b - b
+  wide = extend(~a, 8)
+  mixed = extend(a ^ ~a, 8)
+  branch = extend(if go { ~b } else { b }, 16)
+  eq = ~b == 110
+  bit_eq = ~go == 1
+  ssum = ~s + s
+  inner = extend(~(a + a), 8)
+  plain = ~b
+}
+test "t" for Invert {
+  a = 2
+  b = 0x91
+  s = 3
+  go = 0
+  expect sum == 0xFF
+  expect diff == 0x1DD
+  expect wide == 13
+  expect mixed == 15
+  expect branch == 0x91
+  expect eq == 1
+  expect bit_eq == 1
+  expect ssum == -1
+  expect plain == 110
+  go = 1
+  expect branch == 110
+  expect bit_eq == 0
+}

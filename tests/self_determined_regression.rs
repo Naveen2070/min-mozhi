@@ -2591,6 +2591,21 @@ struct HoistCallSite {
 #[allow(dead_code)]
 const HOIST_CALL_SITES: &[HoistCallSite] = &[
     HoistCallSite {
+        name: "Bitwise-not operand",
+        via: "hoist_if_needed",
+        coverage: "Position: `~`'s OPERAND, rendered inside a concat \
+            (`{~x}`) so it inverts at its own width. Contexts: module \
+            body and fn body, the same renderer. Fires: bug_52_unary_not_\
+            of_an_extend_in_a_concat_matches_icarus and bug_60_or_\
+            reduction_of_a_negated_extend_matches_icarus (an `extend` \
+            operand hoisted to its widened width); tests/fixtures/ir_sim/\
+            inversion_in_wide_positions.mimz (a lossless `a + a` \
+            operand). Doesn't fire: the same fixture's `~b`, a plain \
+            identifier. None branch: `try_widen_symbolic_extend`, else \
+            the text unchanged (a parameter-sized signal, already at its \
+            own width).",
+    },
+    HoistCallSite {
         name: "Unary reduction operand",
         via: "hoist_if_needed",
         coverage: "Position: a reduction's (`&`/`|`/`^`) OPERAND — always \
