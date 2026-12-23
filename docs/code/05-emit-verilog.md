@@ -11,6 +11,7 @@ ASTs + project symbol table → one Verilog-2005 source string.
 | `expr.rs`            | Expression rendering (incl. `match` → ternary chains); self-determined-position hoist call sites                                      |
 | `kinds.rs`           | `infer_kind` - mimz's own width/signedness for an expression, computed straight from the AST (Stage 4, Phase A1b)                     |
 | `self_determined.rs` | `verilog_self_determined_kind` - what real Verilog would compute for an expression in a self-determined position (Stage 4, Phase A1b) |
+| `symbolic.rs`        | Widths that name a module parameter, as Verilog text, for temporary wires (BUG-99)                                                    |
 | `testbench.rs`       | Inline `test` blocks → Verilog testbench wrappers (`_tb.v`)                                                                           |
 | `translit.rs`        | Tamil → ASCII identifier pre-pass (`transliterate`, runs on the ASTs before `Project::from_files`)                                    |
 | `tests/`             | Unit tests, split by topic - see [`10-test-map.md`](10-test-map.md)                                                                   |
