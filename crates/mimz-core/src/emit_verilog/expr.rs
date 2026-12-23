@@ -335,6 +335,76 @@ impl Emitter<'_> {
         }
     }
 
+    /// Gives a constant operand the width of its sized sibling. Left to
+    /// itself it is an unsized 32-bit value, which widens the sibling's own
+    /// arithmetic and may not appear inside a concat (BUG-56).
+    fn size_constant_operand(
+        &mut self,
+        op: BinOp,
+        operand: &Expr,
+        text: String,
+        sibling: &Expr,
+        decls: &HashMap<String, crate::width_rules::Kind>,
+    ) -> String {
+        use crate::emit_verilog::kinds::{infer_kind, is_constant};
+        let compare = matches!(
+            op,
+            BinOp::Eq | BinOp::Ne | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge
+        );
+        let bitwise = matches!(
+            op,
+            BinOp::BitAnd
+                | BinOp::BitOr
+                | BinOp::BitXor
+                | BinOp::AddWrap
+                | BinOp::SubWrap
+                | BinOp::MulWrap
+        );
+        // Against a plain signal a comparison has nothing to widen.
+        let plain = matches!(
+            sibling.kind,
+            ExprKind::Ident(_)
+                | ExprKind::Slice { .. }
+                | ExprKind::Index { .. }
+                | ExprKind::Field { .. }
+        );
+        if !(bitwise || (compare && !plain))
+            || !is_constant(operand, decls, &self.env)
+            || is_constant(sibling, decls, &self.env)
+        {
+            return text;
+        }
+        let Some(kind) = infer_kind(sibling, decls, &self.env) else {
+            return text;
+        };
+        if let ExprKind::Int { value, raw } = &operand.kind {
+            let width = kind.width.max(crate::bits::natural_width(value));
+            if bitwise {
+                return verilog_literal_sized(value, raw, width);
+            }
+            if !kind.signed {
+                return verilog_literal_sized(value, raw, width);
+            }
+        }
+        // A parameter has no value here; it takes the sibling's width.
+        let value = consteval::eval(operand, &self.env).map_or(0, |v| v.to_i128_saturating());
+        if value < 0 && !kind.signed {
+            return text;
+        }
+        let needed = if kind.signed {
+            let magnitude = if value < 0 { !value } else { value };
+            129 - magnitude.leading_zeros()
+        } else {
+            128 - value.leading_zeros()
+        };
+        self.hoist_slice_base_if_needed(
+            format!("({text})"),
+            kind.width.max(needed),
+            kind.signed,
+            operand.span,
+        )
+    }
+
     /// Render `child` at a position that is (`allow_shift: true`) or is
     /// not (`false`) self-determined for shift purposes — the same
     /// distinction `hoist_width_effect_operand`'s own `allow_shift` makes,
@@ -636,7 +706,7 @@ impl Emitter<'_> {
                     // wider position the new bits come out as ones. A concat
                     // inverts at the operand's own width. A constant has no
                     // width, and may not appear in a concat.
-                    if !crate::emit_verilog::kinds::is_const_kind(&inner.kind, &decls) {
+                    if !crate::emit_verilog::kinds::is_constant(inner, &decls, &self.env) {
                         // The operand has to be at its Mimz width first. With
                         // no known width it is a parameter-sized signal, which
                         // already is, or a symbolic `extend` to spell out.
@@ -776,47 +846,17 @@ impl Emitter<'_> {
                     let r = self.render_shift_ctx_operand(rhs, subst, arrays, true);
                     (l, r)
                 };
-                // BUG-56 (docs/audit/bugs.md): a bare literal operand of
-                // one of the adapt-to-sibling operators renders as an
-                // unsized token above (`verilog_literal`, via `expr_subst`)
-                // — fine standing alone, but real Icarus refuses it once
-                // THIS WHOLE expression ends up nested inside a concat/
-                // replication member. Size it to the sibling's own
-                // resolved width (the width the literal checker-legally
-                // adapted to) whenever that's resolvable; unresolvable
-                // (`None`) leaves it exactly as rendered above — the same
-                // safe fallback every other GATE consumer in this file
-                // uses, not a new risk.
-                let (l, r) = if matches!(
+                // Verilog compares literals in 32 bits, Mimz exactly.
+                if matches!(
                     op,
-                    BinOp::BitAnd
-                        | BinOp::BitOr
-                        | BinOp::BitXor
-                        | BinOp::AddWrap
-                        | BinOp::SubWrap
-                        | BinOp::MulWrap
-                ) {
-                    let decls = Rc::clone(&self.cur_decls);
-                    let l = if let ExprKind::Int { value, raw } = &lhs.kind {
-                        match crate::emit_verilog::kinds::infer_kind(rhs, &decls, &self.env) {
-                            Some(k) => verilog_literal_sized(value, raw, k.width),
-                            None => l,
-                        }
-                    } else {
-                        l
-                    };
-                    let r = if let ExprKind::Int { value, raw } = &rhs.kind {
-                        match crate::emit_verilog::kinds::infer_kind(lhs, &decls, &self.env) {
-                            Some(k) => verilog_literal_sized(value, raw, k.width),
-                            None => r,
-                        }
-                    } else {
-                        r
-                    };
-                    (l, r)
-                } else {
-                    (l, r)
-                };
+                    BinOp::Eq | BinOp::Ne | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge
+                ) && let Ok(v) = consteval::eval(e, &Env::new())
+                {
+                    return format!("1'b{}", u8::from(v.to_i128_saturating() != 0));
+                }
+                let decls = Rc::clone(&self.cur_decls);
+                let l = self.size_constant_operand(*op, lhs, l, rhs, &decls);
+                let r = self.size_constant_operand(*op, rhs, r, lhs, &decls);
                 // Wrapping ops: hoisted above (BUG-23) whenever they are
                 // a direct operand of another operator; a bare top-level
                 // `y = a -% b` needs no hoist — the assignment target's

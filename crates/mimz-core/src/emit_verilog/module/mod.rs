@@ -136,6 +136,13 @@ impl<'a> Emitter<'a> {
         }
         self.cur_decls = Rc::new(self.build_decls(&flat));
         self.env = params_env;
+        // A parameter is a constant with no value here: it may be overridden.
+        for p in &m.params {
+            self.env.insert(
+                crate::emit_verilog::kinds::param_key(&p.name.name),
+                consteval::ConstVal::from_i128(0),
+            );
+        }
         self.cover_ordinals = build_cover_ordinals(&flat);
 
         // Parameters. The Verilog identifier is the bare name, UNLESS

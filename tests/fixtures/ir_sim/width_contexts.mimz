@@ -1,0 +1,1592 @@
+// Expressions where Verilog's own width rules and Mimz's differ: constants,
+// `~`, wrapping operators and shifts inside comparisons, concats and wider
+// targets. Each `Overridden` module repeats one with the parameters changed.
+
+const G: int = 0 - 3
+
+module Shapes0(N: int = 4, K: int = 3) {
+  in go: bit
+  in b: bits[8]
+  in u: bits[8]
+  in a: signed[8]
+  in s: signed[4]
+  in x: bits[4]
+  in k: bits[2]
+  in w: bits[40]
+  in p: bits[N]
+  in q: bits[N]
+  in sp: signed[N]
+  out o0: bits[9]
+  out o1: bits[16]
+  out o2: bits[8]
+  out o3: bits[N]
+  out o4: bits[N + 1]
+  out o5: bits[16]
+  out o6: bits[16]
+  out o7: bits[16]
+  out o8: bits[16]
+  out o9: bits[16]
+  out o10: bits[16]
+  out o11: bits[16]
+  out o12: bits[16]
+  out o13: bits[16]
+  out o14: bits[16]
+  out o15: bits[16]
+  out o16: bits[N]
+  out o17: bit
+  out o18: bit
+  out o19: bit
+  o0 = b + ~b
+  o1 = extend(~b, 16)
+  o2 = extend(~x, 8)
+  o3 = ~p
+  o4 = p + ~p
+  o5 = extend(~p, 16)
+  o6 = extend(~(p & 3), 16)
+  o7 = extend(~(p ^ q), 16)
+  o8 = extend(~(if go { p } else { q }), 16)
+  o9 = extend(~extend(p, 12), 16)
+  o10 = extend(~~p, 16)
+  o11 = extend(~(p & K), 16)
+  o12 = extend(~(b & K), 16)
+  o13 = extend(~(b +% K), 16)
+  o14 = extend(~(b & (K - 1)), 16)
+  o15 = extend(~(b & (3 - 1)), 16)
+  o16 = ~(p & 3)
+  o17 = ~(p +% 1) == q
+  o18 = ~p == q
+  o19 = ~p > q
+}
+
+module Overridden0 {
+  in go: bit
+  in b: bits[8]
+  in u: bits[8]
+  in a: signed[8]
+  in s: signed[4]
+  in x: bits[4]
+  in k: bits[2]
+  in w: bits[40]
+  in p: bits[6]
+  in q: bits[6]
+  in sp: signed[6]
+  out o0: bits[9]
+  out o1: bits[16]
+  out o2: bits[8]
+  out o3: bits[6]
+  out o4: bits[6 + 1]
+  out o5: bits[16]
+  out o6: bits[16]
+  out o7: bits[16]
+  out o8: bits[16]
+  out o9: bits[16]
+  out o10: bits[16]
+  out o11: bits[16]
+  out o12: bits[16]
+  out o13: bits[16]
+  out o14: bits[16]
+  out o15: bits[16]
+  out o16: bits[6]
+  out o17: bit
+  out o18: bit
+  out o19: bit
+  let i = Shapes0(N: 6, K: 5) { go: go, b: b, u: u, a: a, s: s, x: x, k: k, w: w, p: p, q: q, sp: sp }
+  o0 = i.o0
+  o1 = i.o1
+  o2 = i.o2
+  o3 = i.o3
+  o4 = i.o4
+  o5 = i.o5
+  o6 = i.o6
+  o7 = i.o7
+  o8 = i.o8
+  o9 = i.o9
+  o10 = i.o10
+  o11 = i.o11
+  o12 = i.o12
+  o13 = i.o13
+  o14 = i.o14
+  o15 = i.o15
+  o16 = i.o16
+  o17 = i.o17
+  o18 = i.o18
+  o19 = i.o19
+}
+
+module Shapes1(N: int = 4, K: int = 3) {
+  in go: bit
+  in b: bits[8]
+  in u: bits[8]
+  in a: signed[8]
+  in s: signed[4]
+  in x: bits[4]
+  in k: bits[2]
+  in w: bits[40]
+  in p: bits[N]
+  in q: bits[N]
+  in sp: signed[N]
+  out o0: bit
+  out o1: bit
+  out o2: bit
+  out o3: bit
+  out o4: signed[9]
+  out o5: signed[16]
+  out o6: signed[16]
+  out o7: signed[N + 1]
+  out o8: signed[16]
+  out o9: signed[16]
+  out o10: signed[16]
+  out o11: bit
+  out o12: bit
+  out o13: bit
+  out o14: bit
+  out o15: signed[8]
+  out o16: signed[8]
+  out o17: signed[16]
+  out o18: signed[16]
+  out o19: signed[9]
+  o0 = &(~p)
+  o1 = |(~(p & 3))
+  o2 = ~go
+  o3 = ~(a < 0 - 3)
+  o4 = a + ~a
+  o5 = extend(~a, 16)
+  o6 = extend(~s, 16)
+  o7 = sp + ~sp
+  o8 = extend(~sp, 16)
+  o9 = extend(~(a & -4), 16)
+  o10 = extend(~(a +% (0 - 1)), 16)
+  o11 = ~a < a
+  o12 = ~a < 0 - 5
+  o13 = ~sp < 0
+  o14 = ~sp < sp
+  o15 = ~a >> 2
+  o16 = a >> 2
+  o17 = extend(a >> 2, 16)
+  o18 = extend(a >> k, 16)
+  o19 = (a >> 1) + a
+}
+
+module Overridden1 {
+  in go: bit
+  in b: bits[8]
+  in u: bits[8]
+  in a: signed[8]
+  in s: signed[4]
+  in x: bits[4]
+  in k: bits[2]
+  in w: bits[40]
+  in p: bits[6]
+  in q: bits[6]
+  in sp: signed[6]
+  out o0: bit
+  out o1: bit
+  out o2: bit
+  out o3: bit
+  out o4: signed[9]
+  out o5: signed[16]
+  out o6: signed[16]
+  out o7: signed[6 + 1]
+  out o8: signed[16]
+  out o9: signed[16]
+  out o10: signed[16]
+  out o11: bit
+  out o12: bit
+  out o13: bit
+  out o14: bit
+  out o15: signed[8]
+  out o16: signed[8]
+  out o17: signed[16]
+  out o18: signed[16]
+  out o19: signed[9]
+  let i = Shapes1(N: 6, K: 5) { go: go, b: b, u: u, a: a, s: s, x: x, k: k, w: w, p: p, q: q, sp: sp }
+  o0 = i.o0
+  o1 = i.o1
+  o2 = i.o2
+  o3 = i.o3
+  o4 = i.o4
+  o5 = i.o5
+  o6 = i.o6
+  o7 = i.o7
+  o8 = i.o8
+  o9 = i.o9
+  o10 = i.o10
+  o11 = i.o11
+  o12 = i.o12
+  o13 = i.o13
+  o14 = i.o14
+  o15 = i.o15
+  o16 = i.o16
+  o17 = i.o17
+  o18 = i.o18
+  o19 = i.o19
+}
+
+module Shapes2(N: int = 4, K: int = 3) {
+  in go: bit
+  in b: bits[8]
+  in u: bits[8]
+  in a: signed[8]
+  in s: signed[4]
+  in x: bits[4]
+  in k: bits[2]
+  in w: bits[40]
+  in p: bits[N]
+  in q: bits[N]
+  in sp: signed[N]
+  out o0: signed[9]
+  out o1: bit
+  out o2: bits[16]
+  out o3: bits[16]
+  out o4: bits[10]
+  out o5: bits[16]
+  out o6: bits[4]
+  out o7: bits[4]
+  out o8: bits[2]
+  out o9: bit
+  out o10: bits[12]
+  out o11: bits[16]
+  out o12: bits[12]
+  out o13: bits[8]
+  out o14: bits[N + 4]
+  out o15: bits[8]
+  out o16: signed[8]
+  out o17: signed[16]
+  out o18: signed[16]
+  out o19: bits[16]
+  o0 = (a >> 1) - (0 - 1)
+  o1 = (a >> 1) < a
+  o2 = extend(~b >> 1, 16)
+  o3 = extend(~b >> k, 16)
+  o4 = ~b << 2
+  o5 = ~b * b
+  o6 = (~b)[5:2]
+  o7 = trunc(~b, 4)
+  o8 = trunc(~p, 2)
+  o9 = (~b)[3]
+  o10 = {~b, x}
+  o11 = {2{~b}}
+  o12 = {x, ~(b & 3)}
+  o13 = {~x, x}
+  o14 = {~p, x}
+  o15 = unsigned(~a)
+  o16 = signed(~b)
+  o17 = extend(signed(~b), 16)
+  o18 = extend(signed(~x), 16)
+  o19 = extend(unsigned(~s), 16)
+}
+
+module Overridden2 {
+  in go: bit
+  in b: bits[8]
+  in u: bits[8]
+  in a: signed[8]
+  in s: signed[4]
+  in x: bits[4]
+  in k: bits[2]
+  in w: bits[40]
+  in p: bits[6]
+  in q: bits[6]
+  in sp: signed[6]
+  out o0: signed[9]
+  out o1: bit
+  out o2: bits[16]
+  out o3: bits[16]
+  out o4: bits[10]
+  out o5: bits[16]
+  out o6: bits[4]
+  out o7: bits[4]
+  out o8: bits[2]
+  out o9: bit
+  out o10: bits[12]
+  out o11: bits[16]
+  out o12: bits[12]
+  out o13: bits[8]
+  out o14: bits[6 + 4]
+  out o15: bits[8]
+  out o16: signed[8]
+  out o17: signed[16]
+  out o18: signed[16]
+  out o19: bits[16]
+  let i = Shapes2(N: 6, K: 5) { go: go, b: b, u: u, a: a, s: s, x: x, k: k, w: w, p: p, q: q, sp: sp }
+  o0 = i.o0
+  o1 = i.o1
+  o2 = i.o2
+  o3 = i.o3
+  o4 = i.o4
+  o5 = i.o5
+  o6 = i.o6
+  o7 = i.o7
+  o8 = i.o8
+  o9 = i.o9
+  o10 = i.o10
+  o11 = i.o11
+  o12 = i.o12
+  o13 = i.o13
+  o14 = i.o14
+  o15 = i.o15
+  o16 = i.o16
+  o17 = i.o17
+  o18 = i.o18
+  o19 = i.o19
+}
+
+module Shapes3(N: int = 4, K: int = 3) {
+  in go: bit
+  in b: bits[8]
+  in u: bits[8]
+  in a: signed[8]
+  in s: signed[4]
+  in x: bits[4]
+  in k: bits[2]
+  in w: bits[40]
+  in p: bits[N]
+  in q: bits[N]
+  in sp: signed[N]
+  out o0: bits[16]
+  out o1: bits[16]
+  out o2: signed[9]
+  out o3: signed[9]
+  out o4: signed[10]
+  out o5: signed[16]
+  out o6: signed[N + 1]
+  out o7: signed[16]
+  out o8: bits[16]
+  out o9: bits[16]
+  out o10: bits[16]
+  out o11: bits[16]
+  out o12: bits[9]
+  out o13: bits[9]
+  out o14: bits[9]
+  out o15: bits[8]
+  out o16: bits[8]
+  out o17: bits[16]
+  out o18: bits[9]
+  out o19: bits[16]
+  o0 = extend(min(~b, u), 16)
+  o1 = extend(max(~b, ~u), 16)
+  o2 = abs(~a)
+  o3 = -(~a)
+  o4 = -(-(a))
+  o5 = extend(-a, 16)
+  o6 = -sp
+  o7 = extend(-sp, 16)
+  o8 = extend(match k {
+ 0 => ~b
+ _ => u
+}, 16)
+  o9 = extend(b | ~u, 16)
+  o10 = extend(~(b | ~u), 16)
+  o11 = extend(b -% ~u, 16)
+  o12 = (b ^ ~u) + 1
+  o13 = ~b + (3 - 1)
+  o14 = ~b - 1
+  o15 = ~b +% (3 - 1)
+  o16 = if go { ~b } else { 3 - 1 }
+  o17 = extend(!go, 16)
+  o18 = b + extend(!go, 8)
+  o19 = extend(&b, 16)
+}
+
+module Overridden3 {
+  in go: bit
+  in b: bits[8]
+  in u: bits[8]
+  in a: signed[8]
+  in s: signed[4]
+  in x: bits[4]
+  in k: bits[2]
+  in w: bits[40]
+  in p: bits[6]
+  in q: bits[6]
+  in sp: signed[6]
+  out o0: bits[16]
+  out o1: bits[16]
+  out o2: signed[9]
+  out o3: signed[9]
+  out o4: signed[10]
+  out o5: signed[16]
+  out o6: signed[6 + 1]
+  out o7: signed[16]
+  out o8: bits[16]
+  out o9: bits[16]
+  out o10: bits[16]
+  out o11: bits[16]
+  out o12: bits[9]
+  out o13: bits[9]
+  out o14: bits[9]
+  out o15: bits[8]
+  out o16: bits[8]
+  out o17: bits[16]
+  out o18: bits[9]
+  out o19: bits[16]
+  let i = Shapes3(N: 6, K: 5) { go: go, b: b, u: u, a: a, s: s, x: x, k: k, w: w, p: p, q: q, sp: sp }
+  o0 = i.o0
+  o1 = i.o1
+  o2 = i.o2
+  o3 = i.o3
+  o4 = i.o4
+  o5 = i.o5
+  o6 = i.o6
+  o7 = i.o7
+  o8 = i.o8
+  o9 = i.o9
+  o10 = i.o10
+  o11 = i.o11
+  o12 = i.o12
+  o13 = i.o13
+  o14 = i.o14
+  o15 = i.o15
+  o16 = i.o16
+  o17 = i.o17
+  o18 = i.o18
+  o19 = i.o19
+}
+
+module Shapes4(N: int = 4, K: int = 3) {
+  in go: bit
+  in b: bits[8]
+  in u: bits[8]
+  in a: signed[8]
+  in s: signed[4]
+  in x: bits[4]
+  in k: bits[2]
+  in w: bits[40]
+  in p: bits[N]
+  in q: bits[N]
+  in sp: signed[N]
+  out o0: bits[16]
+  out o1: bits[16]
+  out o2: bits[16]
+  out o3: bits[16]
+  out o4: bits[41]
+  out o5: bits[80]
+  out o6: bit
+  out o7: bit
+  out o8: bit
+  out o9: bit
+  out o10: bit
+  out o11: bit
+  out o12: bit
+  out o13: signed[9]
+  out o14: signed[9]
+  out o15: signed[9]
+  out o16: signed[8]
+  out o17: signed[8]
+  out o18: signed[8]
+  out o19: signed[16]
+  o0 = extend(nand(b), 16)
+  o1 = extend(xnor(b), 16)
+  o2 = extend(nor(~b), 16)
+  o3 = extend(~&b, 16)
+  o4 = w + ~w
+  o5 = extend(~w, 80)
+  o6 = a < 0 - 3
+  o7 = a < G
+  o8 = a < G - 1
+  o9 = a < K - 9
+  o10 = a > 0 - K
+  o11 = sp < K - 9
+  o12 = sp < 0 - 3
+  o13 = a + (0 - 3)
+  o14 = a + (K - 9)
+  o15 = a - (2 - 5) 
+  o16 = a +% (0 - 1)
+  o17 = a -% (0 - 1)
+  o18 = a *% (0 - 3)
+  o19 = a * (0 - 3)
+}
+
+module Overridden4 {
+  in go: bit
+  in b: bits[8]
+  in u: bits[8]
+  in a: signed[8]
+  in s: signed[4]
+  in x: bits[4]
+  in k: bits[2]
+  in w: bits[40]
+  in p: bits[6]
+  in q: bits[6]
+  in sp: signed[6]
+  out o0: bits[16]
+  out o1: bits[16]
+  out o2: bits[16]
+  out o3: bits[16]
+  out o4: bits[41]
+  out o5: bits[80]
+  out o6: bit
+  out o7: bit
+  out o8: bit
+  out o9: bit
+  out o10: bit
+  out o11: bit
+  out o12: bit
+  out o13: signed[9]
+  out o14: signed[9]
+  out o15: signed[9]
+  out o16: signed[8]
+  out o17: signed[8]
+  out o18: signed[8]
+  out o19: signed[16]
+  let i = Shapes4(N: 6, K: 5) { go: go, b: b, u: u, a: a, s: s, x: x, k: k, w: w, p: p, q: q, sp: sp }
+  o0 = i.o0
+  o1 = i.o1
+  o2 = i.o2
+  o3 = i.o3
+  o4 = i.o4
+  o5 = i.o5
+  o6 = i.o6
+  o7 = i.o7
+  o8 = i.o8
+  o9 = i.o9
+  o10 = i.o10
+  o11 = i.o11
+  o12 = i.o12
+  o13 = i.o13
+  o14 = i.o14
+  o15 = i.o15
+  o16 = i.o16
+  o17 = i.o17
+  o18 = i.o18
+  o19 = i.o19
+}
+
+module Shapes5(N: int = 4, K: int = 3) {
+  in go: bit
+  in b: bits[8]
+  in u: bits[8]
+  in a: signed[8]
+  in s: signed[4]
+  in x: bits[4]
+  in k: bits[2]
+  in w: bits[40]
+  in p: bits[N]
+  in q: bits[N]
+  in sp: signed[N]
+  out o0: signed[16]
+  out o1: signed[16]
+  out o2: signed[16]
+  out o3: signed[16]
+  out o4: bits[16]
+  out o5: bits[16]
+  out o6: bits[16]
+  out o7: bits[9]
+  out o8: bits[9]
+  out o9: bits[10]
+  out o10: bits[16]
+  out o11: bits[16]
+  out o12: bit
+  out o13: bit
+  out o14: bit
+  out o15: bit
+  out o16: bit
+  out o17: bit
+  out o18: bit
+  out o19: bit
+  o0 = extend(a +% (0 - 1), 16)
+  o1 = extend(a *% (1 - 4), 16)
+  o2 = extend(a +% G, 16)
+  o3 = extend(a +% (K - 9), 16)
+  o4 = extend(b +% (3 - 1), 16)
+  o5 = extend(b *% (3 * 5), 16)
+  o6 = extend(b +% (K + 1), 16)
+  o7 = b + (3 - 1)
+  o8 = b - (5 - 3)
+  o9 = (b + 1) + (3 - 1)
+  o10 = b * (200 + 55)
+  o11 = b * (2 * 3)
+  o12 = b - (3 - 1) == 0
+  o13 = (b - (3 - 1)) > 200 - 1
+  o14 = b == 300 - 100
+  o15 = w == 4294967295 + 1
+  o16 = w > 4294967296 * 2
+  o17 = w < 5000000000 - 1
+  o18 = w[31:0] > 4294967295 - 1
+  o19 = w[31:0] > 3000000000 - 1
+}
+
+module Overridden5 {
+  in go: bit
+  in b: bits[8]
+  in u: bits[8]
+  in a: signed[8]
+  in s: signed[4]
+  in x: bits[4]
+  in k: bits[2]
+  in w: bits[40]
+  in p: bits[6]
+  in q: bits[6]
+  in sp: signed[6]
+  out o0: signed[16]
+  out o1: signed[16]
+  out o2: signed[16]
+  out o3: signed[16]
+  out o4: bits[16]
+  out o5: bits[16]
+  out o6: bits[16]
+  out o7: bits[9]
+  out o8: bits[9]
+  out o9: bits[10]
+  out o10: bits[16]
+  out o11: bits[16]
+  out o12: bit
+  out o13: bit
+  out o14: bit
+  out o15: bit
+  out o16: bit
+  out o17: bit
+  out o18: bit
+  out o19: bit
+  let i = Shapes5(N: 6, K: 5) { go: go, b: b, u: u, a: a, s: s, x: x, k: k, w: w, p: p, q: q, sp: sp }
+  o0 = i.o0
+  o1 = i.o1
+  o2 = i.o2
+  o3 = i.o3
+  o4 = i.o4
+  o5 = i.o5
+  o6 = i.o6
+  o7 = i.o7
+  o8 = i.o8
+  o9 = i.o9
+  o10 = i.o10
+  o11 = i.o11
+  o12 = i.o12
+  o13 = i.o13
+  o14 = i.o14
+  o15 = i.o15
+  o16 = i.o16
+  o17 = i.o17
+  o18 = i.o18
+  o19 = i.o19
+}
+
+module Shapes6(N: int = 4, K: int = 3) {
+  in go: bit
+  in b: bits[8]
+  in u: bits[8]
+  in a: signed[8]
+  in s: signed[4]
+  in x: bits[4]
+  in k: bits[2]
+  in w: bits[40]
+  in p: bits[N]
+  in q: bits[N]
+  in sp: signed[N]
+  out o0: bits[41]
+  out o1: bits[41]
+  out o2: bits[40]
+  out o3: bits[40]
+  out o4: bits[40]
+  out o5: bits[40]
+  out o6: bits[40]
+  out o7: bit
+  out o8: bit
+  out o9: signed[40]
+  out o10: signed[40]
+  out o11: signed[40]
+  out o12: bit
+  out o13: bit
+  out o14: bit
+  out o15: bit
+  out o16: bits[11]
+  out o17: bits[10]
+  out o18: bits[8]
+  out o19: bits[8]
+  o0 = w + (4294967295 + 1)
+  o1 = w - (4294967295 + 5)
+  o2 = w & (65536 * 65537)
+  o3 = if go { 65536 * 65536 } else { w }
+  o4 = 65536 * 65536 + 1
+  o5 = 2147483647 + 1
+  o6 = 4294967295 + 1
+  o7 = 65536 * 65536 > 5
+  o8 = 2147483647 + 1 > 0
+  o9 = 0 - 2147483648 - 1
+  o10 = if go { 0 - 5000000000 } else { extend(a, 40) }
+  o11 = extend(a, 40) +% (0 - 5000000000)
+  o12 = 3 - 4 < 0
+  o13 = 0 - 1 < 0 - 2
+  o14 = K - 9 < 0
+  o15 = K - 4 > 0 
+  o16 = b << (3 * 1)
+  o17 = b << (3 - 1)
+  o18 = b >> (3 - 1)
+  o19 = b >> (K - 1)
+}
+
+module Overridden6 {
+  in go: bit
+  in b: bits[8]
+  in u: bits[8]
+  in a: signed[8]
+  in s: signed[4]
+  in x: bits[4]
+  in k: bits[2]
+  in w: bits[40]
+  in p: bits[6]
+  in q: bits[6]
+  in sp: signed[6]
+  out o0: bits[41]
+  out o1: bits[41]
+  out o2: bits[40]
+  out o3: bits[40]
+  out o4: bits[40]
+  out o5: bits[40]
+  out o6: bits[40]
+  out o7: bit
+  out o8: bit
+  out o9: signed[40]
+  out o10: signed[40]
+  out o11: signed[40]
+  out o12: bit
+  out o13: bit
+  out o14: bit
+  out o15: bit
+  out o16: bits[11]
+  out o17: bits[10]
+  out o18: bits[8]
+  out o19: bits[8]
+  let i = Shapes6(N: 6, K: 5) { go: go, b: b, u: u, a: a, s: s, x: x, k: k, w: w, p: p, q: q, sp: sp }
+  o0 = i.o0
+  o1 = i.o1
+  o2 = i.o2
+  o3 = i.o3
+  o4 = i.o4
+  o5 = i.o5
+  o6 = i.o6
+  o7 = i.o7
+  o8 = i.o8
+  o9 = i.o9
+  o10 = i.o10
+  o11 = i.o11
+  o12 = i.o12
+  o13 = i.o13
+  o14 = i.o14
+  o15 = i.o15
+  o16 = i.o16
+  o17 = i.o17
+  o18 = i.o18
+  o19 = i.o19
+}
+
+module Shapes7(N: int = 4, K: int = 3) {
+  in go: bit
+  in b: bits[8]
+  in u: bits[8]
+  in a: signed[8]
+  in s: signed[4]
+  in x: bits[4]
+  in k: bits[2]
+  in w: bits[40]
+  in p: bits[N]
+  in q: bits[N]
+  in sp: signed[N]
+  out o0: bits[8]
+  out o1: signed[8]
+  out o2: bits[16]
+  out o3: bits[16]
+  out o4: signed[16]
+  out o5: bits[17]
+  out o6: bits[16]
+  out o7: bits[11]
+  out o8: bits[12]
+  out o9: bits[8]
+  out o10: bits[8]
+  out o11: bits[8]
+  out o12: bits[8]
+  out o13: bits[2]
+  out o14: bits[2]
+  out o15: bit
+  out o16: bit
+  out o17: bits[8]
+  out o18: bits[8]
+  out o19: bit
+  o0 = b >> K
+  o1 = a >> (3 - 1)
+  o2 = extend(b << (3 - 1), 16)
+  o3 = extend(b >> (3 - 1), 16)
+  o4 = extend(a >> (3 - 1), 16)
+  o5 = extend(b << (3 - 1), 16) + 1
+  o6 = extend((b << (3 - 1)) + 1, 16)
+  o7 = (b << (3 - 1)) + 1
+  o8 = {b << (3 - 1), k}
+  o9 = 1 << (2 + 1)
+  o10 = (3 - 1) << 2
+  o11 = extend((3 - 1) << 2, 8)
+  o12 = b >> (b[1:0] + 1)
+  o13 = b[4 - 1:4 - 2]
+  o14 = b[K:K - 1]
+  o15 = b[K - 1]
+  o16 = b[4 - 1]
+  o17 = {b[3:0], if go { 5 - 2 } else { x }}
+  o18 = ~(b & (3 - 1))
+  o19 = &(b | (300 - 60))
+}
+
+module Overridden7 {
+  in go: bit
+  in b: bits[8]
+  in u: bits[8]
+  in a: signed[8]
+  in s: signed[4]
+  in x: bits[4]
+  in k: bits[2]
+  in w: bits[40]
+  in p: bits[6]
+  in q: bits[6]
+  in sp: signed[6]
+  out o0: bits[8]
+  out o1: signed[8]
+  out o2: bits[16]
+  out o3: bits[16]
+  out o4: signed[16]
+  out o5: bits[17]
+  out o6: bits[16]
+  out o7: bits[11]
+  out o8: bits[12]
+  out o9: bits[8]
+  out o10: bits[8]
+  out o11: bits[8]
+  out o12: bits[8]
+  out o13: bits[2]
+  out o14: bits[2]
+  out o15: bit
+  out o16: bit
+  out o17: bits[8]
+  out o18: bits[8]
+  out o19: bit
+  let i = Shapes7(N: 6, K: 5) { go: go, b: b, u: u, a: a, s: s, x: x, k: k, w: w, p: p, q: q, sp: sp }
+  o0 = i.o0
+  o1 = i.o1
+  o2 = i.o2
+  o3 = i.o3
+  o4 = i.o4
+  o5 = i.o5
+  o6 = i.o6
+  o7 = i.o7
+  o8 = i.o8
+  o9 = i.o9
+  o10 = i.o10
+  o11 = i.o11
+  o12 = i.o12
+  o13 = i.o13
+  o14 = i.o14
+  o15 = i.o15
+  o16 = i.o16
+  o17 = i.o17
+  o18 = i.o18
+  o19 = i.o19
+}
+
+module Shapes8(N: int = 4, K: int = 3) {
+  in go: bit
+  in b: bits[8]
+  in u: bits[8]
+  in a: signed[8]
+  in s: signed[4]
+  in x: bits[4]
+  in k: bits[2]
+  in w: bits[40]
+  in p: bits[N]
+  in q: bits[N]
+  in sp: signed[N]
+  out o0: bit
+  out o1: bit
+  out o2: bits[8]
+  out o3: signed[8]
+  out o4: signed[8]
+  out o5: signed[16]
+  out o6: signed[16]
+  out o7: signed[9]
+  out o8: signed[9]
+  out o9: signed[8]
+  out o10: signed[8]
+  out o11: signed[8]
+  out o12: bits[8]
+  out o13: bits[8]
+  out o14: bits[12]
+  out o15: signed[8]
+  out o16: signed[8]
+  out o17: signed[8]
+  out o18: signed[16]
+  out o19: bit
+  o0 = ^(b ^ (5 - 2))
+  o1 = |(b & (5 - 1))
+  o2 = min(b, 9 - 3)
+  o3 = max(a, 0 - 3)
+  o4 = min(a, K - 9)
+  o5 = extend(max(a, 0 - 3), 16)
+  o6 = extend(min(a, G), 16)
+  o7 = abs(a +% (0 - 1))
+  o8 = abs(if go { a } else { 0 - 7 })
+  o9 = -(3 - 5)
+  o10 = -(K - 9)
+  o11 = signed(b +% (3 - 1))
+  o12 = unsigned(a +% (0 - 1))
+  o13 = unsigned(if go { a } else { 0 - 1 })
+  o14 = {unsigned(a +% (0 - 1)), x}
+  o15 = if go { 0 - 3 } else { a }
+  o16 = if go { G } else { a }
+  o17 = if go { K - 9 } else { a }
+  o18 = extend(if go { 0 - 3 } else { a }, 16)
+  o19 = (if go { 0 - 3 } else { a }) < 0
+}
+
+module Overridden8 {
+  in go: bit
+  in b: bits[8]
+  in u: bits[8]
+  in a: signed[8]
+  in s: signed[4]
+  in x: bits[4]
+  in k: bits[2]
+  in w: bits[40]
+  in p: bits[6]
+  in q: bits[6]
+  in sp: signed[6]
+  out o0: bit
+  out o1: bit
+  out o2: bits[8]
+  out o3: signed[8]
+  out o4: signed[8]
+  out o5: signed[16]
+  out o6: signed[16]
+  out o7: signed[9]
+  out o8: signed[9]
+  out o9: signed[8]
+  out o10: signed[8]
+  out o11: signed[8]
+  out o12: bits[8]
+  out o13: bits[8]
+  out o14: bits[12]
+  out o15: signed[8]
+  out o16: signed[8]
+  out o17: signed[8]
+  out o18: signed[16]
+  out o19: bit
+  let i = Shapes8(N: 6, K: 5) { go: go, b: b, u: u, a: a, s: s, x: x, k: k, w: w, p: p, q: q, sp: sp }
+  o0 = i.o0
+  o1 = i.o1
+  o2 = i.o2
+  o3 = i.o3
+  o4 = i.o4
+  o5 = i.o5
+  o6 = i.o6
+  o7 = i.o7
+  o8 = i.o8
+  o9 = i.o9
+  o10 = i.o10
+  o11 = i.o11
+  o12 = i.o12
+  o13 = i.o13
+  o14 = i.o14
+  o15 = i.o15
+  o16 = i.o16
+  o17 = i.o17
+  o18 = i.o18
+  o19 = i.o19
+}
+
+module Shapes9(N: int = 4, K: int = 3) {
+  in go: bit
+  in b: bits[8]
+  in u: bits[8]
+  in a: signed[8]
+  in s: signed[4]
+  in x: bits[4]
+  in k: bits[2]
+  in w: bits[40]
+  in p: bits[N]
+  in q: bits[N]
+  in sp: signed[N]
+  out o0: signed[9]
+  out o1: bits[8]
+  out o2: bits[9]
+  out o3: signed[8]
+  out o4: bits[8]
+  out o5: bits[8]
+  out o6: bits[N]
+  out o7: bits[N + 1]
+  out o8: bits[N + 1]
+  out o9: signed[N + 1]
+  out o10: signed[N]
+  out o11: bit
+  out o12: bit
+  out o13: bit
+  out o14: bit
+  out o15: bits[8]
+  out o16: bits[8]
+  out o17: bits[8]
+  out o18: bit
+  out o19: bit
+  o0 = (if go { 0 - 3 } else { a }) + a
+  o1 = if go { 3 - 1 } else { b }
+  o2 = (if go { 3 - 1 } else { b }) + 1
+  o3 = match k {
+ 0 => 0 - 3
+ 1 => a
+ _ => G + 1
+}
+  o4 = b & (K + 1)
+  o5 = b ^ (K * 2)
+  o6 = p +% (3 - 1)
+  o7 = p + (3 - 1)
+  o8 = p - (K - 2)
+  o9 = sp - (0 - 3)
+  o10 = sp +% (0 - 1)
+  o11 = sp +% (0 - 1) < sp
+  o12 = a +% (0 - 1) < a
+  o13 = b +% (3 - 1) < b
+  o14 = p +% (3 - 1) < p
+  o15 = extend(3 - 1, 8)
+  o16 = extend(K - 1, 8)
+  o17 = extend(5 - 3 + 1, 8)
+  o18 = (3 - 1) == k
+  o19 = (b > 3 - 1) && (a > 0 - 3)
+}
+
+module Overridden9 {
+  in go: bit
+  in b: bits[8]
+  in u: bits[8]
+  in a: signed[8]
+  in s: signed[4]
+  in x: bits[4]
+  in k: bits[2]
+  in w: bits[40]
+  in p: bits[6]
+  in q: bits[6]
+  in sp: signed[6]
+  out o0: signed[9]
+  out o1: bits[8]
+  out o2: bits[9]
+  out o3: signed[8]
+  out o4: bits[8]
+  out o5: bits[8]
+  out o6: bits[6]
+  out o7: bits[6 + 1]
+  out o8: bits[6 + 1]
+  out o9: signed[6 + 1]
+  out o10: signed[6]
+  out o11: bit
+  out o12: bit
+  out o13: bit
+  out o14: bit
+  out o15: bits[8]
+  out o16: bits[8]
+  out o17: bits[8]
+  out o18: bit
+  out o19: bit
+  let i = Shapes9(N: 6, K: 5) { go: go, b: b, u: u, a: a, s: s, x: x, k: k, w: w, p: p, q: q, sp: sp }
+  o0 = i.o0
+  o1 = i.o1
+  o2 = i.o2
+  o3 = i.o3
+  o4 = i.o4
+  o5 = i.o5
+  o6 = i.o6
+  o7 = i.o7
+  o8 = i.o8
+  o9 = i.o9
+  o10 = i.o10
+  o11 = i.o11
+  o12 = i.o12
+  o13 = i.o13
+  o14 = i.o14
+  o15 = i.o15
+  o16 = i.o16
+  o17 = i.o17
+  o18 = i.o18
+  o19 = i.o19
+}
+
+module Shapes10(N: int = 4, K: int = 3) {
+  in go: bit
+  in b: bits[8]
+  in u: bits[8]
+  in a: signed[8]
+  in s: signed[4]
+  in x: bits[4]
+  in k: bits[2]
+  in w: bits[40]
+  in p: bits[N]
+  in q: bits[N]
+  in sp: signed[N]
+  out o0: bit
+  out o1: bits[8]
+  out o2: bits[8]
+  out o3: bits[8]
+  out o4: signed[8]
+  out o5: signed[8]
+  out o6: bits[16]
+  out o7: bits[16]
+  out o8: bits[16]
+  out o9: bits[9]
+  out o10: bits[9]
+  out o11: bit
+  out o12: bit
+  out o13: bit
+  out o14: bit
+  out o15: bit
+  out o16: bit
+  out o17: bit
+  out o18: bit
+  out o19: bit
+  o0 = 0 - 100 <= a <= 5 - 3
+  o1 = ~(if go { 0 } else { u })
+  o2 = ~(if go { u } else { 0 })
+  o3 = ~(if go { 3 } else { u })
+  o4 = ~(if go { 0 } else { a })
+  o5 = ~(if go { -1 } else { a })
+  o6 = extend(match k {
+ 0 => 0
+ _ => u
+}, 16)
+  o7 = extend(if go { 0 } else { u }, 16)
+  o8 = extend(if go { u } else { 0 }, 16)
+  o9 = (match k {
+ 0 => 0
+ _ => u
+}) + 1
+  o10 = (match k {
+ 0 => 0
+ _ => u
+}) + b
+  o11 = &(match k {
+ 0 => 0
+ _ => u
+})
+  o12 = ^(match k {
+ 0 => 0
+ _ => u
+})
+  o13 = |(if go { 0 } else { u })
+  o14 = &(if go { 3 - 1 } else { u })
+  o15 = &(if go { 255 } else { u })
+  o16 = &(b | 240)
+  o17 = &(b | (250 - 10))
+  o18 = &(p | 3)
+  o19 = &(p | (3 - 1))
+}
+
+module Overridden10 {
+  in go: bit
+  in b: bits[8]
+  in u: bits[8]
+  in a: signed[8]
+  in s: signed[4]
+  in x: bits[4]
+  in k: bits[2]
+  in w: bits[40]
+  in p: bits[6]
+  in q: bits[6]
+  in sp: signed[6]
+  out o0: bit
+  out o1: bits[8]
+  out o2: bits[8]
+  out o3: bits[8]
+  out o4: signed[8]
+  out o5: signed[8]
+  out o6: bits[16]
+  out o7: bits[16]
+  out o8: bits[16]
+  out o9: bits[9]
+  out o10: bits[9]
+  out o11: bit
+  out o12: bit
+  out o13: bit
+  out o14: bit
+  out o15: bit
+  out o16: bit
+  out o17: bit
+  out o18: bit
+  out o19: bit
+  let i = Shapes10(N: 6, K: 5) { go: go, b: b, u: u, a: a, s: s, x: x, k: k, w: w, p: p, q: q, sp: sp }
+  o0 = i.o0
+  o1 = i.o1
+  o2 = i.o2
+  o3 = i.o3
+  o4 = i.o4
+  o5 = i.o5
+  o6 = i.o6
+  o7 = i.o7
+  o8 = i.o8
+  o9 = i.o9
+  o10 = i.o10
+  o11 = i.o11
+  o12 = i.o12
+  o13 = i.o13
+  o14 = i.o14
+  o15 = i.o15
+  o16 = i.o16
+  o17 = i.o17
+  o18 = i.o18
+  o19 = i.o19
+}
+
+module Shapes11(N: int = 4, K: int = 3) {
+  in go: bit
+  in b: bits[8]
+  in u: bits[8]
+  in a: signed[8]
+  in s: signed[4]
+  in x: bits[4]
+  in k: bits[2]
+  in w: bits[40]
+  in p: bits[N]
+  in q: bits[N]
+  in sp: signed[N]
+  out o0: bit
+  out o1: bit
+  out o2: bit
+  out o3: bit
+  out o4: bit
+  out o5: bits[8]
+  out o6: bits[9]
+  out o7: bits[12]
+  out o8: bits[12]
+  out o9: bits[12]
+  out o10: bits[16]
+  out o11: bits[12]
+  out o12: bits[12]
+  out o13: bits[12]
+  out o14: bits[12]
+  out o15: bits[12]
+  out o16: bits[12]
+  out o17: bits[12]
+  out o18: bits[12]
+  out o19: bits[12]
+  o0 = &(b | K)
+  o1 = &(p | K)
+  o2 = (~(b & 3)) == u
+  o3 = ~(b & K) == 255
+  o4 = ~(b & K) == u
+  o5 = ~(b & K)
+  o6 = ~(b & K) + u
+  o7 = {x, b & K}
+  o8 = {x, b & (3 - 1)}
+  o9 = {x, b & 3}
+  o10 = {2{b & (3 - 1)}}
+  o11 = {x, b +% (3 - 1)}
+  o12 = {x, b +% K}
+  o13 = {x, if go { b } else { 3 - 1 }}
+  o14 = {x, if go { b } else { K }}
+  o15 = {x, if go { b } else { K - 1 }}
+  o16 = {x, if go { b } else { 0 }}
+  o17 = {x, if go { 0 } else { b }}
+  o18 = {x, match k {
+ 0 => 0
+ _ => u
+}}
+  o19 = {x, match k {
+ 0 => 3 - 1
+ _ => u
+}}
+}
+
+module Overridden11 {
+  in go: bit
+  in b: bits[8]
+  in u: bits[8]
+  in a: signed[8]
+  in s: signed[4]
+  in x: bits[4]
+  in k: bits[2]
+  in w: bits[40]
+  in p: bits[6]
+  in q: bits[6]
+  in sp: signed[6]
+  out o0: bit
+  out o1: bit
+  out o2: bit
+  out o3: bit
+  out o4: bit
+  out o5: bits[8]
+  out o6: bits[9]
+  out o7: bits[12]
+  out o8: bits[12]
+  out o9: bits[12]
+  out o10: bits[16]
+  out o11: bits[12]
+  out o12: bits[12]
+  out o13: bits[12]
+  out o14: bits[12]
+  out o15: bits[12]
+  out o16: bits[12]
+  out o17: bits[12]
+  out o18: bits[12]
+  out o19: bits[12]
+  let i = Shapes11(N: 6, K: 5) { go: go, b: b, u: u, a: a, s: s, x: x, k: k, w: w, p: p, q: q, sp: sp }
+  o0 = i.o0
+  o1 = i.o1
+  o2 = i.o2
+  o3 = i.o3
+  o4 = i.o4
+  o5 = i.o5
+  o6 = i.o6
+  o7 = i.o7
+  o8 = i.o8
+  o9 = i.o9
+  o10 = i.o10
+  o11 = i.o11
+  o12 = i.o12
+  o13 = i.o13
+  o14 = i.o14
+  o15 = i.o15
+  o16 = i.o16
+  o17 = i.o17
+  o18 = i.o18
+  o19 = i.o19
+}
+
+module Shapes12(N: int = 4, K: int = 3) {
+  in go: bit
+  in b: bits[8]
+  in u: bits[8]
+  in a: signed[8]
+  in s: signed[4]
+  in x: bits[4]
+  in k: bits[2]
+  in w: bits[40]
+  in p: bits[N]
+  in q: bits[N]
+  in sp: signed[N]
+  out o0: bits[12]
+  out o1: bits[12]
+  out o2: bits[12]
+  out o3: bits[12]
+  out o4: bits[12]
+  out o5: bits[12]
+  out o6: bits[4]
+  out o7: bits[4]
+  out o8: bits[4]
+  out o9: bits[16]
+  out o10: bit
+  out o11: bit
+  out o12: bit
+  out o13: bit
+  out o14: bit
+  out o15: bit
+  out o16: bit
+  out o17: bit
+  out o18: bit
+  out o19: bits[8]
+  o0 = {x, b | (1 << 3)}
+  o1 = {x, min(b, 9 - 3)}
+  o2 = {x, min(b, 9)}
+  o3 = {x, b & (K + 1)}
+  o4 = {unsigned(if go { 0 - 1 } else { a }), x}
+  o5 = {unsigned(if go { -1 } else { a }), x}
+  o6 = (b & (15 - 1))[3:0]
+  o7 = trunc(b & (15 - 1), 4)
+  o8 = trunc(b +% (3 - 1), 4)
+  o9 = extend(b +% K, 16)
+  o10 = p +% 1 == q
+  o11 = p +% q < 3
+  o12 = p +% K < p
+  o13 = b +% K < b
+  o14 = b -% (3 - 1) > b
+  o15 = b *% (5 - 2) > b
+  o16 = a -% (0 - 1) > a
+  o17 = (b +% (3 - 1)) == 0
+  o18 = p -% 1 == q
+  o19 = (b +% (3 - 1)) >> 1
+}
+
+module Overridden12 {
+  in go: bit
+  in b: bits[8]
+  in u: bits[8]
+  in a: signed[8]
+  in s: signed[4]
+  in x: bits[4]
+  in k: bits[2]
+  in w: bits[40]
+  in p: bits[6]
+  in q: bits[6]
+  in sp: signed[6]
+  out o0: bits[12]
+  out o1: bits[12]
+  out o2: bits[12]
+  out o3: bits[12]
+  out o4: bits[12]
+  out o5: bits[12]
+  out o6: bits[4]
+  out o7: bits[4]
+  out o8: bits[4]
+  out o9: bits[16]
+  out o10: bit
+  out o11: bit
+  out o12: bit
+  out o13: bit
+  out o14: bit
+  out o15: bit
+  out o16: bit
+  out o17: bit
+  out o18: bit
+  out o19: bits[8]
+  let i = Shapes12(N: 6, K: 5) { go: go, b: b, u: u, a: a, s: s, x: x, k: k, w: w, p: p, q: q, sp: sp }
+  o0 = i.o0
+  o1 = i.o1
+  o2 = i.o2
+  o3 = i.o3
+  o4 = i.o4
+  o5 = i.o5
+  o6 = i.o6
+  o7 = i.o7
+  o8 = i.o8
+  o9 = i.o9
+  o10 = i.o10
+  o11 = i.o11
+  o12 = i.o12
+  o13 = i.o13
+  o14 = i.o14
+  o15 = i.o15
+  o16 = i.o16
+  o17 = i.o17
+  o18 = i.o18
+  o19 = i.o19
+}
+
+module Shapes13(N: int = 4, K: int = 3) {
+  in go: bit
+  in b: bits[8]
+  in u: bits[8]
+  in a: signed[8]
+  in s: signed[4]
+  in x: bits[4]
+  in k: bits[2]
+  in w: bits[40]
+  in p: bits[N]
+  in q: bits[N]
+  in sp: signed[N]
+  out o0: bits[8]
+  out o1: bits[8]
+  out o2: bits[8]
+  out o3: signed[8]
+  out o4: bits[8]
+  out o5: bits[8]
+  out o6: bits[8]
+  out o7: bits[8]
+  out o8: bit
+  out o9: signed[9]
+  out o10: signed[8]
+  out o11: signed[16]
+  out o12: bits[41]
+  out o13: bits[40]
+  out o14: bits[40]
+  out o15: bit
+  out o16: bit
+  out o17: bits[40]
+  out o18: bits[40]
+  out o19: bits[9]
+  o0 = (b +% K) >> 1
+  o1 = (b -% (3 - 1)) >> 1
+  o2 = (b -% K) >> k
+  o3 = (a +% (0 - 1)) >> 1
+  o4 = (~b +% (3 - 1)) >> 1
+  o5 = (if go { ~b } else { 3 - 1 }) >> 1
+  o6 = ~(b | (3 - 1)) >> 1
+  o7 = (b & (3 - 1)) >> 1
+  o8 = -a > 0
+  o9 = (-a)
+  o10 = trunc(-a, 8)
+  o11 = extend(trunc(-a, 8), 16)
+  o12 = w + (K + 4294967290)
+  o13 = w & (K * 4294967296)
+  o14 = w +% (4294967295 * K)
+  o15 = w > K * 4294967296
+  o16 = w == 1 << 35
+  o17 = w | (1 << 35)
+  o18 = w ^ (3 << 31)
+  o19 = (b >> 1) + (3 - 1)
+}
+
+module Overridden13 {
+  in go: bit
+  in b: bits[8]
+  in u: bits[8]
+  in a: signed[8]
+  in s: signed[4]
+  in x: bits[4]
+  in k: bits[2]
+  in w: bits[40]
+  in p: bits[6]
+  in q: bits[6]
+  in sp: signed[6]
+  out o0: bits[8]
+  out o1: bits[8]
+  out o2: bits[8]
+  out o3: signed[8]
+  out o4: bits[8]
+  out o5: bits[8]
+  out o6: bits[8]
+  out o7: bits[8]
+  out o8: bit
+  out o9: signed[9]
+  out o10: signed[8]
+  out o11: signed[16]
+  out o12: bits[41]
+  out o13: bits[40]
+  out o14: bits[40]
+  out o15: bit
+  out o16: bit
+  out o17: bits[40]
+  out o18: bits[40]
+  out o19: bits[9]
+  let i = Shapes13(N: 6, K: 5) { go: go, b: b, u: u, a: a, s: s, x: x, k: k, w: w, p: p, q: q, sp: sp }
+  o0 = i.o0
+  o1 = i.o1
+  o2 = i.o2
+  o3 = i.o3
+  o4 = i.o4
+  o5 = i.o5
+  o6 = i.o6
+  o7 = i.o7
+  o8 = i.o8
+  o9 = i.o9
+  o10 = i.o10
+  o11 = i.o11
+  o12 = i.o12
+  o13 = i.o13
+  o14 = i.o14
+  o15 = i.o15
+  o16 = i.o16
+  o17 = i.o17
+  o18 = i.o18
+  o19 = i.o19
+}
+
+module Shapes14(N: int = 4, K: int = 3) {
+  in go: bit
+  in b: bits[8]
+  in u: bits[8]
+  in a: signed[8]
+  in s: signed[4]
+  in x: bits[4]
+  in k: bits[2]
+  in w: bits[40]
+  in p: bits[N]
+  in q: bits[N]
+  in sp: signed[N]
+  out o0: bit
+  o0 = (b + 1) > (300 - 100)
+}
+
+module Overridden14 {
+  in go: bit
+  in b: bits[8]
+  in u: bits[8]
+  in a: signed[8]
+  in s: signed[4]
+  in x: bits[4]
+  in k: bits[2]
+  in w: bits[40]
+  in p: bits[6]
+  in q: bits[6]
+  in sp: signed[6]
+  out o0: bit
+  let i = Shapes14(N: 6, K: 5) { go: go, b: b, u: u, a: a, s: s, x: x, k: k, w: w, p: p, q: q, sp: sp }
+  o0 = i.o0
+}

@@ -328,11 +328,27 @@ impl Resolver for FnEnv<'_> {
     fn ints(&self) -> &BTreeMap<String, i128> {
         self.consts
     }
+    fn is_constant(&self, name: &str) -> bool {
+        !self.locals.contains_key(name) && self.consts.contains_key(name)
+    }
     fn funcs(&self) -> Option<&HashMap<String, FuncDecl>> {
         Some(self.funcs)
     }
     fn array_len(&self, name: &str) -> Option<u32> {
         self.arrays.get(name).copied()
+    }
+}
+
+/// `min`/`max` have one width whichever side wins, so a literal that wins
+/// does not narrow the result.
+fn wider_of(taken: &Val, a: &Val, b: &Val) -> Val {
+    let width = a.width.max(b.width);
+    let taken = taken.clone();
+    if width > taken.width {
+        let signed = taken.signed;
+        resize_to_width(taken, width, signed)
+    } else {
+        taken
     }
 }
 
@@ -400,12 +416,20 @@ pub(super) fn call<R: Resolver>(r: &mut R, func: Builtin, args: &[Expr]) -> Resu
         Builtin::Min => {
             let a = eval(r, &args[0])?;
             let b = eval(r, &args[1])?;
-            Ok(if cmp_lt(a.clone(), b.clone()) { a } else { b })
+            Ok(wider_of(
+                if cmp_lt(a.clone(), b.clone()) { &a } else { &b },
+                &a,
+                &b,
+            ))
         }
         Builtin::Max => {
             let a = eval(r, &args[0])?;
             let b = eval(r, &args[1])?;
-            Ok(if cmp_lt(a.clone(), b.clone()) { b } else { a })
+            Ok(wider_of(
+                if cmp_lt(a.clone(), b.clone()) { &b } else { &a },
+                &a,
+                &b,
+            ))
         }
         Builtin::Abs => {
             let v = eval(r, &args[0])?;

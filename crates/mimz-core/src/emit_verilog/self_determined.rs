@@ -66,7 +66,7 @@ use crate::ast::{BinOp, Builtin, Expr, ExprKind, UnOp};
 use crate::checker::consteval::Env;
 use crate::width_rules::Kind;
 
-use super::kinds::infer_kind;
+use super::kinds::{infer_kind, is_constant};
 
 /// What Verilog would compute as `expr`'s width in a self-determined
 /// position. `None` means "no Verilog-specific rule differs from
@@ -89,6 +89,11 @@ pub(crate) fn verilog_self_determined_kind(
     decls: &HashMap<String, Kind>,
     env: &Env,
 ) -> Option<Kind> {
+    // A constant standing alone takes its width from where it is put. (As an
+    // operand of something else it is sized below.)
+    if is_constant(expr, decls, env) {
+        return None;
+    }
     match &expr.kind {
         ExprKind::Ident(_) | ExprKind::Int { .. } | ExprKind::Bool(_) => None,
         ExprKind::Binary { op, lhs, rhs } => match op {
@@ -106,10 +111,26 @@ pub(crate) fn verilog_self_determined_kind(
             // takes the max — the exact "matched" rule, applied
             // uniformly, not just to the width-matching family.
             _ => {
-                let l = self_determined_operand_width(lhs, decls, env)?;
-                let r = self_determined_operand_width(rhs, decls, env)?;
+                let constant = |e: &Expr| is_constant(e, decls, env);
+                let width = |e: &Expr| self_determined_operand_width(e, decls, env);
+                let width = match op {
+                    // The emitter gives a constant here its sibling's width.
+                    BinOp::BitAnd
+                    | BinOp::BitOr
+                    | BinOp::BitXor
+                    | BinOp::AddWrap
+                    | BinOp::SubWrap
+                    | BinOp::MulWrap
+                        if constant(lhs) != constant(rhs) =>
+                    {
+                        width(if constant(lhs) { rhs } else { lhs })?
+                    }
+                    // A shift amount never sets the result's width.
+                    BinOp::Shl | BinOp::Shr if constant(rhs) => width(lhs)?,
+                    _ => width(lhs)?.max(width(rhs)?),
+                };
                 Some(Kind {
-                    width: l.max(r),
+                    width,
                     signed: infer_kind(expr, decls, env)?.signed,
                 })
             }
@@ -305,6 +326,11 @@ fn self_determined_operand_width(
     decls: &HashMap<String, Kind>,
     env: &Env,
 ) -> Option<u32> {
+    // An unsized literal or a parameter is 32 bits wide, or indefinite inside
+    // a concat: no width that could match, so the caller hoists.
+    if is_constant(expr, decls, env) {
+        return Some(u32::MAX);
+    }
     let k = match verilog_self_determined_kind(expr, decls, env) {
         Some(k) => k,
         None => infer_kind(expr, decls, env)?,
