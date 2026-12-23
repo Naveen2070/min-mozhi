@@ -1,0 +1,7 @@
+module ConstShift {
+  in b: bits[8]
+  out o: bits[8]
+  out p: bits[10]
+  o = b >> (3 - 1)
+  p = b << (3 - 1)
+}

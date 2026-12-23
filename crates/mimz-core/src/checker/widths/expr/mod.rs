@@ -796,6 +796,20 @@ impl<'a> Checker<'a> {
                     // was never declared. A constant index outside the slots the
                     // array declares is E0415 (as for an array); a runtime index
                     // is left alone, like every other array read.
+                    // A parameter can be overridden, and Verilog cannot pick an
+                    // instance by one, so `mimz compile` refuses it too.
+                    if let ExprKind::Index { index, .. } = &base.kind
+                        && Self::refs_param(index, cx)
+                    {
+                        self.err(
+                            cx.file,
+                            index.span,
+                            "E0415",
+                            format!("an index into instance array `{name}` cannot use a parameter"),
+                            "index it with literals, `const` values or the `repeat` variable",
+                        );
+                        return Ty::Unknown;
+                    }
                     if let ExprKind::Index { index, .. } = &base.kind
                         && let Ty::CtInt(v) = self.infer_ty(cx, index)
                         && let Some(Some(slots)) = cx.inst_slots.get(name)

@@ -63,6 +63,18 @@ fn small(b: &crate::bits::Bits) -> Option<u128> {
 
 fn bin(op: BinOp, l: Expr, r: Expr) -> Expr {
     let span = l.span.join(r.span);
+    // Numbers are folded: the emitter mishandles a width written as constant
+    // arithmetic more than one operator deep.
+    let nested = |e: &Expr| matches!(e.kind, ExprKind::Binary { .. });
+    if (nested(&l) || nested(&r))
+        && let (Some(x), Some(y)) = (number(&l), number(&r))
+    {
+        match op {
+            BinOp::Add => return int((x + y) as u128, span),
+            BinOp::Mul => return int((x * y) as u128, span),
+            _ => {}
+        }
+    }
     Expr {
         kind: ExprKind::Binary {
             op,
@@ -73,6 +85,11 @@ fn bin(op: BinOp, l: Expr, r: Expr) -> Expr {
     }
 }
 
+/// The value of a width that names no parameter.
+fn number(e: &Expr) -> Option<i128> {
+    crate::value::const_eval(e, &Default::default()).ok()
+}
+
 /// The width of a scalar type as an expression.
 fn width(t: &Type, span: Span) -> Option<Expr> {
     match t {
@@ -80,6 +97,16 @@ fn width(t: &Type, span: Span) -> Option<Expr> {
         Type::Bits(w) | Type::Signed(w) => Some((**w).clone()),
         _ => None,
     }
+}
+
+/// The larger of two width expressions, when this pass can tell: both are
+/// numbers, or they are written the same way.
+fn wider(a: Expr, b: Expr) -> Option<Expr> {
+    if let (Some(x), Some(y)) = (number(&a), number(&b)) {
+        return Some(if x >= y { a } else { b });
+    }
+    // Otherwise the two are only known to be equal if they read the same.
+    (crate::pretty::expr_str(&a) == crate::pretty::expr_str(&b)).then_some(a)
 }
 
 fn is_signed(t: &Type) -> bool {
@@ -240,7 +267,10 @@ fn infer_binary(
             let w = if matches!(op, Mul) {
                 bin(Add, lw, rw)
             } else {
-                bin(Add, lw, int(1, sp))
+                let Some(wider) = wider(lw, rw) else {
+                    return no(sp, "which operand is wider depends on a parameter");
+                };
+                bin(Add, wider, int(1, sp))
             };
             Ok(scalar(is_signed(&lt) && is_signed(&rt), w))
         }

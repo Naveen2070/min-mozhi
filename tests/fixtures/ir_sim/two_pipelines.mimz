@@ -1,0 +1,12 @@
+module PP2 {
+  clock clk
+  reset rst
+  in a: bits[4]
+  in b: bits[4]
+  out o: bits[8]
+  out q: bits[5]
+  wire prod = pipeline(a * b, stages = 2, clock = clk)
+  wire s = pipeline(a + b, stages = 1, clock = clk)
+  o = prod
+  q = s
+}

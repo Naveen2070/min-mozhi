@@ -362,9 +362,11 @@ impl<'a> Checker<'a> {
 
     /// Does any leaf of `e` name a module PARAMETER? Width expressions
     /// contain no `let`s, so a plain scope lookup cannot be shadowed.
-    fn refs_param(e: &Expr, cx: &Wcx<'a>) -> bool {
+    pub(super) fn refs_param(e: &Expr, cx: &Wcx<'a>) -> bool {
         match &e.kind {
-            ExprKind::Ident(name) => matches!(cx.sc.names.get(name), Some(Bind::Param)),
+            ExprKind::Ident(name) => {
+                matches!(cx.sc.names.get(name), Some(Bind::Param)) && !cx.loop_vars.contains(name)
+            }
             ExprKind::Unary { expr, .. } => Self::refs_param(expr, cx),
             ExprKind::Binary { lhs, rhs, .. } => {
                 Self::refs_param(lhs, cx) || Self::refs_param(rhs, cx)

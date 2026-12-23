@@ -141,3 +141,21 @@ fn a_dead_branch_under_a_constant_condition_may_name_a_missing_slot() {
     );
     assert!(check_one(&src).is_ok(), "{:?}", check_one(&src).err());
 }
+
+#[test]
+fn an_instance_index_cannot_use_a_parameter() {
+    let src = "module Pass {\n  in x: bit\n  out y: bit\n  y = x\n}\n\
+               module M(K: int = 0) {\n  in a: bits[4]\n  out o: bit\n\
+               \x20 repeat i: 0..4 {\n    let s[i] = Pass() { x: a[i] }\n  }\n\
+               \x20 o = if K == 0 { a[0] } else { s[K].y }\n}\n";
+    let diags = check_one(src).unwrap_err();
+    assert!(diags.iter().any(|d| d.code == Some("E0415")), "{diags:?}");
+}
+
+#[test]
+fn a_repeat_variable_shadowing_a_parameter_may_index_instances() {
+    let src = "module Pass {\n  in x: bit\n  out y: bit\n  y = x\n}\n\
+               module M(i: int = 3) {\n  in a: bits[4]\n  out o: bits[4]\n\
+               \x20 repeat i: 0..4 {\n    let s[i] = Pass() { x: a[i] }\n    o[i] = s[i].y\n  }\n}\n";
+    check_one(src).expect("`i` here is the repeat variable");
+}

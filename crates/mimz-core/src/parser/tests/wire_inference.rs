@@ -158,3 +158,19 @@ fn an_inferred_wire_prints_without_its_type_and_reparses_the_same() {
     let again = pretty_print(&parse_ok(&out), Flavor::English, Order::Code);
     assert_eq!(out, again);
 }
+
+#[test]
+fn lossless_add_takes_the_wider_operand() {
+    let src = "module M {\n  in a: bits[4]\n  in b: bits[6]\n  out y: bits[7]\n  \
+               wire x = a + b\n  y = x\n}\n";
+    let f = parse_ok(src);
+    let TopItem::Module(m) = &f.items[0] else {
+        panic!()
+    };
+    let ty = m.items.iter().find_map(|i| match i {
+        ModuleItem::Wire { ty, .. } => Some(type_str(ty)),
+        _ => None,
+    });
+    assert_eq!(ty.as_deref(), Some("bits[6 + 1]"));
+    crate::checker::check(std::slice::from_ref(&f)).expect("the inferred width checks");
+}

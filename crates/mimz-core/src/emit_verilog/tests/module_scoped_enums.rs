@@ -38,3 +38,28 @@ fn sibling_modules_with_same_named_local_enum_do_not_panic() {
     assert!(v.contains("module A"));
     assert!(v.contains("module B"));
 }
+
+/// A file-level enum has no item inside the module that uses it, so its
+/// constants have to be declared there all the same.
+#[test]
+fn a_file_level_enum_is_declared_in_the_module_that_uses_it() {
+    let v = compile(
+        "enum St { Idle, Run }\nmodule En {\n  clock clk\n  reset rst\n  in go: bit\n  \
+         out st: bits[1]\n  reg s: St = St.Idle\n  on rise(clk) {\n    \
+         s <- if go { St.Run } else { St.Idle }\n  }\n  st = encoding(s)\n}\n\
+         module Other {\n  in a: bit\n  out y: bit\n  y = a\n}\n",
+    );
+    assert!(v.contains("localparam [0:0] ST_IDLE = 0;"), "{v}");
+    assert!(v.contains("localparam [0:0] ST_RUN = 1;"), "{v}");
+    assert_eq!(v.matches("ST_IDLE = 0").count(), 1, "only where used:\n{v}");
+}
+
+/// A signal that happens to carry an unused enum constant's name is not a use.
+#[test]
+fn an_unused_file_level_enum_does_not_clash_with_a_signal() {
+    let v = compile(
+        "enum St { Idle }\nmodule N {\n  in a: bit\n  out o: bit\n  \
+         wire ST_IDLE: bit = !a\n  o = ST_IDLE\n}\n",
+    );
+    assert!(!v.contains("localparam"), "{v}");
+}

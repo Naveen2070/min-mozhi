@@ -1,0 +1,15 @@
+module X1 {
+  clock clk
+  reset rst
+  in p: bit
+  out o: bit
+  reg s: bit = 0
+  reg t: bit = 0
+  on rise(clk) {
+    s <- p
+  }
+  on rise(clk) {
+    t <- t ^ s
+  }
+  o = t
+}
