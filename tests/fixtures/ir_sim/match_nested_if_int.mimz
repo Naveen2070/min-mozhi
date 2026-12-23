@@ -1,0 +1,14 @@
+// A `match` arm that is itself an `if` over constants must take the width of
+// the whole match, not of its own two literals.
+module NestedInt {
+  in k: bits[2]
+  in go: bit
+  out st: bits[2]
+  out viaif: bits[3]
+  st = match k {
+    0 => if go { 1 } else { 0 }
+    1 => 2
+    _ => 3
+  }
+  viaif = if k == 0 { if go { 1 } else { 0 } } else { 6 }
+}

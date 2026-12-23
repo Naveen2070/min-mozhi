@@ -1,0 +1,44 @@
+module Sub {
+  clock clk
+  reset rst
+  in d: bits[4]
+  out q: bits[4]
+  reg r: bits[4] = 9
+  on rise(clk) {
+    r <- r +% d
+  }
+  q = r
+}
+
+module M1 {
+  clock clk
+  reset rst
+  reset rst2
+  in we: bit
+  in waddr: bits[3]
+  in wdata: bits[6]
+  in raddr: bits[3]
+  in d: bits[4]
+  out rd_comb: bits[6]
+  out rd_reg: bits[6]
+  out q0: bits[4]
+  out q1: bits[4]
+  out acc: bits[8]
+  mem m: bits[6][8] = 3
+  reg r: bits[6] = 1
+  reg a: bits[8] = 7
+  on rise(clk) {
+    if we {
+      m[waddr] <- wdata
+    }
+    r <- m[raddr]
+    a <- a +% extend(d, 8)
+  }
+  let s0 = Sub() { clk: clk, rst: rst, d: d }
+  let s1 = Sub() { clk: clk, rst: rst2, d: d +% 1 }
+  rd_comb = m[raddr]
+  rd_reg = r
+  q0 = s0.q
+  q1 = s1.q
+  acc = a
+}

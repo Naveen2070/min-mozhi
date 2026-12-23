@@ -185,6 +185,7 @@ fn folds_concat_and_slice_in_execs_bit_order() {
         extern_decls: BTreeMap::new(),
         signals: BTreeMap::new(),
         port_declared_widths: BTreeMap::new(),
+        power_on_ones: Default::default(),
     };
     let lo = const_cell(&mut module, 0x5, 4);
     let hi = const_cell(&mut module, 0x3, 4);

@@ -162,6 +162,46 @@ impl Emitter<'_> {
         }
     }
 
+    /// What each name in a child's port widths stands for here: the child's
+    /// consts as literals (never the parent's same-named ones), this
+    /// instance's arguments, and then the child's default for every
+    /// parameter left out (BUG-102). Arguments win over consts.
+    fn instance_args(
+        &self,
+        inst: &Inst,
+        child_file: usize,
+        target: crate::emit_verilog::ModuleTarget,
+    ) -> HashMap<String, Expr> {
+        let mut args: HashMap<String, Expr> = HashMap::new();
+        if let Some(env) = self
+            .module_envs
+            .get(&(child_file, target.name().name.clone()))
+        {
+            // A negative const stays symbolic: it cannot be a literal, and
+            // a negative width is already rejected (E0410).
+            for (name, v) in env.iter().filter(|(_, v)| !v.is_negative()) {
+                let kind = ExprKind::Int {
+                    value: v.bits.clone(),
+                    raw: v.to_string(),
+                };
+                let span = inst.span;
+                args.insert(name.clone(), Expr { kind, span });
+            }
+        }
+        for a in &inst.args {
+            args.insert(a.name.name.clone(), a.value.clone());
+        }
+        for p in target.params() {
+            if !inst.args.iter().any(|a| a.name.name == p.name.name)
+                && let Some(default) = &p.default
+            {
+                let value = super::funcs::substitute_expr(default, &Env::new(), &args);
+                args.insert(p.name.name.clone(), value);
+            }
+        }
+        args
+    }
+
     /// One instance's own output-wire declarations — the same target
     /// resolution and `args` map `instance()` builds for itself below (kept
     /// as a second, independent resolution rather than threaded through,
@@ -174,33 +214,8 @@ impl Emitter<'_> {
             return; // `instance()`'s own pass reports this
         };
         let iname = self.inst_name(inst);
-        let child_consts: Vec<(String, Expr)> = self
-            .module_envs
-            .get(&(child_file, target.name().name.clone()))
-            .map(|env| {
-                env.iter()
-                    .filter(|(_, v)| !v.is_negative())
-                    .map(|(n, v)| {
-                        let kind = ExprKind::Int {
-                            value: v.bits.clone(),
-                            raw: v.to_string(),
-                        };
-                        (
-                            n.clone(),
-                            Expr {
-                                kind,
-                                span: inst.span,
-                            },
-                        )
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
-        let mut args: HashMap<&str, &Expr> =
-            child_consts.iter().map(|(n, e)| (n.as_str(), e)).collect();
-        for a in &inst.args {
-            args.insert(a.name.name.as_str(), &a.value);
-        }
+        let child_args = self.instance_args(inst, child_file, target);
+        let args: HashMap<&str, &Expr> = child_args.iter().map(|(n, e)| (n.as_str(), e)).collect();
         for item in target.items() {
             let ModuleItem::Port {
                 dir: Dir::Out,
@@ -225,6 +240,7 @@ impl Emitter<'_> {
                     let wire_name = format!("{}_{}_{}", iname, name.name, fname);
                     if self.declare_signal_name(&wire_name, inst.span) {
                         let w = self.width_resolved(fty);
+                        self.note_param_width(&wire_name, fty, &HashMap::new());
                         self.out.push_str(&format!("    wire {w}{wire_name};\n"));
                     }
                 }
@@ -232,6 +248,7 @@ impl Emitter<'_> {
                 let wire_name = format!("{}_{}", iname, name.name);
                 if self.declare_signal_name(&wire_name, inst.span) {
                     let w = self.width_subst(ty, &args);
+                    self.note_param_width(&wire_name, ty, &args);
                     self.out.push_str(&format!("    wire {w}{wire_name};\n"));
                 }
             }
@@ -304,40 +321,8 @@ impl Emitter<'_> {
         // inside `repeat`, plain `fa` otherwise).
         let iname = self.inst_name(inst);
 
-        // Substitute, inside child port-width expressions: the child's own
-        // consts as folded literals (the parent's Verilog knows nothing
-        // about a child's `const WIDTH`, and must never fold the PARENT's
-        // same-named const instead), then child param names as this
-        // instance's argument expressions — params win on a name clash.
-        // Negative consts stay symbolic: they cannot be a `u128` literal,
-        // and a negative width is already checker-rejected (E0410).
-        let child_consts: Vec<(String, Expr)> = self
-            .module_envs
-            .get(&(child_file, target.name().name.clone()))
-            .map(|env| {
-                env.iter()
-                    .filter(|(_, v)| !v.is_negative())
-                    .map(|(n, v)| {
-                        let kind = ExprKind::Int {
-                            value: v.bits.clone(),
-                            raw: v.to_string(),
-                        };
-                        (
-                            n.clone(),
-                            Expr {
-                                kind,
-                                span: inst.span,
-                            },
-                        )
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
-        let mut args: HashMap<&str, &Expr> =
-            child_consts.iter().map(|(n, e)| (n.as_str(), e)).collect();
-        for a in &inst.args {
-            args.insert(a.name.name.as_str(), &a.value);
-        }
+        let child_args = self.instance_args(inst, child_file, target);
+        let args: HashMap<&str, &Expr> = child_args.iter().map(|(n, e)| (n.as_str(), e)).collect();
 
         // Declare wires for child outputs, connect everything by name.
         let mut port_conns: Vec<String> = Vec::new();
@@ -422,7 +407,24 @@ impl Emitter<'_> {
                                     }
                                 }
                             } else {
-                                let sig = self.expr(&conn.signal);
+                                let mut sig = self.expr(&conn.signal);
+                                // Yosys asserts on a sign cast written on a
+                                // port connection, so it goes through a wire.
+                                if sig.starts_with("$signed(") || sig.starts_with("$unsigned(") {
+                                    let decls = std::rc::Rc::clone(&self.cur_decls);
+                                    if let Some(k) = crate::emit_verilog::kinds::infer_kind(
+                                        &conn.signal,
+                                        &decls,
+                                        &self.env,
+                                    ) {
+                                        sig = self.hoist_slice_base_if_needed(
+                                            sig,
+                                            k.width,
+                                            k.signed,
+                                            &conn.signal,
+                                        );
+                                    }
+                                }
                                 port_conns.push(format!(".{}({})", name.name, sig));
                             }
                         }

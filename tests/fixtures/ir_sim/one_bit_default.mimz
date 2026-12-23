@@ -1,0 +1,27 @@
+// A signal that is one bit only at the parameter's default.
+module Calc(N: int = 1) {
+  in p: bits[N]
+  in q: bits[N]
+  out halved: bits[N]
+  out flipped: bits[8]
+  out all: bit
+  out least: bits[N]
+  halved = (p +% q) >> 1
+  flipped = extend(~(p +% q), 8)
+  all = &(p +% q)
+  least = min(p +% q, ~p)
+}
+
+module Wide {
+  in p: bits[8]
+  in q: bits[8]
+  out halved: bits[8]
+  out flipped: bits[8]
+  out all: bit
+  out least: bits[8]
+  let c = Calc(N: 8) { p: p, q: q }
+  halved = c.halved
+  flipped = c.flipped
+  all = c.all
+  least = c.least
+}

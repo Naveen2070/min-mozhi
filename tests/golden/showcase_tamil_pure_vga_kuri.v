@@ -34,8 +34,6 @@ module VgaKuri (
     initial frame_cnt_done_r = 0;
     wire [9:0] __mimz_sub_1;
     assign __mimz_sub_1 = (h_cnt >> 7);
-    wire [5:0] __mimz_sub_2;
-    assign __mimz_sub_2 = (16 - 1);
     assign hsync = ((((h_cnt >= (640 + 16)) && (h_cnt < ((640 + 16) + 96)))) ? (0) : (1));
     assign vsync = ((((v_cnt >= (480 + 10)) && (v_cnt < ((480 + 10) + 2)))) ? (1) : (0));
     assign h_active = (h_cnt < 640);
@@ -45,8 +43,8 @@ module VgaKuri (
     assign invert = v_cnt[4];
     assign vga_hsync = hsync;
     assign vga_vsync = vsync;
-    assign vga_red = ((blank) ? (0) : (((invert) ? ((~bar_sel)) : (bar_sel))));
-    assign vga_green = ((blank) ? (0) : (((invert) ? (bar_sel) : ((~bar_sel)))));
+    assign vga_red = ((blank) ? (0) : (((invert) ? ({~bar_sel}) : (bar_sel))));
+    assign vga_green = ((blank) ? (0) : (((invert) ? (bar_sel) : ({~bar_sel}))));
     assign vga_blue = ((blank) ? (0) : ({bar_sel[0], bar_sel[1]}));
     assign frame_cnt_done = frame_cnt_done_r;
     assign frame_cnt_result = frame_cnt_acc;
@@ -77,7 +75,7 @@ module VgaKuri (
             frame_cnt_acc <= 0;
         end else begin
             if (frame_cnt_running_r) begin
-                if ((frame_cnt_cnt == __mimz_sub_2)) begin
+                if ((frame_cnt_cnt == (16 - 1))) begin
                     frame_cnt_running_r <= 0;
                     frame_cnt_done_r <= 1;
                 end else begin

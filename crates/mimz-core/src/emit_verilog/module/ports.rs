@@ -421,6 +421,14 @@ impl<'a> Emitter<'a> {
                 env.insert(a.name.name.clone(), v);
             }
         }
+        for p in target.params() {
+            if !inst.args.iter().any(|a| a.name.name == p.name.name)
+                && let Some(default) = &p.default
+                && let Ok(v) = consteval::eval(default, &env)
+            {
+                env.insert(p.name.name.clone(), v);
+            }
+        }
         for item in target.items() {
             if let ModuleItem::Port {
                 dir: Dir::Out,
@@ -652,13 +660,14 @@ impl<'a> Emitter<'a> {
         // buffer, which the caller (`funcs.rs`) drains into a blocking-
         // assignment statement immediately before the statement this
         // operand belongs to.
+        let range = self.hoist_range(expr, mimz_kind.width);
         if self.in_fn_body {
             self.fn_hoist_counter += 1;
             let name = format!("__mimz_fn_sub_{}", self.fn_hoist_counter);
             let ty = if mimz_kind.signed {
-                format!("signed [{}:0]", mimz_kind.width.saturating_sub(1))
+                format!("signed {range}")
             } else {
-                format!("[{}:0]", mimz_kind.width.saturating_sub(1))
+                range
             };
             self.fn_hoisted_regs
                 .push_str(&format!("        reg {ty} {name};\n"));
@@ -669,9 +678,9 @@ impl<'a> Emitter<'a> {
         self.hoist_counter += 1;
         let name = format!("__mimz_sub_{}", self.hoist_counter);
         let ty = if mimz_kind.signed {
-            format!("signed [{}:0]", mimz_kind.width.saturating_sub(1))
+            format!("signed {range}")
         } else {
-            format!("[{}:0]", mimz_kind.width.saturating_sub(1))
+            range
         };
         self.push_hoisted_decl(&ty, &name, &rendered_text);
         name
@@ -714,13 +723,9 @@ impl<'a> Emitter<'a> {
         rendered_text: String,
         width: u32,
         signed: bool,
-        // Task 4's real fix (reg-based in-`fn` hoisting) no longer needs a
-        // span here — it stopped diagnosing and started hoisting — but the
-        // `hoist_unresolved`-family call sites this function shares a
-        // signature shape with all have one to pass, so it stays for that
-        // symmetry rather than forcing six call sites to special-case this
-        // one function.
-        _span: crate::span::Span,
+        // The expression `rendered_text` renders, which sizes the wire when
+        // its width names a parameter.
+        expr: &Expr,
     ) -> String {
         if super::expr::is_plain_identifier(&rendered_text) {
             return rendered_text;
@@ -732,13 +737,14 @@ impl<'a> Emitter<'a> {
         // it's flatly unparseable. Hoist into a function-local `reg` the
         // same way, via the same `fn_hoisted_regs`/`fn_hoisted_stmts`
         // buffer `render_fn_operand` drains.
+        let range = self.hoist_range(expr, width);
         if self.in_fn_body {
             self.fn_hoist_counter += 1;
             let name = format!("__mimz_fn_sub_{}", self.fn_hoist_counter);
             let ty = if signed {
-                format!("signed [{}:0]", width.saturating_sub(1))
+                format!("signed {range}")
             } else {
-                format!("[{}:0]", width.saturating_sub(1))
+                range
             };
             self.fn_hoisted_regs
                 .push_str(&format!("        reg {ty} {name};\n"));
@@ -749,9 +755,9 @@ impl<'a> Emitter<'a> {
         self.hoist_counter += 1;
         let name = format!("__mimz_sub_{}", self.hoist_counter);
         let ty = if signed {
-            format!("signed [{}:0]", width.saturating_sub(1))
+            format!("signed {range}")
         } else {
-            format!("[{}:0]", width.saturating_sub(1))
+            range
         };
         self.push_hoisted_decl(&ty, &name, &rendered_text);
         name

@@ -80,6 +80,7 @@ fn design_with_assign(
         mems: vec![],
         comb: BTreeMap::new(),
         procs: vec![Process {
+            reset: None,
             clock: "clk".into(),
             edge: Edge::Rise,
             body: vec![SeqStmt::Assign {

@@ -16,7 +16,7 @@ IR and can take a design all the way to an iCE40 bitstream.
 unchanged.
 
 > **The synthesis flow is beta and has not yet run on a real board.** It is
-> validated in simulation and by cross-checking the two netlist forms. If you
+> validated in simulation only. If you
 > have an iCEBreaker, a
 > [hardware test report](https://github.com/Naveen2070/min-mozhi/issues/150)
 > would help a lot.
@@ -35,21 +35,41 @@ unchanged.
 
 ## Fixed
 
-Two silent mismatches between `mimz sim` and the emitted Verilog (constant
-`if`/`match` branch widths, per-module reset), and two programs the checker
-wrongly accepted.
+Mismatches between `mimz sim` and the emitted Verilog (constant `if`/`match`
+branch widths, `0 - 1` style constants, `~` in wider positions, payload-less
+enum variants, per-module reset), a file-level enum
+that produced Verilog which did not elaborate, and programs the checker wrongly
+accepted.
 
 ## May break existing code
 
 These now fail to compile; each used to produce broken hardware:
 
 - an omitted `clock`/`reset` with no same-named parent signal (`E0304`);
-- a constant read of an instance-array slot that does not exist (`E0415`).
+- a constant read of an instance-array slot that does not exist, or one indexed
+  by a parameter (`E0415`).
 
 Building from source now needs **Rust 1.93**.
 
 ## Known issues
 
+- **`mimz compile` can give wrong Verilog, with no warning, for:**
+  - `match` on a wrapping result, such as `match (b +% 1)` (BUG-111)
+  - `extend(signed(x), n)` on an instance port (BUG-110)
+  - a wrapping result inside `extend` when the width comes from a module
+    parameter (BUG-112)
+
+  `mimz sim` is right in all three. Name the inner result as a `wire` first.
+
+- A port, `fn` parameter or `let` named like a file `const` is compiled as the
+  constant (BUG-106). Rename one of them.
+- `mimz sim` rejects a signed value plus a positive literal (BUG-107), and
+  cannot read a bit with a runtime index, `b[k]` (BUG-100).
+- `mimz compile` stops on a module parameter inside `{..}`, such as
+  `{x, min(b, K)}` or `{s[W - 2:0], s[W - 1]}` (BUG-109), on a payload argument that wraps,
+  `Pk.Rd(a +% 1)` (BUG-103), and on a signal named like an enum constant
+  (BUG-101).
+- `mimz build` allows one write per memory per clock edge.
 - `mimz build` targets iCE40 only, `--freq` is its only timing control, and it
   does not flash the board.
 - Width rules are still implemented separately in the checker, emitter and

@@ -1,0 +1,18 @@
+// BUG-105: one unsigned literal made the whole Verilog expression unsigned.
+module SignedLiterals {
+  in a: signed[8]
+  out wrap_add: bit
+  out wrap_sub: bit
+  out and_cmp: bit
+  out or_cmp: bit
+  out xor_cmp: bit
+  out hex_cmp: bit
+  out wide: signed[16]
+  wrap_add = (a +% 5) < 0
+  wrap_sub = (a -% 1) > a
+  and_cmp = (a & 15) > -1
+  or_cmp = (a | 5) < 0
+  xor_cmp = (a ^ 5) > -3
+  hex_cmp = (a +% 0x05) < 0
+  wide = extend(a | 5, 16)
+}

@@ -148,6 +148,7 @@ pub(super) fn ram_design() -> Design {
         }],
         comb,
         procs: vec![Process {
+            reset: None,
             clock: "clk".into(),
             edge: Edge::Rise,
             body: vec![SeqStmt::Assign {

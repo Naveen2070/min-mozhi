@@ -183,7 +183,9 @@ impl<'a> Checker<'a> {
                             .env
                             .insert(r.var.name.clone(), consteval::ConstVal::from_i128(v));
                         let before = self.diags.len();
+                        cx.loop_vars.push(r.var.name.clone());
                         self.walk_width_items(cx, &r.items, found);
+                        cx.loop_vars.pop();
                         self.unshadow(cx, &r.var.name, shadowed);
                         if self.diags.len() > before {
                             break; // one iteration's worth of errors is enough
@@ -254,7 +256,9 @@ impl<'a> Checker<'a> {
                                 .env
                                 .insert(fe.var.name.clone(), consteval::ConstVal::from_i128(v));
                             let before = self.diags.len();
+                            cx.loop_vars.push(fe.var.name.clone());
                             self.walk_width_items(cx, &fe.items, found);
+                            cx.loop_vars.pop();
                             self.unshadow(cx, &fe.var.name, shadowed);
                             if self.diags.len() > before {
                                 break;

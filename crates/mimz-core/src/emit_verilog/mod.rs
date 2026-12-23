@@ -35,6 +35,7 @@ mod expr;
 mod kinds;
 mod module;
 mod self_determined;
+mod symbolic;
 mod testbench;
 pub(crate) mod translit;
 
@@ -449,6 +450,7 @@ pub fn emit<'a>(project: &'a Project<'a>, files: &'a [File]) -> Result<String, V
         pre_decl_hoisted_decls: String::new(),
         in_pre_decl_render: false,
         cur_decls: Rc::default(),
+        param_widths: HashMap::new(),
         in_fn_body: false,
         fn_hoist_counter: 0,
         fn_hoisted_regs: String::new(),
@@ -923,6 +925,9 @@ struct Emitter<'a> {
     /// mutated in place, so a snapshot could never observe a later write
     /// either way.
     cur_decls: Rc<HashMap<String, crate::width_rules::Kind>>,
+    /// Signals whose width names a module parameter, as Verilog text
+    /// (`symbolic.rs`). Reset per module.
+    param_widths: HashMap<String, String>,
     /// True while rendering a user `fn`'s body (`render_fn_decl`). Found
     /// needed alongside Task 2 (BUG-62(a)/BUG-63): once a `fn` body has a
     /// real `cur_decls`, a hoist can genuinely FIRE there for the first

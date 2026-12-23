@@ -252,3 +252,18 @@ pub(crate) fn base_name(m: &Module, c: usize, cell: &Cell, pin: &str, bits: &Bit
         format!("c{c}_{kind}_{pin}")
     }
 }
+
+/// The power-on value of a register's `q`, most significant bit first.
+pub(crate) fn power_on_bits(m: &crate::ir::Module, bits: &crate::ir::Bits) -> String {
+    bits.nets
+        .iter()
+        .rev()
+        .map(|n| {
+            if m.power_on_ones.contains(n) {
+                '1'
+            } else {
+                '0'
+            }
+        })
+        .collect()
+}

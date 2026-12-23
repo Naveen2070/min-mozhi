@@ -51,6 +51,7 @@ impl<'a> Checker<'a> {
         let env = self.file_consts[file].clone();
         let mut cx = Wcx {
             inst_slots: HashMap::new(),
+            loop_vars: Vec::new(),
             file,
             sc: Rc::new(Scope {
                 names: HashMap::new(),
@@ -360,6 +361,7 @@ impl<'a> Checker<'a> {
         let fenv = self.file_consts[ffile].clone();
         let mut fcx = Wcx {
             inst_slots: HashMap::new(),
+            loop_vars: Vec::new(),
             file: ffile,
             sc: Rc::new(Scope {
                 names: HashMap::new(),

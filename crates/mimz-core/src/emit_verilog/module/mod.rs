@@ -8,7 +8,7 @@ use funcs::collect_assigned;
 
 mod bundle_fields;
 mod drives;
-mod funcs;
+pub(super) mod funcs;
 mod instances;
 mod ports;
 mod seq;
@@ -136,7 +136,36 @@ impl<'a> Emitter<'a> {
         }
         self.cur_decls = Rc::new(self.build_decls(&flat));
         self.env = params_env;
+        // A parameter is a constant with no value here: it may be overridden.
+        for p in &m.params {
+            self.env.insert(
+                crate::emit_verilog::kinds::param_key(&p.name.name),
+                consteval::ConstVal::from_i128(0),
+            );
+        }
         self.cover_ordinals = build_cover_ordinals(&flat);
+        self.param_widths.clear();
+        for item in &flat {
+            let none = HashMap::new();
+            match item {
+                ModuleItem::Port { name, ty, .. }
+                | ModuleItem::Wire { name, ty, .. }
+                | ModuleItem::Reg { name, ty, .. } => match ty {
+                    Type::Bundle { name: b, args } => {
+                        for (field, fty) in self.resolve_bundle_fields(b, args) {
+                            let wire = format!("{}_{field}", name.name);
+                            self.note_param_width(&wire, &fty, &none);
+                        }
+                    }
+                    _ => self.note_param_width(&name.name, ty, &none),
+                },
+                ModuleItem::Mem { name, ty, .. } => {
+                    let key = crate::emit_verilog::kinds::mem_elem_decl_key(&name.name);
+                    self.note_param_width(&key, ty, &none);
+                }
+                _ => {}
+            }
+        }
 
         // Parameters. The Verilog identifier is the bare name, UNLESS
         // another file also declares a module of this name — the
@@ -225,30 +254,8 @@ impl<'a> Emitter<'a> {
             })
             .collect();
         for e in &enums {
-            let total_w = e
-                .inferred_total_width
-                .get()
-                .expect("inferred_total_width not set — checker must run before emitter")
-                as u128;
-            let tag_w = clog2(e.variants.len()) as u128;
-            let max_payload_w = total_w - tag_w;
-            for (i, v) in e.variants.iter().enumerate() {
-                let i = i as u128;
-                let val_str = if max_payload_w == 0 {
-                    // Tag-only: unchanged (plain decimal index, no width prefix).
-                    format!("{i}")
-                } else {
-                    // Tagged: shift tag index into MSBs, payload bits are zero.
-                    let val = i << max_payload_w;
-                    format!("{total_w}'h{val:x}")
-                };
-                self.out.push_str(&format!(
-                    "    localparam [{}:0] {} = {};\n",
-                    total_w - 1,
-                    enum_const(&e.name.name, &v.name.name),
-                    val_str
-                ));
-            }
+            let text = enum_localparams(e);
+            self.out.push_str(&text);
         }
 
         // Declarations.
@@ -682,6 +689,33 @@ impl<'a> Emitter<'a> {
             inject.push_str(CLOG2_FN);
         }
         inject.push_str(&user_fn_inject);
+        // A file-level enum has no item in this module, so it is declared
+        // only when the text emitted so far names one of its constants.
+        let mut file_enums: Vec<&EnumDecl> = self
+            .project
+            .enums
+            .keys()
+            .filter(|name| !enums.iter().any(|e| &e.name.name == *name))
+            .filter_map(|name| self.project.first_enum(name))
+            .collect();
+        file_enums.sort_by(|a, b| a.name.name.cmp(&b.name.name));
+        for e in file_enums {
+            let text = [
+                &self.out[fn_pos..],
+                &self.hoisted_decls,
+                &self.pre_decl_hoisted_decls,
+                &inject,
+            ];
+            let used = e.variants.iter().any(|v| {
+                let constant = enum_const(&e.name.name, &v.name.name);
+                // A signal the module declared under that name is not a use.
+                !self.declared_signal_names.contains(&constant)
+                    && text.iter().any(|t| names_word(t, &constant))
+            });
+            if used && e.inferred_total_width.get().is_some() {
+                inject.push_str(&enum_localparams(e));
+            }
+        }
         // Insert LARGEST offset first — `fn_pos <= pre_decl_hoist_pos <=
         // hoist_pos` always (nothing/`mem`+`reg`+instances/everything else
         // stand between them respectively) — so an earlier insertion never
@@ -729,3 +763,39 @@ impl<'a> Emitter<'a> {
 
 #[cfg(test)]
 mod tests;
+
+/// The `localparam` encoding lines for one enum.
+fn enum_localparams(e: &EnumDecl) -> String {
+    let total_w = e
+        .inferred_total_width
+        .get()
+        .expect("inferred_total_width not set — checker must run before emitter")
+        as u128;
+    let tag_w = clog2(e.variants.len()) as u128;
+    let max_payload_w = total_w - tag_w;
+    let mut out = String::new();
+    for (i, v) in e.variants.iter().enumerate() {
+        let i = i as u128;
+        let val_str = if max_payload_w == 0 {
+            // Tag-only: unchanged (plain decimal index, no width prefix).
+            format!("{i}")
+        } else {
+            // Tagged: shift tag index into MSBs, payload bits are zero.
+            let val = i << max_payload_w;
+            format!("{total_w}'h{val:x}")
+        };
+        out.push_str(&format!(
+            "    localparam [{}:0] {} = {};\n",
+            total_w - 1,
+            enum_const(&e.name.name, &v.name.name),
+            val_str
+        ));
+    }
+    out
+}
+
+/// Whether `text` uses `word` as a whole identifier.
+fn names_word(text: &str, word: &str) -> bool {
+    text.split(|c: char| !(c.is_alphanumeric() || c == '_'))
+        .any(|w| w == word)
+}

@@ -477,6 +477,12 @@ impl Env<'_> {
 }
 
 impl Resolver for Env<'_> {
+    /// A signal may share a file `const`'s name, and then it is not one.
+    fn is_constant(&self, name: &str) -> bool {
+        self.ints.contains_key(name)
+            && !self.sig_ty.contains_key(name)
+            && !self.drivers.contains_key(name)
+    }
     fn signal(&mut self, name: &str) -> Result<Val, String> {
         if self.sig_ty.contains_key(name) || self.drivers.contains_key(name) {
             // BUG-27: preserve `resolve`'s own code (e.g. `S0238`,
@@ -535,6 +541,15 @@ mod tests {
             value::Bits::Small(v) => *v,
             value::Bits::Wide(_) => panic!("test expected a narrow (Small) value"),
         }
+    }
+
+    /// BUG-104: a signal may carry a file `const`'s name; it is still a signal.
+    #[test]
+    fn a_signal_shadowing_a_file_const_is_not_folded() {
+        let f = parse(
+            "const K: int = 3\nmodule M {\n  in K: bits[8]\n  out o: bits[9]\n  o = K - 1\n}\n",
+        );
+        assert_eq!(small(&one(&f, &[("K", 50)])[0].value), 49);
     }
 
     #[test]

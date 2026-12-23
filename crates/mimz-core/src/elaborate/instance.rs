@@ -347,6 +347,10 @@ pub(super) fn flatten_instance(
                 .iter()
                 .map(|s| crw.seq(s, &rename))
                 .collect::<Result<_, _>>()?,
+            reset: p
+                .reset
+                .as_ref()
+                .map(|r| clock_map.get(r).cloned().unwrap_or_else(|| r.clone())),
         });
     }
     Ok(flat)

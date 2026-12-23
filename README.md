@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/Naveen2070/min-mozhi/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Naveen2070/min-mozhi/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="docs/code/10-test-map.md"><img alt="Tests" src="https://img.shields.io/badge/tests-1763%20passing-brightgreen.svg"></a>
+  <a href="docs/code/10-test-map.md"><img alt="Tests" src="https://img.shields.io/badge/tests-1776%20passing-brightgreen.svg"></a>
   <img alt="Status" src="https://img.shields.io/badge/status-compiler%20%2B%20simulator-success.svg">
   <a href="https://rustup.rs"><img alt="Rust" src="https://img.shields.io/badge/rust-%E2%89%A5%201.93-orange.svg"></a>
   <img alt="License" src="https://img.shields.io/badge/license-MIT%20%2B%20Apache--2.0-blue.svg">
@@ -104,7 +104,7 @@ cargo fmt --all && cargo clippy --workspace --all-targets -- -D warnings && carg
 ## Status
 
 **Phases 1, 1.8, and 1.5 complete - a working compiler _and_ simulator** - and
-the Phase 2 synthesis track is under way, with **1763 passing tests**.
+the Phase 2 synthesis track is under way, with **1776 passing tests**.
 
 - **Compiler** - lexer (all three flavors) → parser → checker (every spec safety
   rule, stable `E`-codes) → Verilog emitter (`repeat` unrolling, Tamil→ASCII
@@ -120,8 +120,9 @@ the Phase 2 synthesis track is under way, with **1763 passing tests**.
   helpers, and `mimz-bench` (speed / accuracy / safety / coverage → HTML report).
 - **Synthesis (beta)** - `mimz ir` lowers a design to the Min-Mozhi IR and
   `mimz build` takes it through Yosys, nextpnr and icepack to an iCE40 bitstream.
-  It is validated in simulation and by cross-checking the Yosys netlist against
-  the Verilog flow; it has **not yet run on a real board**.
+  It is validated in simulation: the IR is compared with the simulator on every
+  example, and the synthesized netlists with the IR. It has **not yet run on a
+  real board**.
 - **Hardware emulation (beta)** - `mimz test --emulate` drives real LED, audio,
   and UART peripherals bound in a `sim{}` test block, live in your terminal at
   throttled real-world timing.

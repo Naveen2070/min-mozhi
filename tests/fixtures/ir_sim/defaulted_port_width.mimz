@@ -1,0 +1,23 @@
+// BUG-102: a parameter left at its default must not be named in the parent.
+module Leaf(W: int = 8, V: int = W + 2) {
+  in a: bits[W]
+  out o: bits[W + 1]
+  out v: bits[V]
+  o = a + 1
+  v = extend(a, V)
+}
+
+module Defaults {
+  in a: bits[8]
+  in b: bits[4]
+  out o: bits[9]
+  out v: bits[10]
+  out n: bits[5]
+  out m: bits[6]
+  let x = Leaf() { a: a }
+  let y = Leaf(W: 4) { a: b }
+  o = x.o
+  v = x.v
+  n = y.o
+  m = y.v
+}

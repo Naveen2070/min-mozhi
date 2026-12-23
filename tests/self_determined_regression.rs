@@ -2591,6 +2591,55 @@ struct HoistCallSite {
 #[allow(dead_code)]
 const HOIST_CALL_SITES: &[HoistCallSite] = &[
     HoistCallSite {
+        name: "Parametric wrap in a comparison",
+        via: "hoist_slice_base_if_needed",
+        coverage: "Position: a comparison operand that is a wrapping \
+            operator, `if` or `match` whose width names a parameter \
+            (`hoist_parametric_wrap`). Contexts: module bodies. Fires: \
+            tests/fixtures/ir_sim/parameter_wrap_compare.mimz, run against \
+            Icarus by tests/verilog_vs_sim.rs. Doesn't fire: any operand of \
+            a fixed width (the goldens are unchanged). None branch: an \
+            operand with no known width is left as written.",
+    },
+    HoistCallSite {
+        name: "Sign cast on a port connection",
+        via: "hoist_slice_base_if_needed",
+        coverage: "Position: an instance input whose connection renders as \
+            `$signed(..)` or `$unsigned(..)`, which Yosys asserts on. \
+            Contexts: module bodies. Fires: \
+            tests/fixtures/ir_sim/signed_port_connections.mimz and \
+            `a_port_connection_is_never_a_bare_sign_cast`. Doesn't fire: \
+            any other connection. None branch: a connection with no known \
+            width is left as written.",
+    },
+    HoistCallSite {
+        name: "Constant operand",
+        via: "hoist_slice_base_if_needed",
+        coverage: "Position: a named or computed constant beside a sized \
+            operand of a bitwise or wrapping operator, or of a comparison \
+            whose other side computes something (`size_constant_operand`). \
+            Contexts: module and fn bodies. Fires and doesn't fire: \
+            tests/fixtures/ir_sim/width_contexts.mimz, run against Icarus by \
+            tests/verilog_vs_sim.rs (a plain sibling in a comparison stays \
+            inline). None branch: a sibling with no known width leaves the \
+            constant as written.",
+    },
+    HoistCallSite {
+        name: "Bitwise-not operand",
+        via: "hoist_if_needed",
+        coverage: "Position: `~`'s OPERAND, rendered inside a concat \
+            (`{~x}`) so it inverts at its own width. Contexts: module \
+            body and fn body, the same renderer. Fires: bug_52_unary_not_\
+            of_an_extend_in_a_concat_matches_icarus and bug_60_or_\
+            reduction_of_a_negated_extend_matches_icarus (an `extend` \
+            operand hoisted to its widened width); tests/fixtures/ir_sim/\
+            inversion_in_wide_positions.mimz (a lossless `a + a` \
+            operand). Doesn't fire: the same fixture's `~b`, a plain \
+            identifier. None branch: `try_widen_symbolic_extend`, else \
+            the text unchanged (a parameter-sized signal, already at its \
+            own width).",
+    },
+    HoistCallSite {
         name: "Unary reduction operand",
         via: "hoist_if_needed",
         coverage: "Position: a reduction's (`&`/`|`/`^`) OPERAND — always \

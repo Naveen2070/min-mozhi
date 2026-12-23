@@ -92,6 +92,12 @@ If two different Tamil names romanize the same way, the second gets `_2`. ASCII 
 
 Generates standalone Verilog testbench modules from inline `test` blocks. The testbench instantiates the DUT, drives inputs and clocks, and evaluates `expect` expressions using `$display("FAIL: ...")` and `$finish`.
 
+## `crates/mimz-core/src/emit_verilog/symbolic.rs` - Parametric Widths
+
+A temporary wire over a `bits[N]` signal cannot take its width from `N`'s
+default, because an instance may override it. This file writes such a width as
+Verilog text, for example `[((N) + 1)-1:0]`.
+
 ## `crates/mimz-core/src/emit_verilog/kinds.rs` and `self_determined.rs` - Matching Verilog's Own Width Rules
 
 Two files backing one guarantee: that an emitted expression's width in

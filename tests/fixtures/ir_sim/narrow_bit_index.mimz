@@ -1,0 +1,24 @@
+module Bs {
+  clock clk
+  reset rst
+  in idx: bits[2]
+  in bitv: bit
+  in d: bits[8]
+  out vec: bits[8]
+  reg v: bits[8] = 0xA5
+  on rise(clk) {
+    v[idx] <- bitv
+    v[7:6] <- d[1:0]
+  }
+  vec = v
+}
+test "partial writes" for Bs {
+  rst = 1
+  tick(clk)
+  rst = 0
+  idx = 1
+  bitv = 1
+  d = 2
+  tick(clk)
+  expect vec == 0xA7
+}

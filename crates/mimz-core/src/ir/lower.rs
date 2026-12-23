@@ -107,6 +107,23 @@ fn mem_write_keys(mem: &str) -> (String, String, String) {
     )
 }
 
+/// Whether a `width`-bit index can hold the value `i`.
+fn index_reaches(i: u128, width: u32) -> bool {
+    width >= 128 || i >> width == 0
+}
+
+/// Whether any path through `stmts` writes memory `mem`.
+fn writes_mem(stmts: &[SeqStmt], mem: &str) -> bool {
+    stmts.iter().any(|s| match s {
+        SeqStmt::Assign { lhs, .. } => lhs.index.is_some() && lhs.base.name == mem,
+        SeqStmt::If { then, els, .. } => {
+            writes_mem(then, mem) || els.as_deref().is_some_and(|e| writes_mem(e, mem))
+        }
+        SeqStmt::Loop { body, .. } => writes_mem(body, mem),
+        _ => false,
+    })
+}
+
 /// Lowering state threaded through one module's lowering: which
 /// signal names have already been turned into `Bits`, memoized so a wire
 /// referenced by more than one comb expression is lowered exactly once
@@ -616,14 +633,29 @@ impl<'a> LowerCtx<'a> {
                 // If NEITHER side is const-foldable the mismatch is a genuine
                 // checker/lowering disagreement and reaches `validate` as a
                 // loud failure, deliberately untouched.
+                let mut b = b;
                 if adapts && c_lhs && c_rhs && a.width() != b.width() {
-                    a = self.lower_expr_sized(module, lhs, locals, arrays, b.width());
-                    a.signed = b.signed;
+                    // Size the narrower one up: the other way drops bits.
+                    if a.width() < b.width() {
+                        a = self.lower_expr_sized(module, lhs, locals, arrays, b.width());
+                        a.signed = b.signed;
+                    } else {
+                        b = self.lower_expr_sized(module, rhs, locals, arrays, a.width());
+                        b.signed = a.signed;
+                    }
                 }
                 let shl_const_amount = (*op == BinOp::Shl)
                     .then(|| crate::value::const_eval(rhs, &self.design.consts).ok())
                     .flatten()
                     .and_then(|v| u128::try_from(v).ok());
+                // A folded amount must reach the cell as one constant: as a
+                // `Sub` cell it reads as a runtime amount and widens the result.
+                if let Some(v) = shl_const_amount
+                    && !matches!(rhs.kind, ExprKind::Int { .. })
+                {
+                    let width = (u128::BITS - v.leading_zeros()).max(1);
+                    b = self.lower_expr_sized(module, rhs, locals, arrays, width);
+                }
                 // Signedness of an ORDERING comparison now reads straight off
                 // `a`/`b`'s own `Bits::signed` (computed once at construction,
                 // per `ir::Bits`'s own doc) instead of re-deriving it from the
@@ -797,6 +829,9 @@ impl<'a> LowerCtx<'a> {
                             let idx_bits = self.lower_expr(module, index, locals, arrays);
                             let mut acc = call_locals[&format!("{n}_{}", len - 1)].clone();
                             for i in (0..len - 1).rev() {
+                                if !index_reaches(i as u128, idx_bits.width()) {
+                                    continue;
+                                }
                                 let elem = call_locals[&format!("{n}_{i}")].clone();
                                 let i_bits = self.lower_const(
                                     module,
@@ -1218,6 +1253,28 @@ impl<'a> LowerCtx<'a> {
         result
     }
 
+    /// The most writes to memory `mem` one pass through `stmts` can execute,
+    /// saturating at 2 (the caller only asks "more than one?").
+    fn writes_per_edge(&self, stmts: &[SeqStmt], mem: &str) -> u32 {
+        stmts.iter().fold(0, |n, s| {
+            let here = match s {
+                SeqStmt::Assign { lhs, .. } => {
+                    u32::from(lhs.index.is_some() && lhs.base.name == mem)
+                }
+                SeqStmt::If { then, els, .. } => self
+                    .writes_per_edge(then, mem)
+                    .max(els.as_deref().map_or(0, |e| self.writes_per_edge(e, mem))),
+                SeqStmt::Loop { lo, hi, body, .. } => {
+                    let bound = |e| crate::value::const_eval(e, &self.design.consts).unwrap_or(0);
+                    let turns = (bound(hi) - bound(lo)).clamp(0, 2) as u32;
+                    turns * self.writes_per_edge(body, mem)
+                }
+                _ => 0,
+            };
+            (n + here).min(2)
+        })
+    }
+
     /// A register's declared `Width`, if `name` is one.
     fn reg_width(&self, name: &str) -> Option<crate::elaborate::Width> {
         self.design
@@ -1355,6 +1412,12 @@ impl<'a> LowerCtx<'a> {
                     let width = base_bits.width();
                     let mut nets = Vec::with_capacity(width as usize);
                     for i in 0..width {
+                        // The index cannot reach this bit; a truncated
+                        // constant would alias it onto a lower one.
+                        if !index_reaches(i as u128, idx_bits.width()) {
+                            nets.push(base_bits.nets[i as usize]);
+                            continue;
+                        }
                         let i_const =
                             self.lower_const(module, &const_val(i as u128, idx_bits.width()), span);
                         let is_i = self.push_binary_cell(
@@ -1903,6 +1966,19 @@ impl<'a> LowerCtx<'a> {
             self.is_const_foldable(els, locals),
             target_width,
         ) {
+            // A declared width goes all the way down: a branch that is itself
+            // an `if` over constants would otherwise keep their width.
+            (then_folds, else_folds, Some(w)) => {
+                let mut a = self.lower_expr_sized(module, then, locals, arrays, w);
+                let mut b = self.lower_expr_sized(module, els, locals, arrays, w);
+                if then_folds && !else_folds {
+                    a.signed = b.signed;
+                }
+                if else_folds && !then_folds {
+                    b.signed = a.signed;
+                }
+                (a, b)
+            }
             (true, false, _) => {
                 let b = self.lower_expr(module, els, locals, arrays);
                 let a = self.lower_sibling(module, then, Some(&b), locals, arrays);
@@ -1913,10 +1989,6 @@ impl<'a> LowerCtx<'a> {
                 let b = self.lower_sibling(module, els, Some(&a), locals, arrays);
                 (a, b)
             }
-            (true, true, Some(w)) => (
-                self.lower_expr_sized(module, then, locals, arrays, w),
-                self.lower_expr_sized(module, els, locals, arrays, w),
-            ),
             // Two real branches are already reconciled by the checker; two
             // constant branches with no declared target keep their natural
             // widths.
@@ -1976,23 +2048,45 @@ impl<'a> LowerCtx<'a> {
         let reference = arms
             .iter()
             .position(|a| !self.is_const_foldable(&a.value, locals))
-            .map(|i| self.lower_expr(module, &arms[i].value, locals, arrays));
-        let mut acc = match (&reference, target_width) {
-            (None, Some(w)) => self.lower_expr_sized(module, &arms[n - 1].value, locals, arrays, w),
-            _ => self.lower_sibling(
-                module,
-                &arms[n - 1].value,
-                reference.as_ref(),
-                locals,
-                arrays,
-            ),
+            .map(|i| match target_width {
+                Some(w) => self.lower_expr_sized(module, &arms[i].value, locals, arrays, w),
+                None => self.lower_expr(module, &arms[i].value, locals, arrays),
+            });
+        // With no declared target, an arm that is itself an `if`/`match` over
+        // constants comes out at those constants' width, which can be narrower
+        // than a sibling; every arm is then sized to the widest.
+        let target_width = target_width.or_else(|| {
+            let widths: Vec<(bool, u32)> = arms
+                .iter()
+                .map(|a| {
+                    let folds = self.is_const_foldable(&a.value, locals);
+                    let bits = self.lower_expr(module, &a.value, locals, arrays);
+                    (folds, bits.width())
+                })
+                .collect();
+            let widest = widths.iter().map(|w| w.1).max()?;
+            widths
+                .iter()
+                .any(|&(folds, w)| !folds && w < widest)
+                .then_some(widest)
+        });
+        let signed = reference.as_ref().map(|r| r.signed);
+        let lower_arm = |ctx: &mut Self, module: &mut Module, value: &Expr| match target_width {
+            // Sized all the way down, so nested constants get the width too.
+            Some(w) => {
+                let folds = ctx.is_const_foldable(value, locals);
+                let mut bits = ctx.lower_expr_sized(module, value, locals, arrays, w);
+                if let (true, Some(s)) = (folds, signed) {
+                    bits.signed = s;
+                }
+                bits
+            }
+            None => ctx.lower_sibling(module, value, reference.as_ref(), locals, arrays),
         };
+        let mut acc = lower_arm(self, module, &arms[n - 1].value);
         for arm in arms[..n - 1].iter().rev() {
             let sel = self.lower_pattern_conds(module, &scrutinee_bits, &arm.patterns, span);
-            let arm_value = match (&reference, target_width) {
-                (None, Some(w)) => self.lower_expr_sized(module, &arm.value, locals, arrays, w),
-                _ => self.lower_sibling(module, &arm.value, reference.as_ref(), locals, arrays),
-            };
+            let arm_value = lower_arm(self, module, &arm.value);
             // Every arm is unified to one `Ty` by the checker, so each fold
             // step's `a.signed || b.signed` (inside `push_mux_cell`) carries
             // the arms' shared signedness all the way down the chain — `||`
@@ -2486,6 +2580,7 @@ pub fn lower(design: &Design) -> Module {
         extern_decls: BTreeMap::new(),
         signals: BTreeMap::new(),
         port_declared_widths: BTreeMap::new(),
+        power_on_ones: Default::default(),
     };
     let mut ctx = LowerCtx {
         design,
@@ -2533,6 +2628,13 @@ pub fn lower(design: &Design) -> Module {
     for reg in &design.regs {
         let mut q_bits = module.alloc_bits(reg.width.bits, Some(&reg.name));
         q_bits.signed = reg.width.signed;
+        let value = crate::value::from_const_at_width(&reg.reset, reg.width.bits, reg.reset.signed)
+            .to_limbs();
+        for (i, net) in q_bits.nets.iter().enumerate() {
+            if value.get(i / 64).is_some_and(|l| l >> (i % 64) & 1 == 1) {
+                module.power_on_ones.insert(*net);
+            }
+        }
         ctx.resolved.insert(reg.name.clone(), q_bits);
     }
     // Extern-instance outputs (`design.unknown_signals`) are driverless by
@@ -2626,6 +2728,28 @@ pub fn lower(design: &Design) -> Module {
         );
     }
 
+    // A design may split one (clock, edge) over several `on` blocks, and
+    // flattening adds one per instance, so their statements are joined before
+    // any register or memory is walked. Built once: `expr_memo` keys on an
+    // expression's address, which must stay put for the whole lowering.
+    let mut blocks: Vec<(String, crate::ast::Edge, Vec<SeqStmt>)> = Vec::new();
+    for p in &design.procs {
+        match blocks
+            .iter_mut()
+            .find(|(c, e, _)| *c == p.clock && *e == p.edge)
+        {
+            Some((_, _, body)) => body.extend(p.body.iter().cloned()),
+            None => blocks.push((p.clock.clone(), p.edge, p.body.clone())),
+        }
+    }
+    let block = |clock: &str, edge| {
+        &blocks
+            .iter()
+            .find(|(c, e, _)| c == clock && *e == edge)
+            .expect("a clocked reg or mem has an `on` block")
+            .2
+    };
+
     // Build each reg's D input from its driving `Process` and emit the Dff
     // cell — after wires/outputs are resolved, so any wire reading a
     // register's Q sees the net already allocated above.
@@ -2634,14 +2758,9 @@ pub fn lower(design: &Design) -> Module {
         if reg.clock.is_empty() {
             continue; // unassigned reg: holds its reset value forever, no Dff
         }
-        let proc = design
-            .procs
-            .iter()
-            .find(|p| p.clock == reg.clock && p.edge == reg.edge)
-            .expect("checker guarantees exactly one process per (clock, edge) pair");
         let mut env: HashMap<String, Bits> = HashMap::new();
         env.insert(reg.name.clone(), q_bits.clone()); // unassigned path: keep current value
-        ctx.lower_seq_stmts(&mut module, &proc.body, &mut env, None);
+        ctx.lower_seq_stmts(&mut module, block(&reg.clock, reg.edge), &mut env, None);
         let d_bits = env
             .remove(&reg.name)
             .expect("lower_seq_stmts always re-inserts every target it started with");
@@ -2713,11 +2832,13 @@ pub fn lower(design: &Design) -> Module {
         if mem.clock.is_empty() {
             continue; // a ROM: no writing `on` block, so no write port
         }
-        let proc = design
-            .procs
-            .iter()
-            .find(|p| p.clock == mem.clock && p.edge == mem.edge)
-            .expect("checker guarantees exactly one process per (clock, edge) pair");
+        let body = block(&mem.clock, mem.edge);
+        if ctx.writes_per_edge(body, &mem.name) > 1 {
+            super::failure::limitation(format!(
+                "memory `{}` can be written twice on one clock edge; the IR has one write port",
+                mem.name
+            ));
+        }
         let (wen_k, waddr_k, wdata_k) = mem_write_keys(&mem.name);
         // Seeded with "no write on this edge"; every `if` the write sits
         // under folds against that seed, so an unguarded write comes out as a
@@ -2737,11 +2858,27 @@ pub fn lower(design: &Design) -> Module {
         env.insert(wen_k.clone(), seed_wen);
         env.insert(waddr_k.clone(), seed_addr);
         env.insert(wdata_k.clone(), seed_data);
-        ctx.lower_seq_stmts(&mut module, &proc.body, &mut env, None);
+        ctx.lower_seq_stmts(&mut module, body, &mut env, None);
         let expect = "lower_seq_stmts always re-inserts every target it started with";
         let wen = env.remove(&wen_k).expect(expect);
         let waddr = env.remove(&waddr_k).expect(expect);
         let wdata = env.remove(&wdata_k).expect(expect);
+        // No write while the writing module is in reset. Every writer of one
+        // memory is in that memory's own module, so they share the reset.
+        let writer_reset = design
+            .procs
+            .iter()
+            .find(|p| writes_mem(&p.body, &mem.name))
+            .and_then(|p| p.reset.as_deref());
+        let wen = match writer_reset {
+            Some(rst) => {
+                let span = crate::span::Span::default();
+                let sel = ctx.resolve(&mut module, rst);
+                let off = ctx.lower_const(&mut module, &const_val(0, 1), span);
+                ctx.push_mux_cell(&mut module, sel, off, wen, span)
+            }
+            None => wen,
+        };
         let clock = ctx.resolve(&mut module, &mem.clock);
         assert_eq!(clock.width(), 1, "a clock signal is always 1 bit");
         writes.insert(mem.name.clone(), (wen, waddr, wdata, clock));

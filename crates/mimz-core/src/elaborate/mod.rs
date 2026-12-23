@@ -167,6 +167,10 @@ pub struct Process {
     pub edge: Edge,
     /// The block's statements, interpreted in order each triggering edge.
     pub body: Vec<SeqStmt>,
+    /// The flattened name of its own module's reset, if it declares one. The
+    /// whole block is skipped while that signal is high (the Verilog
+    /// emitter's `if (rst) .. else ..`), memory writes included.
+    pub reset: Option<String>,
 }
 
 /// One `extern module` instance, recorded so `ir::lower` (Task 11) can turn

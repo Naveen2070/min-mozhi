@@ -1,0 +1,30 @@
+module N3 {
+  in go: bit
+  out o: bit
+  enum E { Some(v: bits[2]), None }
+  wire e: E = if go { E.Some(1) } else { E.None }
+  o = match e {
+    E.None => 1
+    E.Some(v) => 0
+  }
+}
+test "none" for N3 {
+  go = 0
+  expect o == 1
+}
+
+module TaggedReset {
+  clock clk
+  reset rst
+  in go: bit
+  out empty: bit
+  enum Packet { Data(v: bits[4]), No }
+  reg p: Packet = Packet.No
+  on rise(clk) {
+    p <- if go { Packet.Data(3) } else { Packet.No }
+  }
+  empty = match p {
+    Packet.No => 1
+    Packet.Data(v) => 0
+  }
+}

@@ -68,6 +68,7 @@ impl<'a> Checker<'a> {
             {
                 let mut ccx = Wcx {
                     inst_slots: HashMap::new(),
+                    loop_vars: Vec::new(),
                     file: child.file,
                     sc: csc,
                     env: child.env,
@@ -166,6 +167,7 @@ impl<'a> Checker<'a> {
                         if let Some(csc) = &csc {
                             let mut ccx = Wcx {
                                 inst_slots: HashMap::new(),
+                                loop_vars: Vec::new(),
                                 file: child.file,
                                 sc: csc.clone(),
                                 env: child.env.clone(),

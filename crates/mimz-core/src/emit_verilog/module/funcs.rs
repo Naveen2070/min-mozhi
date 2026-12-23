@@ -438,7 +438,7 @@ impl Emitter<'_> {
 /// doesn't have, e.g. the enclosing module's own `parameter`) is replaced
 /// by that raw expression instead, so the width stays genuinely symbolic
 /// rather than silently wrong. Anything neither map covers is left as-is.
-pub(super) fn substitute_expr(
+pub(in crate::emit_verilog) fn substitute_expr(
     e: &Expr,
     env: &consteval::Env,
     symbolic: &HashMap<String, Expr>,
