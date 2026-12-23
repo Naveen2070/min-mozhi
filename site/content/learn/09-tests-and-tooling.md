@@ -46,6 +46,11 @@ $ mimz explain E0401
 $ mimz explain --list
 ```
 
+**Synthesis is in beta.** `mimz build` turns a design into a bitstream for a
+Lattice iCE40 FPGA, using the open-source tools from the OSS CAD Suite. It is
+checked in simulation and has not yet run on a real board. `mimz ir` prints the
+netlist it starts from.
+
 **Keywords come in three flavors.** The same grammar takes English, Tanglish or
 Tamil keywords, and the emitted Verilog is byte-identical. `mimz fmt --to
 <flavor>` normalizes a file; `mimz translate` converts between flavors and can

@@ -39,7 +39,8 @@ Mismatches between `mimz sim` and the emitted Verilog (constant `if`/`match`
 branch widths, `0 - 1` style constants, `~` in wider positions, payload-less
 enum variants, per-module reset), a file-level enum
 that produced Verilog which did not elaborate, and programs the checker wrongly
-accepted.
+accepted. `mimz compile` also lost bits when an instance overrode a width
+parameter, because temporary wires took their size from the default.
 
 ## May break existing code
 

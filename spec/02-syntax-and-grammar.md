@@ -1,6 +1,6 @@
 # Min-Mozhi - Syntax & Grammar
 
-> **Spec v0.2.35.** English flavor shown; see `03-keywords-trilingual.md` for
+> **Spec v0.2.36.** English flavor shown; see `03-keywords-trilingual.md` for
 > Tanglish/Tamil keyword equivalents. The grammar is identical across all
 > three flavors. File extension: **`.mimz`** · CLI: **`mimz`**.
 
@@ -435,7 +435,9 @@ module Chaser(N: int = 8) {
   and parameters.
 - Instances declared inside a `repeat` are arrays: declare `let name[i] = …`,
   reference `name[i].port`. Outside the loop they are addressable only with
-  constant indices.
+  constant indices: literals, `const` values or the `repeat` variable. A module
+  parameter is **E0415** there, because an override could change it and Verilog
+  cannot pick an instance by a parameter.
 - A `repeat` body may only **generate** hardware - drives, instances, and
   nested `repeat`s. It may **not declare** anything (a port, `wire`, `reg`,
   `clock`, `reset`, `const`, `enum`, or `on` block): N copies of one name is
@@ -1659,6 +1661,8 @@ because the `_` alternative provides no binding for `x`.
 
 ## Changelog
 
+- **v0.2.36 (2026-12-23):** section 1.6 now says an instance-array index may not
+  use a module parameter (**`E0415`**), as the compiler has enforced since BUG-94.
 - **v0.2.35 (2026-12-14):** **`pipeline(expr, stages = N, clock = c)`** (section
   1.3). A wire's value may be `expr` delayed `N` rising edges of clock `c`.
   Expanded by the parser into `N` registers (reset 0) plus one `on rise(c)`

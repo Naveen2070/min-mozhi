@@ -69,7 +69,7 @@ thoguthi Counter(WIDTH: int = 8) {
   drivers, uninitialized registers, or signed/unsigned mixing. Every one is a
   compile-time error with a stable `E`-code. (Compile-time **security** checks -
   `secret` information-flow, fail-secure faults - are a first-class design goal
-  on the roadmap, post-v0.1.0.)
+  on the roadmap, not in the language yet.)
 - **Beginner-first** - understand the basics in 1–2 hours; compile a counter
   within 5 minutes of installing, with errors that teach.
 - **Trilingual by design** - English, Tanglish, and Tamil are keyword skins over

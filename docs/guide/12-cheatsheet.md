@@ -130,6 +130,7 @@ message:
 | `E10xx`          | lexer     | a typo at the character level - the text could not become words    |
 | `E11xx`          | parser    | a typo at the grammar level - the words could not become a program |
 | `E12xx`          | loader    | an `import` could not be found                                     |
+| `E15xx`          | build     | `mimz build` - pins, boards and the synthesis tools                |
 | `E0xxx`, `E13xx` | checker   | the program parsed, but breaks a HARDWARE rule                     |
 | `W000x`          | lint      | advice only - the build still succeeds                             |
 | `S0xxx`          | simulator | it compiled, but something went wrong while running it             |
@@ -174,6 +175,9 @@ This is a selection, not the catalog. The full list is in
 | `E0910` | a bundle passed somewhere is missing a field that site needs     |
 | `E0911` | `??`'s left side is not an optional (`T?`) value                 |
 | `E0912` | `??`'s right side does not match the left's `data` type          |
+| `E1501` | a top-level port has no FPGA pin                                 |
+| `E1503` | unknown board                                                    |
+| `E1504` | a synthesis tool was not found                                   |
 | `E1301` | `extern module` name reused in this file                         |
 | `E1302` | `extern module` port is not a plain `bit`/`bits[N]`/`signed[N]`  |
 | `E1303` | `extern module` alias is not a Verilog identifier                |
@@ -202,10 +206,13 @@ This is a selection, not the catalog. The full list is in
 | `compile`     | `-o <path>` · `--lang <flavor>` · `--emit-testbench` · `--json` · `--extern-src <f>` · `--extern-sim warn\|strict`                                                                                  |
 | `eval`        | `--in a=1,b=2` · `--module <M>` · `--param W=8` · `--lang <flavor>`                                                                                                                                 |
 | `sim`         | `-o <path.vcd>` · `--cycles N` · `--clock <c>` · `--in a=1,b=2` · `--param W=8` · `--sweep a=0\|1,b=2` · `--module <M>` · `--trace[=changes]` · `--verbose` · `--signals <a,b>` · `--lang <flavor>` |
+| `ir`          | `--module <M>` · `--param W=8` · `--no-opt` · `--sexpr` · `--stats` · `-o <path>`                                                                                                                   |
+| `build`       | `--board icebreaker` · `--pcf <file>` · `--freq <MHz>` · `-o <path.bin>` · `--netlist json\|verilog` · `--work <dir>` · `--module <M>` · `--param W=8` · `--extern-src <f>`                         |
+| `lsp`         | _(runs the language server over stdio)_                                                                                                                                                             |
 | `test`        | `--filter <substr>` · `--trace[=changes]` · `--verbose` · `--signals <a,b>` · `--lang <flavor>` · `--extern-sim warn\|strict` · `--emulate` · `--step` (implies `--emulate`)                        |
 | `lint`        | `--json` (machine-readable) · `--lang <flavor>`                                                                                                                                                     |
 | `repl`        | `--param W=8` · `--module <M>` · `--lang <flavor>`                                                                                                                                                  |
-| `explain`     | _(takes an `E`-code, case-insensitive)_                                                                                                                                                             |
+| `explain`     | _(takes an `E`-code, case-insensitive)_ · `--list`                                                                                                                                                  |
 | `translate`   | `--to <flavor>` · `--order code\|thamizh` · `--romanize-names` · `--names-map <f>` · `--no-names-map` · `-o <path>`                                                                                 |
 | `fmt`         | `--to <flavor>` · `--strict` · `-o <path>`                                                                                                                                                          |
 | `doctor`      | `--dev` (contributor toolchain check) · aliased as `env`                                                                                                                                            |

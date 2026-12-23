@@ -144,7 +144,7 @@ unchanged.
 ## Building for an FPGA: `mimz build`
 
 `mimz build` turns a design into a bitstream for a Lattice iCE40 FPGA. It
-lowers the design to the IR, optimizes it, writes it out as plain Verilog,
+lowers the design to the IR, optimizes it, writes it out as a netlist,
 pins every top-level port, and runs the open-source tools: Yosys
 (synthesis), nextpnr-ice40 (place and route) and icepack (bitstream).
 

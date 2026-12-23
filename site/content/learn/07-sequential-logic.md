@@ -41,6 +41,9 @@ starts as whatever the silicon felt like.
 
 **`mem` is a register array.** Same rules, plus an init value.
 
+**`pipeline` delays a value.** `wire y = pipeline(x, stages = 2, clock = clk)`
+is `x` two clock edges later, without writing the registers yourself.
+
 ## Read it in the Guide
 
 <a class="btn-primary" href="/guide/08-sequential-logic">Guide 08 — Sequential logic &rarr;</a>

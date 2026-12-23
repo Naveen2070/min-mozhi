@@ -117,10 +117,10 @@ Building from source:
 - BUG-102: an instance port sized by a defaulted parameter left the name
   unbound.
 - BUG-108: a sign cast on a port connection crashed Yosys.
-- Known and open: BUG-100, BUG-101, BUG-103, BUG-106, BUG-107 and BUG-109 to
-  BUG-113.
 - BUG-104: `mimz sim` read a signal named like a file `const` as the constant.
 - BUG-105: a bare literal made signed Verilog arithmetic unsigned.
+- Known and open: BUG-100, BUG-101, BUG-103, BUG-106, BUG-107 and BUG-109 to
+  BUG-113.
 
 ---
 
