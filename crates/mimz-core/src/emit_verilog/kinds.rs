@@ -112,6 +112,12 @@ pub(crate) fn fn_ret_decl_key(name: &str) -> String {
 /// so reaching this fallback during development stays loud while a real
 /// `mimz compile` binary, in either profile, never aborts on it.
 pub(crate) fn infer_kind(expr: &Expr, decls: &HashMap<String, Kind>, env: &Env) -> Option<Kind> {
+    // Constant arithmetic has no width of its own. Left inline, Verilog works
+    // it out as a signed 32-bit integer; hoisted into a wire sized from the
+    // literals, `0 - 3` read back as 5.
+    if is_const_arithmetic(expr, decls) {
+        return None;
+    }
     match &expr.kind {
         ExprKind::Int { value, .. } => Some(Kind {
             width: min_width_for(value),
@@ -352,7 +358,31 @@ fn is_ct_int_like(kind: &ExprKind) -> bool {
 /// and Icarus rejected the resulting `(...)[(32)-1:0]` part-select on a
 /// composite expression.
 fn adapts_to_sibling(kind: &ExprKind, decls: &HashMap<String, Kind>) -> bool {
-    is_bare_int(kind) || matches!(kind, ExprKind::Ident(name) if !decls.contains_key(name))
+    is_bare_int(kind)
+        || matches!(kind, ExprKind::Ident(name) if !decls.contains_key(name))
+        || matches!(kind, ExprKind::Binary { .. } if is_const_kind(kind, decls))
+}
+
+/// `+`, `-` or `*` over literals and compile-time names only.
+fn is_const_arithmetic(expr: &Expr, decls: &HashMap<String, Kind>) -> bool {
+    matches!(expr.kind, ExprKind::Binary { .. }) && is_const_kind(&expr.kind, decls)
+}
+
+fn is_const_kind(kind: &ExprKind, decls: &HashMap<String, Kind>) -> bool {
+    match kind {
+        ExprKind::Int { .. } => true,
+        ExprKind::Ident(name) => !decls.contains_key(name),
+        ExprKind::Unary {
+            op: crate::ast::UnOp::Neg,
+            expr,
+        } => is_const_kind(&expr.kind, decls),
+        ExprKind::Binary {
+            op: BinOp::Add | BinOp::Sub | BinOp::Mul,
+            lhs,
+            rhs,
+        } => is_const_kind(&lhs.kind, decls) && is_const_kind(&rhs.kind, decls),
+        _ => false,
+    }
 }
 
 /// `lhs`/`rhs`'s `Kind`s for a LOSSLESS operator (`+`/`-`/`*`), with a
@@ -433,6 +463,10 @@ fn shift_const_amount(amount: &Expr) -> Option<u128> {
             value: crate::bits::Bits::Small(v),
             ..
         } => Some(*v),
+        // Arithmetic over literals alone is as constant as one literal.
+        ExprKind::Binary { .. } => consteval::eval(amount, &Env::new())
+            .ok()
+            .and_then(|v| u128::try_from(v.to_i128_saturating()).ok()),
         _ => None,
     }
 }
@@ -456,7 +490,13 @@ fn infer_binary(
     match op {
         BinOp::Shl | BinOp::Shr => {
             let l = infer_kind(lhs, decls, env)?;
-            let r = infer_kind(rhs, decls, env)?;
+            let r = match shift_const_amount(rhs) {
+                Some(v) => Kind {
+                    width: (u128::BITS - v.leading_zeros()).max(1),
+                    signed: false,
+                },
+                None => infer_kind(rhs, decls, env)?,
+            };
             crate::width_rules::shift_result(l, r, shift_const_amount(rhs), op == BinOp::Shl).ok()
         }
         BinOp::Add | BinOp::Sub => {
@@ -569,7 +609,8 @@ fn infer_call(
         // `is_ct_int_like`, not `infer_binary`'s narrower `is_bare_int`
         // above — see that function's own doc comment for why.
         Builtin::Min | Builtin::Max => {
-            match (is_ct_int_like(&args[0].kind), is_ct_int_like(&args[1].kind)) {
+            let adapts = |a: &Expr| is_ct_int_like(&a.kind) || is_const_arithmetic(a, decls);
+            match (adapts(&args[0]), adapts(&args[1])) {
                 (true, false) => infer_kind(&args[1], decls, env),
                 (false, true) => infer_kind(&args[0], decls, env),
                 _ => {

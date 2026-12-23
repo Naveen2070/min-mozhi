@@ -1,0 +1,56 @@
+fn three(x: bit) -> signed[8] {
+  0 - 3
+}
+module N {
+  const K: int = 3
+  clock clk
+  reset rst
+  in a: signed[8]
+  in go: bit
+  out lt: bit
+  out eq: bit
+  out d: signed[9]
+  out m: signed[8]
+  out w: signed[8]
+  out n: signed[8]
+  out neg: signed[8]
+  out f: signed[8]
+  out ar: signed[8]
+  out mt: signed[8]
+  out cc: bit
+  out sh: bits[13]
+  out lw: bits[6]
+  wire t: bits[4 + 1 + 1] = 5
+  lt = a < 0 - 3
+  eq = a == 0 - K
+  d = a + (0 - 3)
+  m = min(a, 0 - 3)
+  w = a +% (0 - 3)
+  n = if go { 0 - 2 } else { a }
+  neg = -(1 + 2)
+  f = three(go)
+  mt = match go {
+    true => 0 - 5
+    false => a
+  }
+  ar = max(0 - 100, a)
+  cc = 3 - 4 < 0
+  sh = {t, t << (3 - 2)}
+  lw = t
+}
+test "t" for N {
+  a = -100
+  go = 1
+  expect lt == 1
+  expect eq == 0
+  expect d == -103
+  expect m == -100
+  expect w == -103
+  expect n == -2
+  expect neg == -3
+  expect f == -3
+  expect ar == -100
+  expect mt == -5
+  expect cc == 1
+  expect lw == 5
+}
