@@ -97,6 +97,14 @@ fn literal(v: &ConstVal) -> String {
     format!("{}'d{}", v.width, to_decimal_string(&v.bits))
 }
 
+/// A register's power-on value: `0`, or a binary literal of its declared one.
+fn power_on_literal(m: &Module, bits: &Bits) -> String {
+    if !bits.nets.iter().any(|n| m.power_on_ones.contains(n)) {
+        return "0".to_string();
+    }
+    format!("{}'b{}", bits.width(), super::power_on_bits(m, bits))
+}
+
 impl Emitter<'_> {
     fn run(mut self) -> Emitted {
         let m = self.m;
@@ -106,9 +114,9 @@ impl Emitter<'_> {
             for (pin, bits) in output_pins(m, cell) {
                 let name = legal_name(&self.base_name(c, cell, &pin, bits), &mut self.used);
                 let (kw, init) = if is_reg {
-                    ("reg", " = 0")
+                    ("reg", format!(" = {}", power_on_literal(m, bits)))
                 } else {
-                    ("wire", "")
+                    ("wire", String::new())
                 };
                 writeln!(self.decls, "    {kw} {}{name}{init};", range(bits.width())).unwrap();
                 self.outs.insert((c, pin), (name, bits.width()));

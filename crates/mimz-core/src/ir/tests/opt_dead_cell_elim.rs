@@ -234,6 +234,7 @@ fn empty_module() -> Module {
         extern_decls: BTreeMap::new(),
         signals: BTreeMap::new(),
         port_declared_widths: BTreeMap::new(),
+        power_on_ones: Default::default(),
     }
 }
 

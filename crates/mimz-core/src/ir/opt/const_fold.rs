@@ -96,6 +96,7 @@ fn evaluate(cell: &Cell, consts: &HashMap<NetId, bool>) -> ConstVal {
         extern_decls: BTreeMap::new(),
         signals: BTreeMap::new(),
         port_declared_widths: BTreeMap::new(),
+        power_on_ones: Default::default(),
     };
     let mut probe = cell.clone();
     for (name, bits) in probe.pins.iter_mut() {

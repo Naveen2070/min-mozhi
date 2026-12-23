@@ -72,10 +72,17 @@ impl<'a> Executor<'a> {
         for (i, cell) in module.cells.iter().enumerate() {
             match &cell.kind {
                 CellKind::Dff { .. } | CellKind::Adff { .. } => {
-                    // Power-on Q is 0, and it is published to the netlist
-                    // right away so a read before the first `tick` sees a
-                    // register's initial value rather than X.
-                    let q = Val::new(0, cell.pins["q"].width(), false);
+                    // The power-on value is published to the netlist right
+                    // away, so a read before the first `tick` sees it rather
+                    // than X.
+                    let nets = &cell.pins["q"].nets;
+                    let mut limbs = vec![0u64; (nets.len()).div_ceil(64)];
+                    for (b, net) in nets.iter().enumerate() {
+                        if module.power_on_ones.contains(net) {
+                            limbs[b / 64] |= 1 << (b % 64);
+                        }
+                    }
+                    let q = Val::new_wide(limbs, cell.pins["q"].width(), false);
                     ex.set_bits(&cell.pins["q"], &q);
                     ex.dff_state.insert(i, q);
                 }

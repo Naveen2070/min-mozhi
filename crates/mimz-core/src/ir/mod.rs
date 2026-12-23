@@ -231,6 +231,10 @@ pub struct Module {
     /// skips this check when the entry is absent, same pattern as the
     /// black-box-port-shape check.
     pub port_declared_widths: std::collections::BTreeMap<String, u32>,
+    /// The register `q` nets that are 1 at power-on; every other one is 0. A
+    /// register powers on at its declared reset value. Not round-tripped by
+    /// the text format (same v1 scope boundary as `signals`).
+    pub power_on_ones: std::collections::BTreeSet<NetId>,
 }
 
 impl Module {

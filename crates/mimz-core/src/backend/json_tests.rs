@@ -161,7 +161,7 @@ fn an_output_port_that_is_an_input_shares_its_net_ids() {
 }
 
 #[test]
-fn a_register_is_a_dff_with_the_clock_polarity_and_a_zero_init() {
+fn a_register_is_a_dff_with_the_clock_polarity_and_its_power_on_value() {
     let src = |edge: &str| {
         format!(
             "module M {{\n  clock clk\n  reset rst\n  in d: bits[4]\n  out q: bits[4]\n  reg r: bits[4] = 5\n  on {edge}(clk) {{\n    r <- d\n  }}\n  q = r\n}}\n"
@@ -173,14 +173,14 @@ fn a_register_is_a_dff_with_the_clock_polarity_and_a_zero_init() {
     assert_eq!(conn(c, "CLK"), port_bits(&rise, "clk"));
     let fall = json_of_src(&src("fall"), None);
     assert_eq!(param(only(&fall, "$dff"), "CLK_POLARITY"), "0");
-    // Power-on is 0: `init` on the register's wire.
+    // Power-on is the declared value: `init` on the register's wire.
     let init = module(&rise)["netnames"]
         .as_object()
         .unwrap()
         .values()
         .find_map(|n| n["attributes"]["init"].as_str())
         .expect("a netname carries init");
-    assert_eq!(init, "0000");
+    assert_eq!(init, "0101", "5, MSB first");
 }
 
 #[test]

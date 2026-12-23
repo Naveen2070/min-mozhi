@@ -95,6 +95,7 @@ fn driving_cell_skips_a_blackbox_pin_named_out() {
         extern_decls: BTreeMap::new(),
         signals: BTreeMap::new(),
         port_declared_widths: BTreeMap::new(),
+        power_on_ones: Default::default(),
     };
     let pin = module.alloc_bits(1, None);
     module.cells.push(Cell {
