@@ -333,10 +333,13 @@ const EXPLANATIONS: &[(&str, &str)] = &[
         "E0415 — array index out of range\n\n\
          A compile-time-constant index into an array fell outside `0..=len-1`.\n\
          The same code covers an instance array: `s[i - 1].y` at `i == 0` reads\n\
-         `s[-1]`, a slot its `repeat` never declares.\n\
+         `s[-1]`, a slot its `repeat` never declares. An instance array also\n\
+         cannot be indexed by a module parameter: the parameter can be\n\
+         overridden, and Verilog cannot pick an instance by one.\n\
          A runtime (signal) index is not checked here — mirrors memory\n\
          addressing (E0406).\n\n\
-         Fix: use an index within the array's declared length.",
+         Fix: use an index within the array's declared length. For an instance\n\
+         array, use a literal, a `const` or the `repeat` variable.",
     ),
     (
         "E0416",
