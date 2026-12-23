@@ -13,6 +13,7 @@ import type { HeroFlavor } from "../components/HeroCompile.tsx";
 import SafeByDefault from "../components/features/SafeByDefault.tsx";
 import Trilingual from "../components/features/Trilingual.tsx";
 import { siteStats } from "../lib/stats.mjs";
+import { darkCodeTheme } from "../lib/code-theme.mjs";
 
 // repo root is the parent of site/ (cwd during astro build/dev). Plain fs read,
 // not `new URL(..., import.meta.url)` — Vite would treat that as an asset import.
@@ -79,7 +80,7 @@ const mimzGrammar = JSON.parse(
   ),
 );
 const mimzLang = { ...mimzGrammar, name: "mimz" };
-const shikiThemes = { light: "github-light", dark: "github-dark" } as const;
+const shikiThemes = { light: "github-light" as const, dark: darkCodeTheme };
 
 // What the checker rejects. Each line is a real compile-time error, not a
 // style guideline.
@@ -125,14 +126,11 @@ const jsonLd = {
           empty. */}
       <div class="hero-grid">
         <div class="hero-copy">
-          <p class="u-eyebrow">
-            <span class="ff-tamil" lang="ta">மின்மொழி</span> · the language of electricity
-          </p>
-          <h1 class="u-display fg">
-            <span class="hero-title-line1">A safe-by-default HDL.</span><br />
-            <span class="spark-gradient bg-clip-text text-transparent"
-              >Written in your language.</span
-            >
+          <p class="hero-name ff-tamil" lang="ta">மின்மொழி</p>
+          <p class="u-eyebrow">Min-Mozhi · the language of electricity</p>
+          <h1 class="u-display hero-title fg">
+            A safe-by-default HDL.<br />
+            Written in your language.
           </h1>
           <p class="hero-sub fg-muted">
             Reads like Go. Checked like Rust. Speaks English, Tanglish and Tamil —

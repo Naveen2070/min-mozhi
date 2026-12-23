@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { useMimz, errMsg } from "../lib/useMimz";
+import CodeEditor, { Highlighted } from "./CodeEditor.tsx";
 
 export interface HeroFlavor {
   key: string;
@@ -123,9 +124,8 @@ export default function HeroCompile({ flavors, golden: rawGolden }: Props) {
             </button>
           ))}
         </div>
-        <textarea
+        <CodeEditor
           className="hero-editor"
-          spellCheck={false}
           value={source}
           aria-label="Min-Mozhi source"
           onChange={(e) => {
@@ -164,7 +164,11 @@ export default function HeroCompile({ flavors, golden: rawGolden }: Props) {
         <pre className="hero-out">
           {status.kind === "edited"
             ? "Source changed — press Compile."
-            : output}
+            : status.kind === "error" ? (
+            output
+          ) : (
+            <Highlighted code={output} language="verilog" />
+          )}
         </pre>
       </div>
     </div>

@@ -13,6 +13,7 @@
 // Progress and drafts live in localStorage under versioned keys (D6).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import WaveformViewer from "./WaveformViewer.tsx";
+import CodeEditor from "./CodeEditor.tsx";
 import { errMsg, parsePorts, useMimz, type Port } from "../lib/useMimz.ts";
 
 interface StepData {
@@ -121,6 +122,8 @@ export default function Lab() {
   const [vcd, setVcd] = useState<string | null>(null);
   const [cmd, setCmd] = useState("");
   const [booting, setBooting] = useState(false);
+  // Closed until the learner runs something: Verify shows its error above.
+  const [consoleOpen, setConsoleOpen] = useState(false);
 
   const logRef = useRef<HTMLDivElement>(null);
 
@@ -167,6 +170,7 @@ export default function Lab() {
       await load();
       return true;
     } catch {
+      setConsoleOpen(true); // the load failure is only reported there
       return false;
     } finally {
       setBooting(false);
@@ -181,19 +185,10 @@ export default function Lab() {
     lsSet(keyStep(data?.id ?? ""), String(n));
   }
 
-  /** Advance one step and move focus to its server-rendered heading. */
-  function advance() {
-    const next = steps.find((s) => s.n > current);
-    if (!next) return;
-    goto(next.n);
-    requestAnimationFrame(() => {
-      document.getElementById(`step-${next.n}-heading`)?.focus();
-    });
-  }
-
   /** Free play: run a command against the current buffer. No grading. */
   async function doRun(command: string, args: string[]) {
     if (!(await ensureReady())) return;
+    setConsoleOpen(true);
     try {
       run(sourceOf(current), command, args);
     } catch {
@@ -302,10 +297,13 @@ export default function Lab() {
       .querySelectorAll<HTMLButtonElement>("[data-lab-goto]")
       .forEach((b) => {
         const first = steps[0]?.n ?? 1;
-        b.disabled =
-          b.dataset.labGoto === "prev" ? current <= first : current >= maxStep;
+        const isNext = b.dataset.labGoto === "next";
+        b.disabled = isNext ? current >= maxStep : current <= first;
+        // Next turns solid once the step passes. It is never locked: a stuck
+        // learner is a failed lesson.
+        b.className = isNext && solved.has(current) ? "pg-btn" : "pg-btn-ghost";
       });
-  }, [current, steps, maxStep]);
+  }, [current, steps, maxStep, solved]);
 
   // Clicks on those server-rendered pager buttons land here.
   useEffect(() => {
@@ -319,7 +317,11 @@ export default function Lab() {
         dir === "prev"
           ? [...steps].reverse().find((s) => s.n < current)
           : steps.find((s) => s.n > current);
-      if (target) goto(target.n);
+      if (!target) return;
+      goto(target.n);
+      requestAnimationFrame(() => {
+        document.getElementById(`step-${target.n}-heading`)?.focus();
+      });
     };
     document.addEventListener("click", onClick);
     return () => document.removeEventListener("click", onClick);
@@ -343,6 +345,7 @@ export default function Lab() {
     const src = sourceOf(current);
     const ports = parsePorts(src);
     if (!ports) {
+      setConsoleOpen(true);
       append([
         { kind: "err", text: "Fix the module first — it does not elaborate." },
       ]);
@@ -392,7 +395,7 @@ export default function Lab() {
           <span className="pg-hint"> · solution shown</span>
         )}
       </label>
-      <textarea
+      <CodeEditor
         id="lab-editor"
         className="pg-editor"
         aria-label={`Min-Mozhi source editor, step ${current}`}
@@ -412,13 +415,12 @@ export default function Lab() {
             t.selectionStart = t.selectionEnd = s + 2;
           });
         }}
-        spellCheck={false}
       />
 
       <div className="lab-actions">
         <button
           type="button"
-          className="pg-btn"
+          className="pg-btn-ghost"
           disabled={!ready}
           onClick={() => doRun("check", [])}
         >
@@ -450,25 +452,18 @@ export default function Lab() {
       </div>
 
       {/* The one result region: announced politely (results land after the
-          click, when attention has moved on), echoed visually in the banner.
-          next → is ALWAYS enabled — a stuck learner is a failed lesson. */}
+          click, when attention has moved on), echoed visually in the box. */}
       <div
         role="status"
         aria-live="polite"
         className={"lab-result " + (result?.kind ?? "")}
       >
         {result && (
-          <strong>{result.kind === "fail" ? "✗ not yet" : "✓"}</strong>
+          <strong>
+            {result.kind === "fail" ? "✗ not yet" : result.text}
+          </strong>
         )}
-        {result && <pre>{result.text}</pre>}
-        <button
-          type="button"
-          className="pg-btn-ghost lab-next"
-          onClick={advance}
-          disabled={current >= maxStep}
-        >
-          next →
-        </button>
+        {result?.kind === "fail" && <pre>{result.text}</pre>}
       </div>
 
       <form
@@ -495,18 +490,25 @@ export default function Lab() {
         </button>
       </form>
 
-      <div
-        ref={logRef}
-        className="pg-log lab-log"
-        aria-live="polite"
-        aria-label="Console output"
+      <details
+        className="lab-console"
+        open={consoleOpen}
+        onToggle={(e) => setConsoleOpen(e.currentTarget.open)}
       >
-        {log.map((l, i) => (
-          <pre key={i} className={"pg-" + l.kind}>
-            {l.text}
-          </pre>
-        ))}
-      </div>
+        <summary>Console output</summary>
+        <div
+          ref={logRef}
+          className="pg-log lab-log"
+          aria-live="polite"
+          aria-label="Console output"
+        >
+          {log.map((l, i) => (
+            <pre key={i} className={"pg-" + l.kind}>
+              {l.text}
+            </pre>
+          ))}
+        </div>
+      </details>
 
       {vcd && (
         <details className="lab-wave" open>
