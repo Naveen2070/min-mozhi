@@ -43,8 +43,8 @@ module VgaPattern (
     assign invert = v_cnt[4];
     assign vga_hsync = hsync;
     assign vga_vsync = vsync;
-    assign vga_red = ((blank) ? (0) : (((invert) ? ((~bar_sel)) : (bar_sel))));
-    assign vga_green = ((blank) ? (0) : (((invert) ? (bar_sel) : ((~bar_sel)))));
+    assign vga_red = ((blank) ? (0) : (((invert) ? ({~bar_sel}) : (bar_sel))));
+    assign vga_green = ((blank) ? (0) : (((invert) ? (bar_sel) : ({~bar_sel}))));
     assign vga_blue = ((blank) ? (0) : ({bar_sel[0], bar_sel[1]}));
     assign frame_cnt_done = frame_cnt_done_r;
     assign frame_cnt_result = frame_cnt_acc;

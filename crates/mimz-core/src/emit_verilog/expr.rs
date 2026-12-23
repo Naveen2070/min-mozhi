@@ -630,6 +630,31 @@ impl Emitter<'_> {
                     }
                     _ => x,
                 };
+                if *op == UnOp::BitNot {
+                    let decls = Rc::clone(&self.cur_decls);
+                    // Verilog widens an operand before inverting it, so in any
+                    // wider position the new bits come out as ones. A concat
+                    // inverts at the operand's own width. A constant has no
+                    // width, and may not appear in a concat.
+                    if !crate::emit_verilog::kinds::is_const_kind(&inner.kind, &decls) {
+                        // The operand has to be at its Mimz width first. With
+                        // no known width it is a parameter-sized signal, which
+                        // already is, or a symbolic `extend` to spell out.
+                        let kind = crate::emit_verilog::kinds::infer_kind(inner, &decls, &self.env);
+                        let x = match kind {
+                            Some(k) => self.hoist_if_needed(inner, x, k, &decls),
+                            None => self
+                                .try_widen_symbolic_extend(inner, &x, subst, arrays)
+                                .unwrap_or(x),
+                        };
+                        let signed = kind.is_some_and(|k| k.signed);
+                        return if signed {
+                            format!("$signed({{~{x}}})")
+                        } else {
+                            format!("{{~{x}}}")
+                        };
+                    }
+                }
                 let sym = match op {
                     UnOp::Neg => "-",
                     UnOp::BitNot => "~",

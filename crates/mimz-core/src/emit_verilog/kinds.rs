@@ -368,7 +368,7 @@ fn is_const_arithmetic(expr: &Expr, decls: &HashMap<String, Kind>) -> bool {
     matches!(expr.kind, ExprKind::Binary { .. }) && is_const_kind(&expr.kind, decls)
 }
 
-fn is_const_kind(kind: &ExprKind, decls: &HashMap<String, Kind>) -> bool {
+pub(crate) fn is_const_kind(kind: &ExprKind, decls: &HashMap<String, Kind>) -> bool {
     match kind {
         ExprKind::Int { .. } => true,
         ExprKind::Ident(name) => !decls.contains_key(name),
