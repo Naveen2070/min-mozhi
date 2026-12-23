@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import init, { runCommand } from "../lib/wasm/mimz_wasm.js";
 import wasmUrl from "../lib/wasm/mimz_wasm_bg.wasm?url";
 import WaveformViewer from "./WaveformViewer.tsx";
+import CodeEditor from "./CodeEditor.tsx";
 
 interface Example {
   name: string;
@@ -48,7 +49,6 @@ type Vec = Record<string, string>;
 const SUGGESTIONS = [
   "compile",
   "check",
-  "eval --in a=3,b=5",
   "sim --cycles 8 --trace",
 ];
 // Combinational designs seed with a short ramp so the wave moves on load (a
@@ -107,7 +107,6 @@ export default function Playground({ examples, flavors }: Props) {
             kind: "note",
             text: "mimz ready — runs entirely in your browser. Press Run or Enter.",
           },
-          { kind: "note", text: "Try:  " + SUGGESTIONS.join("   ·   ") },
         ]);
       })
       .catch((e: unknown) => {
@@ -330,12 +329,11 @@ export default function Playground({ examples, flavors }: Props) {
               ))}
             </select>
           </div>
-          <textarea
+          <CodeEditor
             aria-label="Min-Mozhi source editor"
             value={source}
             onChange={(e) => setSource(e.currentTarget.value)}
             onKeyDown={onEditorKey}
-            spellCheck={false}
             className="pg-editor"
           />
         </div>
@@ -343,13 +341,13 @@ export default function Playground({ examples, flavors }: Props) {
         {/* Console */}
         <div className="flex min-w-0 flex-col">
           <div className="mb-2 flex flex-wrap items-center gap-2">
-            {["compile", "check"].map((c) => (
+            {SUGGESTIONS.map((c, i) => (
               <button
                 key={c}
                 type="button"
                 onClick={() => run(c)}
                 disabled={!ready}
-                className="pg-btn"
+                className={(i ? "pg-btn-ghost" : "pg-btn") + " pg-chip"}
               >
                 {c}
               </button>
@@ -361,7 +359,7 @@ export default function Playground({ examples, flavors }: Props) {
 
           <div
             ref={logRef}
-            className="pg-log"
+            className="pg-log pg-console"
             aria-live="polite"
             aria-label="Console output"
           >

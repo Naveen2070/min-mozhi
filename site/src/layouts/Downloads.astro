@@ -1,7 +1,7 @@
 ---
 // Shell for the Downloads section: sidebar + content. Mirrors the Docs layout's
-// grid, but the sidebar stays visible at every width — it is only a handful of
-// links, so it stacks above the content on small screens rather than vanishing.
+// grid, but the sidebar stays visible at every width. On small screens it stacks
+// below the content, so the download cards come first.
 import Base from "./Base.astro";
 import Nav from "../components/Nav.astro";
 import Footer from "../components/Footer.astro";
@@ -20,12 +20,12 @@ const { title, description, current } = Astro.props;
   <div
     class="mx-auto flex max-w-7xl flex-col gap-10 px-4 py-12 lg:flex-row"
   >
-    <aside class="w-full shrink-0 lg:w-60">
+    <aside class="order-2 w-full shrink-0 lg:order-none lg:w-60">
       <div class="lg:sticky lg:top-20">
         <DownloadsSidebar current={current} />
       </div>
     </aside>
-    <main class="min-w-0 flex-1">
+    <main class="order-1 min-w-0 flex-1 lg:order-none">
       <slot />
     </main>
   </div>

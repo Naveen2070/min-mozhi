@@ -12,6 +12,7 @@ import pagefind from "astro-pagefind";
 
 import rehypeDocLinks from "./src/lib/rehype-doc-links.mjs";
 import rehypeCodeCopy from "./src/lib/rehype-code-copy.mjs";
+import { darkCodeTheme } from "./src/lib/code-theme.mjs";
 
 // Reuse the VS Code TextMate grammar (single source of truth, kept in sync with
 // keywords.toml by tests/grammar_sync.rs) so `.mimz` highlights identically on the
@@ -57,7 +58,7 @@ export default defineConfig({
     syntaxHighlight: { type: "shiki", excludeLangs: ["ebnf"] },
     shikiConfig: {
       // Dual themes; global.css switches to the dark vars under `html.dark`.
-      themes: { light: "github-light", dark: "github-dark" },
+      themes: { light: "github-light", dark: darkCodeTheme },
       langs: [{ ...mimzGrammar, name: "mimz" }],
       wrap: false,
     },

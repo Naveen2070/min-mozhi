@@ -12,6 +12,7 @@
 @import "@fontsource/jetbrains-mono/500.css";
 @import "@fontsource/noto-sans-tamil/400.css";
 @import "@fontsource/noto-sans-tamil/500.css";
+@import "@fontsource/noto-sans-tamil/700.css";
 @import "@fontsource/noto-sans-tamil/600.css";
 
 /* Class-based dark mode (toggled on <html class="dark">). */
@@ -131,6 +132,42 @@ textarea,
 .pg-input,
 .hero-out {
   font-variant-ligatures: none;
+}
+
+/* ---- Highlighted editors (CodeEditor.tsx) ----------------------------- */
+:root {
+  --tok-kw: #ffd60a;
+  --tok-type: #6cb6ff;
+  --tok-num: #6cb6ff;
+  --tok-str: #a5d8ff;
+  --tok-com: #8ba0c4;
+  --tok-name: #7ee2b8;
+}
+:root:not(.dark) {
+  --tok-kw: #b3261e;
+  --tok-type: #0a4fb0;
+  --tok-num: #0a4fb0;
+  --tok-str: #0a3069;
+  --tok-com: #57606a;
+  --tok-name: #6639ba;
+}
+.tok-kw {
+  color: var(--tok-kw);
+}
+.tok-type {
+  color: var(--tok-type);
+}
+.tok-num {
+  color: var(--tok-num);
+}
+.tok-str {
+  color: var(--tok-str);
+}
+.tok-com {
+  color: var(--tok-com);
+}
+.tok-name {
+  color: var(--tok-name);
 }
 
 /* ---- Shiki dual-theme: honour the dark vars under html.dark ----------- */
@@ -1030,9 +1067,6 @@ a.btn-outline:hover,
 .lab-result.fail strong {
   color: var(--err);
 }
-.lab-next {
-  float: right;
-}
 .lab-cmd {
   display: flex;
   align-items: center;
@@ -1524,12 +1558,18 @@ a.btn-outline:hover,
      vw-based guess drifts out of sync with it and wraps. */
   container-type: inline-size;
 }
-/* "A safe-by-default HDL." stays on one line: font-size is 8% of the column
-   width, which is roughly what 23 characters of this weight need to just
-   fit it — so it holds at any column width instead of wrapping mid-word. */
-.hero-title-line1 {
-  white-space: nowrap;
-  font-size: clamp(1.35rem, 8cqi, 4.5rem);
+/* The Tamil name leads; the headline under it stays plain. Both size off the
+   column (container query units), so neither wraps mid-word. */
+.hero-name {
+  font-size: clamp(2.5rem, 13cqi, 4.75rem);
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--accent-text);
+}
+.u-display.hero-title {
+  margin-top: 0.9rem;
+  font-size: clamp(1.6rem, 6.6cqi, 2.75rem);
+  line-height: 1.2;
 }
 /* A true watermark: faint, BEHIND the paragraph/buttons/install line (z-index
    -1 inside .hero-copy's own stacking context — not 0, which painted above
@@ -1819,4 +1859,85 @@ a.btn-outline:hover,
 }
 ::-webkit-scrollbar-corner {
   background: transparent;
+}
+
+/* Last, so these win over the boxes' own padding. The textarea and the <pre>
+   behind it must wrap identically or the caret drifts off the painted text. */
+.code-edit {
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+}
+.code-edit > pre,
+.code-edit > textarea {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0.75rem;
+  border: 0;
+  font: inherit;
+  /* After `font`, which resets it. */
+  font-variant-ligatures: none;
+  letter-spacing: inherit;
+  tab-size: 2;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  scrollbar-gutter: stable;
+}
+.code-edit > pre {
+  overflow: hidden;
+  pointer-events: none;
+}
+.code-edit > textarea {
+  resize: none;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--text);
+}
+.code-edit > textarea:focus {
+  outline: 2px solid var(--accent-blue);
+  outline-offset: -2px;
+}
+/* 6: a shorter console where the panes stack. */
+@media (max-width: 1023px) {
+  .pg-console {
+    height: auto;
+    min-height: 8rem;
+    max-height: 24rem;
+  }
+}
+.pg-chip {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+}
+.lab-result.pass,
+.lab-result.checked,
+.lab-result.fail {
+  margin-top: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--tone);
+  border-left-width: 4px;
+  border-radius: var(--radius-md);
+  background-color: color-mix(in srgb, var(--tone) 9%, transparent);
+}
+.lab-result.pass {
+  --tone: var(--ok);
+}
+.lab-result.checked {
+  --tone: var(--accent-text);
+}
+.lab-result.fail {
+  --tone: var(--err);
+}
+.lab-console summary {
+  margin-top: 0.75rem;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+.lab-console .lab-log {
+  height: 12rem;
+  margin-top: 0.4rem;
 }
