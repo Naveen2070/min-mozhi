@@ -791,6 +791,13 @@ impl CombEnv<'_> {
 }
 
 impl Resolver for CombEnv<'_> {
+    /// A signal may share a file `const`'s name, and then it is not one.
+    fn is_constant(&self, name: &str) -> bool {
+        self.ints().contains_key(name)
+            && !self.widths.contains_key(name)
+            && !self.known.contains_key(name)
+            && !self.comb.contains_key(name)
+    }
     fn is_mem(&self, name: &str) -> bool {
         self.mem_meta.contains_key(name)
     }
@@ -1072,6 +1079,16 @@ mod tests {
         s.set("d", Bits::Small(9)).unwrap();
         s.tick("clk").unwrap();
         assert_eq!(s.peek("q").unwrap(), Bits::Small(5));
+    }
+
+    /// BUG-104: a signal may carry a file `const`'s name; it is still a signal.
+    #[test]
+    fn a_signal_shadowing_a_file_const_is_not_folded() {
+        let mut s = sim(
+            "const K: int = 3\nmodule M {\n  in K: bits[8]\n  out o: bits[9]\n  o = K - 1\n}\n",
+        );
+        s.set("K", Bits::Small(50)).unwrap();
+        assert_eq!(s.peek("o").unwrap(), Bits::Small(49));
     }
 
     /// BUG-77: a literal branch of an `if`/`match` is sized to its widest
