@@ -1,0 +1,17 @@
+// Yosys asserts on a sign cast written directly on a port connection.
+module Leaf {
+  in s: signed[8]
+  out o: signed[8]
+  o = s
+}
+
+module Casts {
+  in a: signed[8]
+  in b: bits[8]
+  out inverted: signed[8]
+  out cast: signed[8]
+  let x = Leaf() { s: ~a }
+  let y = Leaf() { s: signed(b) }
+  inverted = x.o
+  cast = y.o
+}

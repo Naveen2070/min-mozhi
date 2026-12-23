@@ -190,8 +190,7 @@ impl Emitter<'_> {
                     return None;
                 }
                 let base_text = self.render_shift_ctx_operand(&args[0], subst, arrays, true);
-                let named =
-                    self.hoist_slice_base_if_needed(base_text, k.width, k.signed, args[0].span);
+                let named = self.hoist_slice_base_if_needed(base_text, k.width, k.signed, &args[0]);
                 let w_text = self.expr_subst(&args[1], subst, arrays);
                 let fill = if k.signed {
                     format!("{named}[{}]", k.width - 1)
@@ -311,9 +310,7 @@ impl Emitter<'_> {
             return text;
         }
         match crate::emit_verilog::kinds::infer_kind(child, decls, &self.env) {
-            Some(kind) => {
-                self.hoist_slice_base_if_needed(text, kind.width, kind.signed, child.span)
-            }
+            Some(kind) => self.hoist_slice_base_if_needed(text, kind.width, kind.signed, child),
             // NOT routed through `hoist_unresolved` (Task 1): unlike the
             // `hoist_if_needed`-family call sites in this file, `None`
             // here is not the "twelve call sites, one shared silent
@@ -379,7 +376,12 @@ impl Emitter<'_> {
         };
         if let ExprKind::Int { value, raw } = &operand.kind {
             let width = kind.width.max(crate::bits::natural_width(value));
-            if bitwise {
+            // A sibling sized by a parameter may be narrower than the
+            // default in some instance, so the literal goes in a wire.
+            // Wrapping results are cut to their own width elsewhere.
+            let parametric = matches!(op, BinOp::BitAnd | BinOp::BitOr | BinOp::BitXor)
+                && self.param_width(sibling).is_some();
+            if bitwise && !parametric {
                 // One unsigned operand makes the whole expression unsigned.
                 let sized = verilog_literal_sized(value, raw, width);
                 return if kind.signed {
@@ -388,7 +390,7 @@ impl Emitter<'_> {
                     sized
                 };
             }
-            if !kind.signed {
+            if !parametric && !kind.signed {
                 return verilog_literal_sized(value, raw, width);
             }
         }
@@ -407,7 +409,7 @@ impl Emitter<'_> {
             format!("({text})"),
             kind.width.max(needed),
             kind.signed,
-            operand.span,
+            sibling,
         )
     }
 
@@ -476,7 +478,7 @@ impl Emitter<'_> {
             && matches!(child.kind, ExprKind::IfExpr { .. } | ExprKind::Match { .. })
             && let Some(kind) = crate::emit_verilog::kinds::infer_kind(child, &decls, &self.env)
         {
-            return self.hoist_slice_base_if_needed(text, kind.width, kind.signed, child.span);
+            return self.hoist_slice_base_if_needed(text, kind.width, kind.signed, child);
         }
         self.hoist_width_effect_operand(child, text, &decls, allow_shift)
     }
@@ -998,7 +1000,7 @@ impl Emitter<'_> {
                 // the base's own declared signedness.
                 let decls = Rc::clone(&self.cur_decls);
                 let b = match crate::emit_verilog::kinds::infer_kind(base, &decls, &self.env) {
-                    Some(k) => self.hoist_slice_base_if_needed(b, k.width, false, base.span),
+                    Some(k) => self.hoist_slice_base_if_needed(b, k.width, false, base),
                     None => self.hoist_unresolved(base, "bit-select base", b, true),
                 };
                 let i = self.index_expr(index, subst, arrays);
@@ -1020,7 +1022,7 @@ impl Emitter<'_> {
                 let b = self.expr_subst(base, subst, arrays);
                 let decls = Rc::clone(&self.cur_decls);
                 let b = match crate::emit_verilog::kinds::infer_kind(base, &decls, &self.env) {
-                    Some(k) => self.hoist_slice_base_if_needed(b, k.width, false, base.span),
+                    Some(k) => self.hoist_slice_base_if_needed(b, k.width, false, base),
                     None => self.hoist_unresolved(base, "slice base", b, true),
                 };
                 let h = self.index_expr(hi, subst, arrays);
@@ -1335,7 +1337,7 @@ impl Emitter<'_> {
                     let base_kind =
                         crate::emit_verilog::kinds::infer_kind(&args[0], &decls, &self.env);
                     let x = match base_kind {
-                        Some(k) => self.hoist_slice_base_if_needed(x, k.width, false, args[0].span),
+                        Some(k) => self.hoist_slice_base_if_needed(x, k.width, false, &args[0]),
                         None => self.hoist_unresolved(&args[0], "trunc base", x, true),
                     };
                     let n = self.expr_subst(&args[1], subst, arrays);

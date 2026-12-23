@@ -1,0 +1,213 @@
+//! Widths that depend on a module parameter, written as Verilog text.
+//!
+//! `cur_decls` holds every width at the parameters' DEFAULT values. A wire
+//! sized from that number loses bits when an instance overrides a parameter
+//! (BUG-99), so a temporary wire over a parametric signal is sized by an
+//! expression in the parameters instead.
+
+use super::*;
+use crate::emit_verilog::kinds::{fn_ret_decl_key, infer_kind, is_constant, mem_elem_decl_key};
+use crate::width_rules::Kind;
+
+/// A width, and whether it names a parameter.
+struct Sym {
+    text: String,
+    depends: bool,
+}
+
+impl Sym {
+    fn number(n: u32) -> Self {
+        Sym {
+            text: n.to_string(),
+            depends: false,
+        }
+    }
+}
+
+/// The larger of the widths.
+fn widest(parts: Vec<Sym>) -> Option<Sym> {
+    parts.into_iter().reduce(|a, b| {
+        if a.text == b.text {
+            return a;
+        }
+        Sym {
+            text: format!("(({0}) > ({1}) ? ({0}) : ({1}))", a.text, b.text),
+            depends: a.depends || b.depends,
+        }
+    })
+}
+
+fn total(parts: Vec<Sym>) -> Option<Sym> {
+    parts.into_iter().reduce(|a, b| Sym {
+        text: format!("({}) + ({})", a.text, b.text),
+        depends: a.depends || b.depends,
+    })
+}
+
+impl Emitter<'_> {
+    /// Record the width of signal `name`, declared with type `ty`, if it
+    /// names a parameter.
+    pub(super) fn note_param_width(&mut self, name: &str, ty: &Type, subst: &HashMap<&str, &Expr>) {
+        let (Type::Bits(e) | Type::Signed(e)) = ty else {
+            return;
+        };
+        let symbolic: HashMap<String, Expr> = subst
+            .iter()
+            .map(|(n, e)| ((*n).to_string(), (*e).clone()))
+            .collect();
+        let width = module::funcs::substitute_expr(e, &Env::new(), &symbolic);
+        if consteval::eval(&width, &self.env).is_err() {
+            let text = self.expr(&width);
+            self.param_widths.insert(name.to_string(), text);
+        }
+    }
+
+    /// The range of a temporary wire holding `expr`, `width` bits at the
+    /// default parameters.
+    pub(super) fn hoist_range(&mut self, expr: &Expr, width: u32) -> String {
+        match self.param_width(expr) {
+            Some(text) => format!("[({text})-1:0]"),
+            None => format!("[{}:0]", width.saturating_sub(1)),
+        }
+    }
+
+    /// The width of `expr` as Verilog text, if it depends on a parameter.
+    pub(super) fn param_width(&mut self, expr: &Expr) -> Option<String> {
+        // A `fn` body's names are its own, not the module's.
+        if self.in_fn_body || self.param_widths.is_empty() {
+            return None;
+        }
+        let decls = Rc::clone(&self.cur_decls);
+        let sym = self.sym_width(expr, &decls)?;
+        sym.depends.then_some(sym.text)
+    }
+
+    fn named_width(&self, key: &str, decls: &HashMap<String, Kind>) -> Option<Sym> {
+        if let Some(text) = self.param_widths.get(key) {
+            return Some(Sym {
+                text: text.clone(),
+                depends: true,
+            });
+        }
+        decls.get(key).map(|k| Sym::number(k.width))
+    }
+
+    fn sym_width(&mut self, expr: &Expr, decls: &HashMap<String, Kind>) -> Option<Sym> {
+        let known = infer_kind(expr, decls, &self.env).map(|k| k.width);
+        // The operands that decide this width, and whether they add up.
+        let (operands, add): (Vec<&Expr>, bool) = match &expr.kind {
+            ExprKind::Ident(name) => return self.named_width(name, decls),
+            ExprKind::Field { base, field } => {
+                let inst = match &base.kind {
+                    ExprKind::Ident(n) => n.clone(),
+                    ExprKind::Index { base, index } => {
+                        let ExprKind::Ident(n) = &base.kind else {
+                            return known.map(Sym::number);
+                        };
+                        let i = consteval::eval(index, &self.env).ok()?;
+                        format!("{n}__{}", i.to_i128_saturating())
+                    }
+                    _ => return known.map(Sym::number),
+                };
+                return self.named_width(&format!("{inst}_{}", field.name), decls);
+            }
+            ExprKind::Index { base, .. } => {
+                return match &base.kind {
+                    ExprKind::Ident(n) if decls.contains_key(&mem_elem_decl_key(n)) => {
+                        self.named_width(&mem_elem_decl_key(n), decls)
+                    }
+                    _ => known.map(Sym::number),
+                };
+            }
+            ExprKind::FnCall { name, .. } => {
+                return self.named_width(&fn_ret_decl_key(&name.name), decls);
+            }
+            ExprKind::Slice { hi, lo, .. } => {
+                if let Some(w) = known
+                    && consteval::eval(hi, &self.env).is_ok()
+                    && consteval::eval(lo, &self.env).is_ok()
+                {
+                    return Some(Sym::number(w));
+                }
+                let (hi, lo) = (self.expr(hi), self.expr(lo));
+                return Some(Sym {
+                    text: format!("({hi}) - ({lo}) + 1"),
+                    depends: true,
+                });
+            }
+            ExprKind::Call {
+                func: Builtin::Extend | Builtin::Trunc,
+                args,
+            } => {
+                if let Ok(w) = consteval::eval(&args[1], &self.env) {
+                    return Some(Sym::number(w.to_i128_saturating() as u32));
+                }
+                return Some(Sym {
+                    text: self.expr(&args[1]),
+                    depends: true,
+                });
+            }
+            ExprKind::Concat(parts) => (parts.iter().collect(), true),
+            ExprKind::Replicate { count, parts } => {
+                let inner = total(
+                    parts
+                        .iter()
+                        .map(|p| self.sym_width(p, decls))
+                        .collect::<Option<Vec<_>>>()?,
+                )?;
+                let n = self.expr(count);
+                return Some(Sym {
+                    text: format!("({n}) * ({})", inner.text),
+                    depends: inner.depends || consteval::eval(count, &self.env).is_err(),
+                });
+            }
+            ExprKind::Binary { op, lhs, rhs } => match op {
+                BinOp::Mul | BinOp::MulWrap if known == self.sum_of(lhs, rhs, decls) => {
+                    (vec![&**lhs, &**rhs], true)
+                }
+                BinOp::Shl | BinOp::Shr => (vec![&**lhs], false),
+                _ => (vec![&**lhs, &**rhs], false),
+            },
+            ExprKind::Unary { expr: inner, .. } => (vec![&**inner], false),
+            ExprKind::Call { args, .. } => (args.iter().collect(), false),
+            ExprKind::IfExpr { then, els, .. } => (vec![&**then, &**els], false),
+            ExprKind::Match { arms, .. } => (arms.iter().map(|a| &a.value).collect(), false),
+            _ => return known.map(Sym::number),
+        };
+        // A one-bit result (a comparison, a reduction) depends on nothing.
+        if known == Some(1) {
+            return Some(Sym::number(1));
+        }
+        // A constant takes its width from the other operands.
+        let sized: Vec<&Expr> = operands
+            .iter()
+            .copied()
+            .filter(|e| add || !is_constant(e, decls, &self.env))
+            .collect();
+        let parts = sized
+            .iter()
+            .map(|e| self.sym_width(e, decls))
+            .collect::<Option<Vec<_>>>()?;
+        if add {
+            return total(parts);
+        }
+        // What the operator adds beyond its widest operand (a carry, a
+        // constant shift), measured at the defaults.
+        let widest_default = sized
+            .iter()
+            .filter_map(|e| infer_kind(e, decls, &self.env))
+            .map(|k| k.width)
+            .max();
+        let mut sym = widest(parts)?;
+        if let (Some(w), Some(m)) = (known, widest_default)
+            && w > m
+        {
+            sym.text = format!("({}) + {}", sym.text, w - m);
+        }
+        Some(sym)
+    }
+
+    fn sum_of(&self, a: &Expr, b: &Expr, decls: &HashMap<String, Kind>) -> Option<u32> {
+        Some(infer_kind(a, decls, &self.env)?.width + infer_kind(b, decls, &self.env)?.width)
+    }
+}

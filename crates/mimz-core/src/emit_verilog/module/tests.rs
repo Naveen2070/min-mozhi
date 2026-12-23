@@ -36,6 +36,7 @@ fn test_emitter<'a>(project: &'a Project<'a>) -> Emitter<'a> {
         pre_decl_hoisted_decls: String::new(),
         in_pre_decl_render: false,
         cur_decls: Default::default(),
+        param_widths: Default::default(),
         in_fn_body: false,
         fn_hoist_counter: 0,
         fn_hoisted_regs: String::new(),
@@ -294,4 +295,15 @@ fn sync_loop_emits_fsm_and_ports() {
         v.contains("assign find_first_running = find_first_running_r;"),
         "running drive missing:\n{v}"
     );
+}
+
+/// Yosys (0.33 and 0.72) asserts on a sign cast written on a port connection.
+#[test]
+fn a_port_connection_is_never_a_bare_sign_cast() {
+    let v = emit_src(
+        "module Leaf {\n  in s: signed[8]\n  out o: signed[8]\n  o = s\n}\n\
+         module M {\n  in a: signed[8]\n  out o: signed[8]\n  \
+         let x = Leaf() { s: ~a }\n  o = x.o\n}\n",
+    );
+    assert!(v.contains(".s(__mimz_sub_1)"), "{v}");
 }
