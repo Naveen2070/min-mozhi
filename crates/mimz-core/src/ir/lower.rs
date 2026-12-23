@@ -2565,6 +2565,7 @@ pub fn lower(design: &Design) -> Module {
         extern_decls: BTreeMap::new(),
         signals: BTreeMap::new(),
         port_declared_widths: BTreeMap::new(),
+        power_on_ones: Default::default(),
     };
     let mut ctx = LowerCtx {
         design,
@@ -2612,6 +2613,13 @@ pub fn lower(design: &Design) -> Module {
     for reg in &design.regs {
         let mut q_bits = module.alloc_bits(reg.width.bits, Some(&reg.name));
         q_bits.signed = reg.width.signed;
+        let value = crate::value::from_const_at_width(&reg.reset, reg.width.bits, reg.reset.signed)
+            .to_limbs();
+        for (i, net) in q_bits.nets.iter().enumerate() {
+            if value.get(i / 64).is_some_and(|l| l >> (i % 64) & 1 == 1) {
+                module.power_on_ones.insert(*net);
+            }
+        }
         ctx.resolved.insert(reg.name.clone(), q_bits);
     }
     // Extern-instance outputs (`design.unknown_signals`) are driverless by

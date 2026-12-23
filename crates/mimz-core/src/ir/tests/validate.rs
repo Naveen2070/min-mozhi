@@ -76,6 +76,7 @@ fn rejects_mismatched_widths_on_a_bitwise_cell() {
         extern_decls: Default::default(),
         signals: Default::default(),
         port_declared_widths: Default::default(),
+        power_on_ones: Default::default(),
     };
     let a = module.alloc_bits(8, None);
     let b = module.alloc_bits(4, None);
@@ -104,6 +105,7 @@ fn accepts_mismatched_widths_on_an_add_cell() {
         extern_decls: Default::default(),
         signals: Default::default(),
         port_declared_widths: Default::default(),
+        power_on_ones: Default::default(),
     };
     let a = module.alloc_bits(8, None);
     let b = module.alloc_bits(4, None);
@@ -134,6 +136,7 @@ fn rejects_a_combinational_cycle() {
         extern_decls: Default::default(),
         signals: Default::default(),
         port_declared_widths: Default::default(),
+        power_on_ones: Default::default(),
     };
     let a = module.alloc_bits(1, None);
     module.cells.push(Cell {
@@ -159,6 +162,7 @@ fn rejects_a_blackbox_port_shape_mismatch() {
         extern_decls: Default::default(),
         signals: Default::default(),
         port_declared_widths: Default::default(),
+        power_on_ones: Default::default(),
     };
     let clk = module.alloc_bits(1, Some("clk_in"));
     module.cells.push(Cell {
@@ -204,6 +208,7 @@ fn accepts_a_blackbox_cell_with_no_declared_shape_on_record() {
         extern_decls: Default::default(),
         signals: Default::default(),
         port_declared_widths: Default::default(),
+        power_on_ones: Default::default(),
     };
     let clk = module.alloc_bits(1, Some("clk_in"));
     module
@@ -232,6 +237,7 @@ fn rejects_a_shl_cell_whose_out_is_narrower_than_the_worst_case_growth() {
         extern_decls: Default::default(),
         signals: Default::default(),
         port_declared_widths: Default::default(),
+        power_on_ones: Default::default(),
     };
     let a = module.alloc_bits(2, None);
     let b = module.alloc_bits(2, None);
@@ -258,6 +264,7 @@ fn rejects_an_output_port_never_driven_by_any_cell() {
         extern_decls: Default::default(),
         signals: Default::default(),
         port_declared_widths: Default::default(),
+        power_on_ones: Default::default(),
     };
     let y = module.alloc_bits(4, None);
     module
@@ -443,6 +450,7 @@ fn extern_out_module(declared: bool) -> (crate::ir::Module, Bits) {
         extern_decls: Default::default(),
         signals: Default::default(),
         port_declared_widths: Default::default(),
+        power_on_ones: Default::default(),
     };
     let clk_out = module.alloc_bits(1, None);
     module.cells.push(Cell {
@@ -514,6 +522,7 @@ fn named_pin_module(pin: &'static str, dir: crate::ast::Dir) -> (crate::ir::Modu
         extern_decls: Default::default(),
         signals: Default::default(),
         port_declared_widths: Default::default(),
+        power_on_ones: Default::default(),
     };
     let net = module.alloc_bits(1, None);
     module.cells.push(Cell {

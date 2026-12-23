@@ -360,14 +360,14 @@ impl JsonEmitter<'_> {
     /// A name for the vector a cell drives: its source name when every net
     /// carries the same one, else `c<idx>_<kind>`. Also recorded as a netname,
     /// with `init` for a register's `q`.
-    fn name_output(&mut self, c: usize, cell: &Cell, pin: &str, bits: &Bits, init: Option<u32>) {
+    fn name_output(&mut self, c: usize, cell: &Cell, pin: &str, bits: &Bits, init: Option<String>) {
         let base = base_name(self.m, c, cell, pin, bits);
         let sourced = self.m.nets[bits.nets[0].0 as usize].name.is_some()
             && base != format!("c{c}_{}", kind_word(cell));
         let name = legal_name(&base, &mut self.used);
         let mut attrs = Vec::new();
-        if let Some(w) = init {
-            attrs.push(("init".to_string(), J::s("0".repeat(w as usize))));
+        if let Some(bits) = init {
+            attrs.push(("init".to_string(), J::s(bits)));
         }
         self.netnames.push((
             name,
@@ -619,8 +619,9 @@ impl JsonEmitter<'_> {
                 );
             }
         }
-        // Power-on is 0 (`ir::exec`); Yosys carries it as `init` on the `q` wire.
-        self.name_output(c, cell, "q", q, Some(w));
+        // Yosys carries the power-on value as `init` on the `q` wire.
+        let init = super::power_on_bits(self.m, q);
+        self.name_output(c, cell, "q", q, Some(init));
     }
 
     /// `a < depth`, 1 bit: the guard a memory port needs when its address can
