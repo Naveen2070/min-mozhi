@@ -98,7 +98,7 @@ jobs:
           cp "target/${{ matrix.target }}/release/mimz" "$STAGE/"
           cp README.md LICENSE-MIT LICENSE-APACHE "$STAGE/" 2>/dev/null || true
           cat > "$STAGE/UNSIGNED.txt" <<'EOF'
-          This mimz binary is UNSIGNED (v0.1.0). It is safe; signing is deferred.
+          This mimz binary is UNSIGNED. It is safe; signing is deferred.
 
           macOS: the first run may be blocked by Gatekeeper. Clear the quarantine
             attribute once with:  xattr -d com.apple.quarantine ./mimz
@@ -121,7 +121,7 @@ jobs:
             if (Test-Path $f) { Copy-Item $f $stage }
           }
           @"
-          This mimz binary is UNSIGNED (v0.1.0). It is safe; signing is deferred.
+          This mimz binary is UNSIGNED. It is safe; signing is deferred.
 
           Windows: SmartScreen may warn on first run. Click "More info" -> "Run anyway".
 

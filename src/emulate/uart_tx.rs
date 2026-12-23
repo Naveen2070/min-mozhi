@@ -89,10 +89,11 @@ pub(super) fn construct(
     }
     // `port` picks a fixed socket port; `target: "socket"` alone still
     // works, with an OS-assigned ephemeral one. The two can't disagree.
-    if let Some(t) = &target {
-        if port.is_some() && t != "socket" {
-            return Err("`uart_tx`'s `port` only makes sense with a socket target".to_string());
-        }
+    if let Some(t) = &target
+        && port.is_some()
+        && t != "socket"
+    {
+        return Err("`uart_tx`'s `port` only makes sense with a socket target".to_string());
     }
     if port.is_some() || target.as_deref() == Some("socket") {
         let (tx, bound_port) = UartTx::new_socket_target(speed_hz / baud, port)?;
@@ -192,34 +193,35 @@ impl UartTx {
         if self.log.len() > LOG_CAP {
             self.log.pop_front();
         }
-        if self.stream.is_none() && !self.gave_up_on_socket {
-            if let Target::Socket(rx) = &self.target {
-                // Bounded wait, attempted EXACTLY ONCE ever (guarded by
-                // `gave_up_on_socket`, not just `stream.is_none()`): a
-                // `try_recv()` here can race ahead of the background accept
-                // thread, which needs an OS scheduling tick to complete the
-                // handshake and forward the stream — on a freshly-opened
-                // listener that tick may not have happened yet by the time
-                // the first byte is ready to send. A short `recv_timeout`
-                // absorbs that race. Without the one-shot guard, a `target:
-                // "socket"` peripheral whose peer never connects would
-                // retry this wait on every single decoded byte, stalling
-                // the shared per-cycle tick loop for a full second each
-                // time — indefinitely. One missed connection window means
-                // this peripheral falls back to log-only for the rest of
-                // the run, matching the "accept one connection" scope.
-                match rx.recv_timeout(std::time::Duration::from_secs(1)) {
-                    Ok(s) => {
-                        // Non-blocking so a peer that connects and then
-                        // stops reading can't stall this per-cycle tick
-                        // loop when the OS send buffer fills — write_all
-                        // below just sees WouldBlock and drops the byte,
-                        // same as the "dropped peer" best-effort case.
-                        let _ = s.set_nonblocking(true);
-                        self.stream = Some(s);
-                    }
-                    Err(_) => self.gave_up_on_socket = true,
+        if self.stream.is_none()
+            && !self.gave_up_on_socket
+            && let Target::Socket(rx) = &self.target
+        {
+            // Bounded wait, attempted EXACTLY ONCE ever (guarded by
+            // `gave_up_on_socket`, not just `stream.is_none()`): a
+            // `try_recv()` here can race ahead of the background accept
+            // thread, which needs an OS scheduling tick to complete the
+            // handshake and forward the stream — on a freshly-opened
+            // listener that tick may not have happened yet by the time
+            // the first byte is ready to send. A short `recv_timeout`
+            // absorbs that race. Without the one-shot guard, a `target:
+            // "socket"` peripheral whose peer never connects would
+            // retry this wait on every single decoded byte, stalling
+            // the shared per-cycle tick loop for a full second each
+            // time — indefinitely. One missed connection window means
+            // this peripheral falls back to log-only for the rest of
+            // the run, matching the "accept one connection" scope.
+            match rx.recv_timeout(std::time::Duration::from_secs(1)) {
+                Ok(s) => {
+                    // Non-blocking so a peer that connects and then
+                    // stops reading can't stall this per-cycle tick
+                    // loop when the OS send buffer fills — write_all
+                    // below just sees WouldBlock and drops the byte,
+                    // same as the "dropped peer" best-effort case.
+                    let _ = s.set_nonblocking(true);
+                    self.stream = Some(s);
                 }
+                Err(_) => self.gave_up_on_socket = true,
             }
         }
         if let Some(stream) = &mut self.stream {

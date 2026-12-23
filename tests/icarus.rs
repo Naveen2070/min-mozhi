@@ -1030,10 +1030,10 @@ fn vcd_snapshots(text: &str) -> BTreeMap<u64, BTreeMap<String, u128>> {
         if let Some(rest) = line.strip_prefix('b') {
             let mut it = rest.split_whitespace();
             let bits = it.next().unwrap_or("");
-            if let Some(id) = it.next() {
-                if let Some(name) = id2name.get(id) {
-                    cur.insert(name.clone(), u128::from_str_radix(bits, 2).unwrap_or(0));
-                }
+            if let Some(id) = it.next()
+                && let Some(name) = id2name.get(id)
+            {
+                cur.insert(name.clone(), u128::from_str_radix(bits, 2).unwrap_or(0));
             }
         } else {
             let (b, id) = line.split_at(1);

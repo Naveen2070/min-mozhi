@@ -103,13 +103,12 @@ fn parse_lesson(text: &str) -> Lesson {
         if !in_fence {
             // A role fence opens a capture (it does NOT touch in_fence: its
             // content may contain anything, closed by its own fence mark).
-            if trimmed.starts_with("```mimz ") {
-                if let Some(idx) = lesson.steps.len().checked_sub(1) {
-                    if let Some(role) = role_of(trimmed, idx, &mut lesson) {
-                        capture = Some((idx, role));
-                        continue;
-                    }
-                }
+            if trimmed.starts_with("```mimz ")
+                && let Some(idx) = lesson.steps.len().checked_sub(1)
+                && let Some(role) = role_of(trimmed, idx, &mut lesson)
+            {
+                capture = Some((idx, role));
+                continue;
             }
             if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
                 in_fence = true;
@@ -162,10 +161,10 @@ fn role_of(line: &str, idx: usize, lesson: &mut Lesson) -> Option<&'static str> 
             _ => {}
         }
     }
-    if let Some(step) = lesson.steps.get_mut(idx) {
-        if role == Some("starter") {
-            step.starter_fails = fails;
-        }
+    if let Some(step) = lesson.steps.get_mut(idx)
+        && role == Some("starter")
+    {
+        step.starter_fails = fails;
     }
     role
 }
@@ -268,10 +267,10 @@ fn lab_lessons_are_solvable_and_not_pre_solved() {
         }
 
         // 5. Link targets resolve.
-        if let Some(ch) = &lesson.chapter {
-            if !route_resolves(base, ch) {
-                problems.push(format!("{id}: chapter link `{ch}` does not resolve"));
-            }
+        if let Some(ch) = &lesson.chapter
+            && !route_resolves(base, ch)
+        {
+            problems.push(format!("{id}: chapter link `{ch}` does not resolve"));
         }
         for r in linked_routes(&text) {
             if !route_resolves(base, &r) {
@@ -344,12 +343,12 @@ fn lab_lessons_are_solvable_and_not_pre_solved() {
                     "{label}: starter+verify PASSES test — vacuous check, grades nothing"
                 )),
                 Err(e) => {
-                    if let Some(code) = &s.starter_fails {
-                        if !e.contains(code) {
-                            problems.push(format!(
+                    if let Some(code) = &s.starter_fails
+                        && !e.contains(code)
+                    {
+                        problems.push(format!(
                                 "{label}: starter+verify failed with the wrong diagnostic (wanted {code}):\n{e}"
                             ));
-                        }
                     }
                 }
             }

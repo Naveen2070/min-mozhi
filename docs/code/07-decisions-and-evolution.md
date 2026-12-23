@@ -11,7 +11,7 @@ before "improving" something that is the way it is on purpose.
 
 Rust for the compiler (memory-safe systems language, great error-message
 ecosystem, single static binary - full rationale in the roadmap's Why-Rust
-decision record). MSRV 1.85 (edition 2024). Dependencies are deliberately
+decision record). MSRV 1.93 (edition 2024). Dependencies are deliberately
 few - each one earns its place; resist adding more: `clap`,
 `serde`+`serde_json`+`toml` (the keyword table and the `--json` wire
 format), `unicode-ident`, `unicode-normalization`, and - for the LSP
