@@ -33,7 +33,7 @@ file - verify your download first:
 
 ### Option B - build from source
 
-Min-Mozhi is a Rust program. With [Rust](https://rustup.rs) (stable ≥ 1.85):
+Min-Mozhi is a Rust program. With [Rust](https://rustup.rs) (stable ≥ 1.93):
 
 ```text
 git clone https://github.com/Naveen2070/min-mozhi

@@ -267,10 +267,10 @@ fn watch_check(
     let reconcile = |w: &mut RecommendedWatcher, watched: &mut HashSet<PathBuf>, pass: &Pass| {
         let desired: HashSet<PathBuf> = pass.dirs.iter().cloned().collect();
         for dir in &desired {
-            if watched.insert(dir.clone()) {
-                if let Err(e) = w.watch(dir, RecursiveMode::NonRecursive) {
-                    eprintln!("warning: cannot watch `{}`: {e}", dir.display());
-                }
+            if watched.insert(dir.clone())
+                && let Err(e) = w.watch(dir, RecursiveMode::NonRecursive)
+            {
+                eprintln!("warning: cannot watch `{}`: {e}", dir.display());
             }
         }
         if pass.loaded {

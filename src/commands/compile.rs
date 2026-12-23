@@ -164,11 +164,11 @@ pub(crate) fn compile(
         eprintln!("error: cannot write `{}`: {e}", out_path.display());
         return ExitCode::FAILURE;
     }
-    if let Some((tb_path, tb_verilog)) = &testbench {
-        if let Err(e) = std::fs::write(tb_path, tb_verilog) {
-            eprintln!("error: cannot write `{}`: {e}", tb_path.display());
-            return ExitCode::FAILURE;
-        }
+    if let Some((tb_path, tb_verilog)) = &testbench
+        && let Err(e) = std::fs::write(tb_path, tb_verilog)
+    {
+        eprintln!("error: cannot write `{}`: {e}", tb_path.display());
+        return ExitCode::FAILURE;
     }
 
     // Success: surface any non-fatal warnings (json → the array, else stderr).

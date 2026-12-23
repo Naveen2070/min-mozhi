@@ -18,7 +18,7 @@ the VS Code extension. All commands run from the **repo root** unless noted.
 
 | Tool                                  | Version                                                                                  | Needed for                                | Install                                                   |
 | ------------------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------- | --------------------------------------------------------- |
-| **Rust** (`rustc` + `cargo`)          | **1.85+** (MSRV); edition 2024                                                           | the compiler, everything                  | <https://rustup.rs>                                       |
+| **Rust** (`rustc` + `cargo`)          | **1.93+** (MSRV); edition 2024                                                           | the compiler, everything                  | <https://rustup.rs>                                       |
 | **rustup**                            | any                                                                                      | managing the wasm target                  | comes with the rustup installer                           |
 | **wasm32 target**                     | -                                                                                        | building the WASM crate                   | `rustup target add wasm32-unknown-unknown`                |
 | **wasm-pack** _(recommended)_         | latest                                                                                   | web `.wasm` + JS glue (runs wasm-opt)     | `cargo install wasm-pack`                                 |

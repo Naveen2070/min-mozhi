@@ -14,49 +14,88 @@ Compiler versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
-Branch `phase-2-ir` (Phase 2, IR + synthesis track).
+---
+
+## [0.3.0] - 2026-12-23 · Language edition: Wingless Butterfly `wingless-butterfly-2026-1`
+
+The synthesis release: Min-Mozhi now has its own IR and can take a design to
+an iCE40 bitstream. That flow is **beta**. It is validated in simulation and
+by cross-checking the two netlist forms, and has **not yet run on a real
+board** (GAP-24).
 
 ### Added
 
+Synthesis (beta):
+
 - **`mimz build`** - synthesize a design into a Lattice iCE40 bitstream:
-  check -> IR -> optimizer -> structural Verilog-2005 -> Yosys `synth_ice40`
-  -> nextpnr-ice40 -> icepack. `--board icebreaker` (iCEBreaker v1.0 pin
-  preset), `--pcf`, `--freq`, `-o`, `--work`, `--extern-src`; `[build]` in
-  `mimz.toml` (`board`, `pcf`, `toolchain`, `freq`). Needs the OSS CAD Suite
+  check -> IR -> optimizer -> netlist -> Yosys `synth_ice40` -> nextpnr-ice40
+  -> icepack. `--board icebreaker` (iCEBreaker v1.0 pin preset), `--pcf`,
+  `--freq`, `-o`, `--work`, `--extern-src`; `[build]` in `mimz.toml`
+  (`board`, `pcf`, `toolchain`, `freq`, `netlist`). Needs the OSS CAD Suite
   (`MIMZ_OSS_CAD`, `[build] toolchain` or PATH; `docs/BUILD.md`). On Windows
   `synth_ice40` runs with `-noabc` (a Yosys bug on that platform). Guide
   chapter 11.
+- The netlist handed to Yosys is **JSON** (`read_json`) by default;
+  `--netlist verilog` goes through structural Verilog-2005 instead.
 - **`mimz ir`** - print a module's IR (line or `--sexpr` form), optimized or
   `--no-opt`, with `--module`, `--param` and `--stats`; lowering failures are
   reported as an IR limitation or an internal compiler error.
-- The Min-Mozhi IR (`spec/07-ir.md`), its optimizer (constant folding, mux
-  simplification, dead-cell elimination) and an IR -> Verilog-2005 backend.
+- The Min-Mozhi IR (`spec/07-ir.md`) and its optimizer (constant folding, mux
+  simplification, dead-cell elimination).
+- A memory read into a register synthesizes to iCE40 block RAM.
 - `mimz doctor` reports the synthesis tools (`yosys`, `nextpnr-ice40`,
   `icepack`) as an optional section.
-- Diagnostics: `E0304` (an instance's omitted `clock`/`reset` has no
-  same-named parent signal to connect to, BUG-80); `E1303` (an
-  `extern module` alias that is not a Verilog identifier); `E1501`-`E1507` for
-  `mimz build` (unpinned port, PCF name not a port, unknown board, tool not
-  found, extern module without Verilog, unreadable or malformed PCF).
-- CI: a `synth` job runs the synthesis tests on Linux with a pinned OSS CAD
-  Suite (2026-10-01).
+
+Language:
+
+- **Wire type inference** - `wire x = a + b` takes its type from signals
+  declared above it; `E1117` asks for the type where it cannot be inferred.
+- **`pipeline(expr, stages = N, clock = c)`** - delays a value by N clock
+  cycles (`E1118`). The keyword was already reserved, so no existing program
+  breaks. Its Tanglish (`kuzhaai`) and Tamil (`குழாய்`) spellings are
+  **provisional**, pending native review.
+
+Diagnostics:
+
+- `E0304` (an instance's omitted `clock`/`reset` has no same-named parent
+  signal to connect to), `E1117`, `E1118`, `E1303` (an `extern module` alias
+  that is not a Verilog identifier) and `E1501`-`E1507` for `mimz build`.
+
+Tooling and CI:
+
+- A `synth` CI job runs the synthesis tests on Linux with a pinned OSS CAD
+  Suite.
+
+### Changed
+
+Programs that compiled before and are now rejected (each produced broken
+hardware):
+
+- An omitted `clock`/`reset` connection with no same-named parent signal is
+  `E0304` (BUG-80).
+- A constant read of an instance-array slot that does not exist is `E0415`
+  (BUG-78).
+
+Building from source:
+
+- The minimum Rust version is **1.93** (was 1.85).
+- Dependencies upgraded, including ratatui 0.30, notify 9 and
+  `vscode-languageclient` 12.
 
 ### Fixed
 
-- BUG-80: an unconnected clock/reset with no same-named parent signal passed
-  `mimz check` and gave Verilog a floating net (now `E0304`). The
-  `tamil-pure` UART echo showcase had exactly this and is fixed.
+- BUG-77: `mimz sim` sized a constant `if`/`match` branch at its own width, so
+  `~` over it disagreed with the emitted Verilog.
+- BUG-78: the checker accepted an out-of-range instance-array index.
+- BUG-79: `mimz sim` reset every register when any reset was high; each
+  register now follows its own reset.
+- BUG-80: an unconnected clock/reset passed `mimz check` and left a floating
+  net in the Verilog.
+- BUG-81, BUG-82: two flaky tests.
 
 ---
 
 ## [0.2.0] - 2026-08-29 · Language edition: Wingless Butterfly `wingless-butterfly-2026-1`
-
-> **Tag pending** - content frozen after the round-9 release gate went green
-> (8/8, 2026-08-20), then amended 2026-08-24 to fold in post-gate items
-> (diagnostic `E0420`, open bug `BUG-75`, test-count sync 1318 -> 1320), and
-> 2026-08-29 to fold in `BUG-76` (fuzzer-found emitter panic) and a musl
-> release-build fix (test-count sync 1320 -> 1321). Cut the tag on master
-> HEAD when publishing.
 
 Keyword-set **version** stays `v1`, so this is not a new language edition -
 but thirteen reserved words were **activated**, and nine of them break

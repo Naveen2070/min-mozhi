@@ -13,7 +13,7 @@
   <a href="https://github.com/Naveen2070/min-mozhi/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Naveen2070/min-mozhi/actions/workflows/ci.yml/badge.svg"></a>
   <a href="docs/code/10-test-map.md"><img alt="Tests" src="https://img.shields.io/badge/tests-1763%20passing-brightgreen.svg"></a>
   <img alt="Status" src="https://img.shields.io/badge/status-compiler%20%2B%20simulator-success.svg">
-  <a href="https://rustup.rs"><img alt="Rust" src="https://img.shields.io/badge/rust-%E2%89%A5%201.85-orange.svg"></a>
+  <a href="https://rustup.rs"><img alt="Rust" src="https://img.shields.io/badge/rust-%E2%89%A5%201.93-orange.svg"></a>
   <img alt="License" src="https://img.shields.io/badge/license-MIT%20%2B%20Apache--2.0-blue.svg">
   <img alt="Made in Tamil Nadu" src="https://img.shields.io/badge/made%20in-Tamil%20Nadu%20%F0%9F%87%AE%F0%9F%87%B3-blueviolet.svg">
 </p>
@@ -79,7 +79,7 @@ Files use the **`.mimz`** extension; the CLI is **`mimz`**.
 
 ## Quick start
 
-Prerequisite: [Rust](https://rustup.rs) stable ≥ 1.85.
+Prerequisite: [Rust](https://rustup.rs) stable ≥ 1.93.
 
 ```text
 cargo build                                   # binary: target/debug/mimz
@@ -157,14 +157,14 @@ so nothing you build here is a dead end.
 
 ## Roadmap
 
-| Phase | Status | Summary                                                                                                                 |
-| ----- | ------ | ----------------------------------------------------------------------------------------------------------------------- |
-| 1     | ✅     | Rust compiler: lexer → parser → AST → Verilog (Icarus-tested)                                                           |
-| 1.8   | ✅     | Grammar Engine - natural Tamil SOV word order (`thamizh-order`)                                                         |
-| 1.5   | ✅     | Own event-driven simulator + VCD, Icarus-differentiated                                                                 |
-| 2     | 🟡     | Own IR + synthesis via open toolchain (Yosys/nextpnr) - language-features track well underway; IR/synthesis not started |
-| 3     | ⚪     | Native iCE40 bitstream generation                                                                                       |
-| 4     | 🟡     | Docs site ✅, stdlib (fifo/pwm/uart_tx/seg7/debouncer) ✅ - SPI + package manager + community still open                |
+| Phase | Status | Summary                                                                                                                                          |
+| ----- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1     | ✅     | Rust compiler: lexer → parser → AST → Verilog (Icarus-tested)                                                                                    |
+| 1.8   | ✅     | Grammar Engine - natural Tamil SOV word order (`thamizh-order`)                                                                                  |
+| 1.5   | ✅     | Own event-driven simulator + VCD, Icarus-differentiated                                                                                          |
+| 2     | 🟡     | Own IR + synthesis via open toolchain (Yosys/nextpnr) - language features, IR and `mimz build` for iCE40 shipped as beta; not yet run on a board |
+| 3     | ⚪     | Native iCE40 bitstream generation                                                                                                                |
+| 4     | 🟡     | Docs site ✅, stdlib (fifo/pwm/uart_tx/seg7/debouncer) ✅ - SPI + package manager + community still open                                         |
 
 ## License
 

@@ -14,10 +14,10 @@ fn main() {
             .args(["config", "core.hooksPath", ".githooks"])
             .status();
 
-        if let Ok(status) = status {
-            if status.success() {
-                println!("cargo:warning=Git hooks configured successfully to use .githooks/");
-            }
+        if let Ok(status) = status
+            && status.success()
+        {
+            println!("cargo:warning=Git hooks configured successfully to use .githooks/");
         }
     }
 }

@@ -81,10 +81,11 @@ pub(super) fn construct(
     }
     // `port` picks a fixed socket port; `source: "socket"` alone still works,
     // with an OS-assigned ephemeral one. The two can't disagree.
-    if let Some(s) = &source {
-        if port.is_some() && s != "socket" {
-            return Err("`uart_rx`'s `port` only makes sense with a socket source".to_string());
-        }
+    if let Some(s) = &source
+        && port.is_some()
+        && s != "socket"
+    {
+        return Err("`uart_rx`'s `port` only makes sense with a socket source".to_string());
     }
     if port.is_some() || source.as_deref() == Some("socket") {
         return Ok(Box::new(UartRx::new_socket(speed_hz / baud, port)?.0));

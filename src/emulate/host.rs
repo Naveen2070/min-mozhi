@@ -137,12 +137,12 @@ impl EmulationHost for EmulateHost {
         // A dashboard only ever opened for a live run — hold it on the final
         // frame until the user dismisses (Enter) or quits (q), unless they
         // already quit mid-step.
-        if !self.quit {
-            if let Some(dashboard) = &mut self.dashboard {
-                return dashboard
-                    .wait_for_dismiss(&self.test_name, self.cycle)
-                    .map_err(|e| format!("dashboard input failed: {e}"));
-            }
+        if !self.quit
+            && let Some(dashboard) = &mut self.dashboard
+        {
+            return dashboard
+                .wait_for_dismiss(&self.test_name, self.cycle)
+                .map_err(|e| format!("dashboard input failed: {e}"));
         }
         Ok(self.quit)
     }

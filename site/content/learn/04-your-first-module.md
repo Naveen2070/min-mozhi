@@ -23,7 +23,7 @@ Unpack the archive and put `mimz` on your `PATH`. Each release also ships
 Gatekeeper and Windows SmartScreen will both complain the first time.
 
 **From source.** Min-Mozhi is a Rust program. With
-[Rust](https://rustup.rs) (stable 1.85 or newer):
+[Rust](https://rustup.rs) (stable 1.93 or newer):
 
 ```console
 $ git clone https://github.com/Naveen2070/min-mozhi
