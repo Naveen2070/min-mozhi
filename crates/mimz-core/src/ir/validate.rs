@@ -41,6 +41,11 @@ pub enum ValidationError {
         declared: u32,
         found: u32,
     },
+    /// An unsigned constant holding a value its own width cannot.
+    ConstTooWide {
+        cell_index: usize,
+        width: u32,
+    },
     ShiftGrowthTooWide {
         cell_index: usize,
         lhs_width: u32,
@@ -86,6 +91,10 @@ impl std::fmt::Display for ValidationError {
             } => write!(
                 f,
                 "output port `{port}` is {found} bits, declared {declared}"
+            ),
+            Self::ConstTooWide { cell_index, width } => write!(
+                f,
+                "cell {cell_index}: constant does not fit its {width} bits"
             ),
             Self::ShiftGrowthTooWide {
                 cell_index,
@@ -256,6 +265,15 @@ pub fn validate(module: &Module) -> Vec<ValidationError> {
         // `out`/`q`/`rdata` names.
         let declared_blackbox = matches!(&cell.kind, CellKind::BlackBox { module_name, .. }
             if module.extern_decls.contains_key(module_name));
+        if let CellKind::Const { value } = &cell.kind
+            && !value.signed
+            && crate::bits::natural_width(&value.bits) > value.width
+        {
+            errors.push(ValidationError::ConstTooWide {
+                cell_index: i,
+                width: value.width,
+            });
+        }
         for (pin_name, bits) in &cell.pins {
             let is_output = !declared_blackbox && matches!(*pin_name, "out" | "q" | "rdata");
             if is_output {

@@ -70,6 +70,7 @@ pub(super) fn reg_design() -> Design {
         mems: vec![],
         comb: BTreeMap::new(),
         procs: vec![Process {
+            reset: None,
             clock: "clk".into(),
             edge: Edge::Rise,
             body: vec![SeqStmt::Assign {

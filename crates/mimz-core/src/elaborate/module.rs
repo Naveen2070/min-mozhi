@@ -653,6 +653,7 @@ impl<'a> Elaboration<'a> {
                             .iter()
                             .map(|s| self.rw0().seq(s, &|n| n.to_string()))
                             .collect::<Result<_, _>>()?,
+                        reset: None, // set once every reset is known
                     };
                     self.procs.push(process)
                 }
@@ -790,6 +791,9 @@ impl<'a> Elaboration<'a> {
         });
         for r in &mut regs {
             r.reset_by = own_reset.clone();
+        }
+        for p in &mut procs {
+            p.reset = resets.first().cloned();
         }
         regs.extend(flat.regs);
         // Merge instance drivers, erroring on a name collision instead of silently
