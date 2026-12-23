@@ -122,10 +122,17 @@ pub(crate) fn tool(bin: &Path, name: &str) -> Command {
     }
 }
 
+/// A temp-file stem no other test, thread or `cargo test` run is writing.
+pub(crate) fn unique_stem(stem: &str) -> String {
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    format!("{stem}_{}_{n}", std::process::id())
+}
+
 /// Compile one example with mimz; return the generated `.v` path.
 pub(crate) fn compile_example(path: &Path) -> PathBuf {
     let name = path.display().to_string().replace(['\\', '/', ':'], "_");
-    let out_v = std::env::temp_dir().join(format!("mimz_icarus_{name}.v"));
+    let out_v = std::env::temp_dir().join(unique_stem(&format!("mimz_icarus_{name}")) + ".v");
     let out = mimz()
         .arg("compile")
         .arg(path)
@@ -306,7 +313,7 @@ pub(crate) fn gen_vectors(inputs: &[(String, u32)], n: u64) -> Vec<BTreeMap<Stri
 
 /// Build + run a testbench under `iverilog`/`vvp`; return vvp's stdout.
 pub(crate) fn run_vvp(bin: &Path, example: &str, design_v: &Path, tb: &str) -> String {
-    let safe = example.replace(['\\', '/', ':', '.'], "_");
+    let safe = unique_stem(&example.replace(['\\', '/', ':', '.'], "_"));
     let tb_path = std::env::temp_dir().join(format!("mimz_diff_{safe}.v"));
     std::fs::write(&tb_path, tb).unwrap();
     let vvp_out = std::env::temp_dir().join(format!("mimz_diff_{safe}.vvp"));
