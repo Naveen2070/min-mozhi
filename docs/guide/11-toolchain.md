@@ -261,10 +261,9 @@ last lines.
   a small register file, far too big for a large memory. The registered read
   adds one cycle of latency.
 - No timing constraints beyond `--freq`.
-- Simulation and hardware can differ for a design with **more than one reset**
-  in a hierarchy: `mimz sim` resets every register when any reset is high
-  ([BUG-79](../audit/bugs/bug-71-80.md)); the built hardware resets each
-  register by its own reset.
+- One write per memory per clock edge. A design that can write one memory
+  twice on an edge is reported as unsupported; `mimz compile` still accepts it
+  ([GAP-25](../audit/gaps.md)).
 
 ## `mimz test` - run `test` blocks
 

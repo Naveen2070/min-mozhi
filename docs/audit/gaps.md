@@ -3761,8 +3761,9 @@ identifier in every flavor; (4) reset is fixed at 0, with no per-stage
 control; (5) its Tanglish (`kuzhaai`) and Tamil spellings are provisional,
 not native-reviewed.
 
-**Not verified.** Whether the hidden names can collide when a `pipeline` sits
-inside a `repeat` has not been tested. Test it before relying on it.
+**Checked 2026-12-23.** Inside `repeat` or `foreach` a `pipeline` is refused
+(E0303), so the hidden names cannot collide there, and a user signal with a
+hidden name is caught (E0003).
 
 **Recommended direction.** Allow a const-expression `stages` once the parser
 can fold constants; choose the final keyword spellings; consider keeping the
@@ -3790,3 +3791,17 @@ be confirmed on hardware. It is the main reason a final release should wait.
 
 **Recommended direction.** Run `demo/alu` and `demo/cpu` on one board and
 record the result in the audit log. Gate **1.0** on it (not the 0.x releases).
+
+---
+
+## GAP-25 (LOW, language, OPEN) - `mimz build` allows one write per memory per edge
+
+**Status:** OPEN. Filed 2026-12-23.
+
+**What.** The IR's `Mem` cell has one write port. A design that can write one
+memory twice on one clock edge (two addresses in one block, two `on` blocks, or
+a `loop`) is refused by `mimz ir` and `mimz build` (BUG-87). `mimz sim` and
+`mimz compile` accept it.
+
+**Recommended direction.** Give `Mem` several write ports with a fixed
+priority, then lift the refusal.
