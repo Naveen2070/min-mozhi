@@ -36,7 +36,8 @@ unchanged.
 ## Fixed
 
 Mismatches between `mimz sim` and the emitted Verilog (constant `if`/`match`
-branch widths, `0 - 1` style constants, per-module reset), a file-level enum
+branch widths, `0 - 1` style constants, `~` in wider positions, payload-less
+enum variants, per-module reset), a file-level enum
 that produced Verilog which did not elaborate, and programs the checker wrongly
 accepted.
 

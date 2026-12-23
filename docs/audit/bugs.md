@@ -21,7 +21,7 @@ entries to the last range file and a row here.**
 | BUG-61–70  | [`bugs/bug-61-70.md`](bugs/bug-61-70.md)   | 10      |
 | BUG-71–80  | [`bugs/bug-71-80.md`](bugs/bug-71-80.md)   | 10      |
 | BUG-81–90  | [`bugs/bug-81-90.md`](bugs/bug-81-90.md)   | 10      |
-| BUG-91–100 | [`bugs/bug-91-100.md`](bugs/bug-91-100.md) | 5       |
+| BUG-91–100 | [`bugs/bug-91-100.md`](bugs/bug-91-100.md) | 8       |
 
 ## Every bug
 
@@ -124,6 +124,9 @@ records.
 | **BUG-93** | ⚪ LOW      | FIXED 2026-12-23                                                                      | [wire inference sizes `+` and `-` from the left operand](bugs/bug-91-100.md#bug-93-low-fixed-2026-12-23---wire-inference-sizes--and---from-the-left-operand)                                                                                                                                                                                                                                                     |
 | **BUG-94** | ⚪ LOW      | FIXED 2026-12-23                                                                      | [a parameter used as an instance-array index passes `check`](bugs/bug-91-100.md#bug-94-low-fixed-2026-12-23---a-parameter-used-as-an-instance-array-index-passes-check)                                                                                                                                                                                                                                          |
 | **BUG-95** | 🟡 MEDIUM   | FIXED 2026-12-23                                                                      | [constant arithmetic as an operand stops `mimz ir` with an internal error](bugs/bug-91-100.md#bug-95-medium-fixed-2026-12-23---constant-arithmetic-as-an-operand-stops-mimz-ir-with-an-internal-error)                                                                                                                                                                                                           |
+| **BUG-96** | 🟠 HIGH     | FIXED 2026-12-23                                                                      | [a payload-less variant of a tagged enum is encoded as its index](bugs/bug-91-100.md#bug-96-high-fixed-2026-12-23---a-payload-less-variant-of-a-tagged-enum-is-encoded-as-its-index)                                                                                                                                                                                                                             |
+| **BUG-97** | 🟠 HIGH     | FIXED 2026-12-23                                                                      | [`mimz compile` gets negative constant arithmetic wrong](bugs/bug-91-100.md#bug-97-high-fixed-2026-12-23---mimz-compile-gets-negative-constant-arithmetic-wrong)                                                                                                                                                                                                                                                 |
+| **BUG-98** | 🟠 HIGH     | FIXED 2026-12-23                                                                      | [`~` inverts at the wider width in `mimz compile`](bugs/bug-91-100.md#bug-98-high-fixed-2026-12-23----inverts-at-the-wider-width-in-mimz-compile)                                                                                                                                                                                                                                                                |
 
 ## Still open
 

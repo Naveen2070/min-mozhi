@@ -105,6 +105,13 @@ Building from source:
   runtime bit index.
 - BUG-92: a file-level enum produced Verilog that did not elaborate.
 - BUG-93: wire inference sized `+`/`-` from the left operand.
+- BUG-94: a parameter used as an instance-array index crashed `mimz ir`.
+- BUG-95: constant subtraction as an operand crashed `mimz ir`.
+- BUG-96: `E.None` in an enum with payloads was encoded wrongly by `mimz sim`
+  and `mimz build`.
+- BUG-97: `mimz compile` read negative constant arithmetic as unsigned.
+- BUG-98: `mimz compile` inverted `~x` at the wider width, so `b + ~b` was
+  wrong.
 
 ---
 
