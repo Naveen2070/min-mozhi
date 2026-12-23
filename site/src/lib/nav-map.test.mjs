@@ -35,7 +35,10 @@ for (const section of sections) {
 // --- and no track lists a section that does not exist ---------------------
 for (const [track, { sections: listed }] of Object.entries(TRACKS)) {
   for (const s of listed) {
-    assert.ok(SECTION_NAMES[s], `track "${track}" lists unknown section "${s}"`);
+    assert.ok(
+      SECTION_NAMES[s],
+      `track "${track}" lists unknown section "${s}"`,
+    );
   }
 }
 
@@ -62,6 +65,7 @@ assert.equal(trackName("learn"), "Learn");
 // --- label / order derivation (moved verbatim from docs.ts) ---------------
 assert.equal(docLabel("08-sequential-logic"), "Sequential logic");
 assert.equal(docLabel("README"), "README");
+assert.equal(docLabel("07-ir"), "IR");
 assert.equal(docOrder("10-word-order-thamizh"), 10);
 assert.equal(docOrder("stdlib/fifo"), 999);
 assert.deepEqual(

@@ -11,18 +11,30 @@ interface Props {
 const { current, title, track } = Astro.props;
 const section = sectionOf(current);
 const isHub = current === section;
+// "Spec › Spec" says nothing twice.
+const sameName = sectionName(section) === trackName(track);
 ---
 
 <nav class="crumbs" aria-label="Breadcrumb" data-pagefind-ignore>
-  <a href={trackHome(track)}>{trackName(track)}</a>
-  <span aria-hidden="true">&rsaquo;</span>
+  {
+    !(isHub && sameName) && (
+      <>
+        <a href={trackHome(track)}>{trackName(track)}</a>
+        <span aria-hidden="true">&rsaquo;</span>
+      </>
+    )
+  }
   {
     isHub ? (
       <span aria-current="page">{sectionName(section)}</span>
     ) : (
       <>
-        <a href={`/${section}`}>{sectionName(section)}</a>
-        <span aria-hidden="true">&rsaquo;</span>
+        {!sameName && (
+          <>
+            <a href={`/${section}`}>{sectionName(section)}</a>
+            <span aria-hidden="true">&rsaquo;</span>
+          </>
+        )}
         <span aria-current="page">{title}</span>
       </>
     )
