@@ -147,7 +147,7 @@ export default function SafeByDefault() {
           <text
             className="feat-label"
             x="69"
-            y={hasSecondDriver ? "97" : "119"}
+            y={hasSecondDriver ? "89" : "111"}
             textAnchor="middle"
           >
             {scene.left.label}
@@ -160,9 +160,9 @@ export default function SafeByDefault() {
           />
           <text
             className="feat-sub"
-            x="104"
-            y={hasSecondDriver ? "84" : "106"}
-            textAnchor="end"
+            x="69"
+            y={hasSecondDriver ? "107" : "129"}
+            textAnchor="middle"
           >
             {scene.left.sub}
           </text>
@@ -170,11 +170,11 @@ export default function SafeByDefault() {
           {hasSecondDriver && scene.extraLeft && (
             <>
               <rect className="feat-chip" x="24" y="132" width="90" height="48" rx="4" />
-              <text className="feat-label" x="69" y="161" textAnchor="middle">
+              <text className="feat-label" x="69" y="153" textAnchor="middle">
                 {scene.extraLeft.label}
               </text>
               <circle cx="114" cy="156" r="3" fill="var(--color-volt-400)" />
-              <text className="feat-sub" x="104" y="148" textAnchor="end">
+              <text className="feat-sub" x="69" y="171" textAnchor="middle">
                 {scene.extraLeft.sub}
               </text>
             </>
@@ -184,7 +184,7 @@ export default function SafeByDefault() {
         {/* Right component */}
         <g className="feat-cycle feat-cycle-d2">
           <rect className="feat-chip" x="246" y="90" width="90" height="48" rx="4" />
-          <text className="feat-label" x="291" y="119" textAnchor="middle">
+          <text className="feat-label" x="291" y="111" textAnchor="middle">
             {scene.right.label}
           </text>
           <circle
@@ -195,7 +195,7 @@ export default function SafeByDefault() {
             stroke="var(--color-volt-400)"
             strokeWidth="1.5"
           />
-          <text className="feat-sub" x="256" y="106" textAnchor="start">
+          <text className="feat-sub" x="291" y="129" textAnchor="middle">
             {scene.right.sub}
           </text>
         </g>
@@ -216,7 +216,7 @@ export default function SafeByDefault() {
         <g className="feat-cycle feat-cycle-d4">
           <path
             d="M232 108 L244 120 M232 120 L244 108"
-            stroke="#ff6b6b"
+            stroke="var(--err)"
             strokeWidth="2"
             strokeLinecap="round"
           />

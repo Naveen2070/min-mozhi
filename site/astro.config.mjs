@@ -34,6 +34,10 @@ export default defineConfig({
   // Vercel preview URLs work regardless of this value.
   site: "https://mimz.naveenr.in",
 
+  // Astro 7's default ('jsx') drops the line break next to an inline tag, which
+  // glued words together ("byNaveen R").
+  compressHTML: true,
+
   adapter: vercel(),
   integrations: [react(), sitemap(), pagefind()],
 

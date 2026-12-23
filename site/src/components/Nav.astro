@@ -21,12 +21,12 @@ const links = [
 ---
 
 <header class="nav-bar sticky top-0 z-30 border-b backdrop-blur relative">
-  <nav class="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
+  <nav class="mx-auto flex max-w-7xl items-center justify-between px-4 py-3">
     <a href="/" class="fg no-underline">
       <Wordmark />
     </a>
     <div class="flex items-center gap-4 text-sm">
-      <div class="hidden items-center gap-4 md:flex">
+      <div class="hidden items-center gap-4 min-[1100px]:flex">
         {
           links.map((l) => (
             <a
@@ -51,7 +51,7 @@ const links = [
       {/* Native <details> drawer: no JS, keyboard-accessible for free. Safe
           because the site is a plain MPA — every navigation is a full reload,
           so the drawer cannot get stuck open. */}
-      <details class="nav-drawer md:hidden">
+      <details class="nav-drawer min-[1100px]:hidden">
         <summary class="fg" aria-label="Menu">
           <svg
             width="20"

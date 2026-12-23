@@ -47,6 +47,9 @@
   --text: #e8eef7;
   --text-muted: #93a7c4;
   --accent: var(--color-bolt-400); /* lightning yellow */
+  --accent-text: var(--color-bolt-400); /* accent used as text */
+  --err: #ff7b72;
+  --ok: var(--color-bolt-400);
   --accent-blue: var(--color-volt-400);
   --link: var(--color-volt-300);
   --band: #060d1a;
@@ -63,13 +66,16 @@
   --border: #d8e2ef;
   --text: #0a1424;
   --text-muted: #4a5b72;
-  --accent: var(--color-bolt-600); /* readable gold on white */
+  --accent: var(--color-bolt-600); /* fills and borders */
+  --accent-text: #8a6400; /* accent used as text, 5:1 on white */
+  --err: #c62828;
+  --ok: #1a7f37;
   --accent-blue: var(--color-volt-600);
   --link: var(--color-volt-600);
   --band: #f0f5fb;
   --surface-2: #e9f0f9;
   --elev-1: 0 1px 2px rgb(10 20 36 / 0.06);
-  --elev-2: 0 8px 24px rgb(10 20 36 / 0.10);
+  --elev-2: 0 8px 24px rgb(10 20 36 / 0.1);
   color-scheme: light;
 }
 
@@ -111,6 +117,20 @@ a {
     var(--color-volt-400),
     var(--color-bolt-400)
   );
+}
+
+/* The gradient's yellow end is unreadable on white. */
+:root:not(.dark) .spark-gradient {
+  background-image: linear-gradient(100deg, var(--color-volt-600), #8a6400);
+}
+
+/* Ligatures draw `<-` and `<=` as single arrows, which nobody can type. */
+pre,
+code,
+textarea,
+.pg-input,
+.hero-out {
+  font-variant-ligatures: none;
 }
 
 /* ---- Shiki dual-theme: honour the dark vars under html.dark ----------- */
@@ -173,6 +193,15 @@ a {
 .prose ol {
   padding-left: 1.4rem;
 }
+.prose ul {
+  list-style: disc;
+}
+.prose ol {
+  list-style: decimal;
+}
+.prose li::marker {
+  color: var(--text-muted);
+}
 .prose li {
   margin: 0.3rem 0;
 }
@@ -197,6 +226,19 @@ a {
 }
 .prose pre {
   margin: 0 0 1rem;
+}
+/* Blocks Shiki skips (`ebnf`) get the same box, so they scroll inside it. */
+.prose pre:not(.astro-code) {
+  background-color: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  padding: 1rem 1.1rem;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  overflow-x: auto;
+}
+.prose :not(pre) > code {
+  overflow-wrap: anywhere;
 }
 .prose table {
   width: 100%;
@@ -229,7 +271,7 @@ a {
   color: var(--text-muted);
 }
 .fg-accent {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .ff-tamil {
   font-family: var(--font-tamil);
@@ -327,7 +369,7 @@ a.btn-outline:hover,
 }
 .hero-btn:hover {
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .hero-ctl {
   display: inline-flex;
@@ -712,13 +754,13 @@ a.btn-outline:hover,
 
 /* Console log line colors. */
 .pg-cmd {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .pg-out {
   color: var(--text);
 }
 .pg-err {
-  color: #ff6b6b;
+  color: var(--err);
 }
 .pg-note {
   color: var(--text-muted);
@@ -770,7 +812,7 @@ a.btn-outline:hover,
   padding: 0;
 }
 .pg-step-x:hover {
-  color: #ff6b6b;
+  color: var(--err);
 }
 .pg-cell {
   width: 4.5rem;
@@ -815,7 +857,7 @@ a.btn-outline:hover,
 .pg-stim-note {
   margin-top: 0.5rem;
   font-size: 0.75rem;
-  color: #ff6b6b;
+  color: var(--err);
   font-family: var(--font-mono);
 }
 
@@ -831,7 +873,7 @@ a.btn-outline:hover,
   padding: 0.05rem 0.3rem;
   border: 1px solid var(--accent);
   border-radius: 0.25rem;
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: 0.625rem;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -872,7 +914,7 @@ a.btn-outline:hover,
   text-decoration: none;
 }
 .nav-drawer-panel a:hover {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 /* Author-honesty disclaimer (rendered by components/Callout.astro). Reuses the
@@ -972,23 +1014,21 @@ a.btn-outline:hover,
 .lab-result {
   min-height: 1.4rem;
 }
+/* Monospace, unwrapped: a diagnostic's `^` must stay under its column. */
 .lab-result pre {
-  white-space: pre-wrap;
-  font-family: inherit;
+  font-family: var(--font-mono);
   margin: 0.25rem 0 0;
-  font-size: 0.9rem;
+  font-size: 0.8125rem;
+  overflow-x: auto;
 }
 .lab-result.pass strong {
-  color: var(--color-bolt-400);
+  color: var(--ok);
 }
 .lab-result.checked strong {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .lab-result.fail strong {
-  color: #e05252;
-}
-html.dark .lab-result.fail strong {
-  color: #ff7b72;
+  color: var(--err);
 }
 .lab-next {
   float: right;
@@ -1081,9 +1121,15 @@ html.dark .lab-result.fail strong {
 .code-block > [data-copy]:focus-visible {
   opacity: 1;
 }
+/* Touch screens never hover. */
+@media (hover: none) {
+  .code-block > [data-copy] {
+    opacity: 1;
+  }
+}
 .code-block > [data-copy][data-copied] {
   opacity: 1;
-  color: var(--accent);
+  color: var(--accent-text);
   border-color: var(--accent);
 }
 .code-block > [data-copy][data-copied]::after {
@@ -1146,7 +1192,7 @@ html.dark .lab-result.fail strong {
   color: var(--text);
 }
 .track-list a[aria-current="true"] {
-  color: var(--accent);
+  color: var(--accent-text);
   font-weight: 600;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1156,7 +1202,7 @@ html.dark .lab-result.fail strong {
 }
 
 .nav-bar a[aria-current="page"] {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 /* ---- Docs shell: one column, then two, then three -------------------- */
@@ -1231,7 +1277,7 @@ html.dark .lab-result.fail strong {
   padding-left: 1.5rem;
 }
 .toc-item a[data-active] {
-  color: var(--accent);
+  color: var(--accent-text);
   border-left-color: var(--accent);
 }
 .toc-top {
@@ -1373,7 +1419,7 @@ html.dark .lab-result.fail strong {
 }
 .hero-tab.is-on {
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .hero-status {
   margin-left: auto;
@@ -1381,7 +1427,7 @@ html.dark .lab-result.fail strong {
   color: var(--text-muted);
 }
 .hero-status.is-err {
-  color: #ff6b6b;
+  color: var(--err);
 }
 .hero-editor {
   flex: 1;
@@ -1427,7 +1473,7 @@ html.dark .lab-result.fail strong {
 
 /* ---- Landing page ------------------------------------------------------ */
 .page {
-  max-width: var(--content-max);
+  max-width: var(--content-max-wide);
   margin-inline: auto;
   padding: 4rem 1rem;
 }
@@ -1437,7 +1483,7 @@ html.dark .lab-result.fail strong {
   background-color: var(--band);
 }
 .band-inner {
-  max-width: var(--content-max);
+  max-width: var(--content-max-wide);
   margin-inline: auto;
   padding: 4rem 1rem;
 }
@@ -1574,7 +1620,7 @@ html.dark .lab-result.fail strong {
   font-size: clamp(1.75rem, 3.5vw, 2.5rem);
   font-weight: 800;
   line-height: 1;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .stat-label {
   font-size: 0.8125rem;
@@ -1697,7 +1743,7 @@ html.dark .lab-result.fail strong {
   background-color: var(--bg-soft);
 }
 .footer-inner {
-  max-width: var(--content-max);
+  max-width: var(--content-max-wide);
   margin-inline: auto;
   padding: 3rem 1rem 2rem;
 }

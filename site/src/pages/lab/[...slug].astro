@@ -71,7 +71,7 @@ const labData = {
         <Wordmark />
       </a>
       <span class="beta-pill">beta</span>
-      <span class="env-title">{entry.data.title}</span>
+      <h1 class="env-title">{entry.data.title}</h1>
       <nav class="env-lessons" aria-label="Lessons">
         {
           prevLesson ? (
@@ -194,6 +194,11 @@ const labData = {
   .env-title {
     font-weight: 700;
     font-size: 0.95rem;
+  }
+  .lesson-pane h3 {
+    font-size: 1.25rem;
+    font-weight: 650;
+    margin: 1.5rem 0 0.75rem;
   }
   .env-title::before {
     content: "Lab · ";

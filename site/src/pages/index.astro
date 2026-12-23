@@ -195,7 +195,11 @@ const jsonLd = {
               refusals.map(([name, why]) => (
                 <li>
                   <strong class="fg">{name}</strong>
-                  <span class="fg-muted">{why}</span>
+                  <span class="fg-muted">
+                    {why
+                      .split("`")
+                      .map((t, i) => (i % 2 ? <code>{t}</code> : t))}
+                  </span>
                 </li>
               ))
             }

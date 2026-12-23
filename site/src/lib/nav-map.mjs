@@ -61,13 +61,24 @@ export function trackHome(track) {
   return TRACKS[track].home;
 }
 
+/** Names a filename cannot spell. */
+const LABELS = {
+  Ir: "IR",
+  Fifo: "FIFO",
+  Pwm: "PWM",
+  "Uart tx": "UART TX",
+  "Word order thamizh": "Word order (thamizh)",
+};
+
 /** "08-sequential-logic" -> "Sequential logic". */
 export function docLabel(id) {
   const words = id
     .replace(/^\d+(?:\.\d+)?[-_]?/, "") // drop a leading chapter number
     .replace(/[-_]/g, " ")
     .trim();
-  return words ? words.charAt(0).toUpperCase() + words.slice(1) : id;
+  if (!words) return id;
+  const label = words.charAt(0).toUpperCase() + words.slice(1);
+  return LABELS[label] ?? label;
 }
 
 /** Leading chapter number, or 999 for anything unnumbered. */
