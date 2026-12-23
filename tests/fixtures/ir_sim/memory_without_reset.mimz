@@ -1,0 +1,30 @@
+// A child with no reset keeps writing while its parent is in reset.
+module Ram {
+  clock clk
+  in we: bit
+  in d: bits[8]
+  out q: bits[8]
+  mem m: bits[8][2] = 0
+  on rise(clk) {
+    if we {
+      m[0] <- d
+    }
+  }
+  q = m[0]
+}
+
+module Holder {
+  clock clk
+  reset rst
+  in we: bit
+  in d: bits[8]
+  out q: bits[8]
+  out c: bits[4]
+  reg n: bits[4] = 0
+  on rise(clk) {
+    n <- n +% 1
+  }
+  let ram = Ram() { clk: clk, we: we, d: d }
+  q = ram.q
+  c = n
+}

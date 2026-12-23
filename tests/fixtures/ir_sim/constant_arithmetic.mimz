@@ -1,0 +1,20 @@
+// `0 - 1` is the constant -1 wherever it lands; the simulator wrapped it to 3.
+module ConstMath {
+  clock clk
+  reset rst
+  in go: bit
+  out r: signed[4]
+  out c: signed[4]
+  out n: signed[4]
+  reg q: signed[4] = 0
+  on rise(clk) {
+    if go {
+      q <- 0 - 1
+    } else {
+      q <- 2 - 5
+    }
+  }
+  r = q
+  c = 0 - 1
+  n = if go { 0 - 2 } else { q }
+}

@@ -235,23 +235,11 @@ impl Sim {
         // is high. A register with no reset is never cleared.
         let reset_high =
             |sim: &Self, name: &str| sim.leaves.get(name).is_some_and(|v| v.lsb() == 1);
-        let any_reset = self.design.resets.iter().any(|r| reset_high(self, r));
         let is_reset = |sim: &Self, reg: &mimz_core::elaborate::Reg| {
             reg.reset_by
                 .as_ref()
                 .is_some_and(|rr| reset_high(sim, &rr.signal))
         };
-        // While a reset is high and EVERY register on this edge is held in
-        // reset, the `on` blocks are skipped as before (no side effects, no
-        // memory writes). With a mix, they run and each reset register's
-        // reset value then overrides the result.
-        let reset_now = any_reset
-            && self
-                .design
-                .regs
-                .iter()
-                .filter(|r| r.clock == clock && r.edge == edge)
-                .all(|r| is_reset(self, r));
 
         // Start from the current registers (hold-by-default), overlay this
         // edge's updates, then commit. Memory holds across reset (power-on
@@ -265,31 +253,32 @@ impl Sim {
         } else {
             BTreeMap::new()
         };
-        if !reset_now {
-            // `cover_hits` is tallied into a local map, not `self.cover_hits`
-            // directly — `env` (below) holds an immutable borrow of `self`
-            // for this whole loop (needed to evaluate every proc's `cond`s
-            // against the same settled state), so a simultaneous `&mut
-            // self.cover_hits` would conflict with it. Merged into the real
-            // field once `env`'s borrow ends.
-            let mut new_hits: BTreeMap<usize, u64> = BTreeMap::new();
-            let mut env = self.comb_env();
-            for proc in &self.design.procs {
-                if proc.clock == clock && proc.edge == edge {
-                    run_seq(
-                        &mut env,
-                        &proc.body,
-                        &mut next,
-                        &mut next_mems,
-                        &self.widths,
-                        &mut new_hits,
-                    )?;
-                }
+        // `cover_hits` is tallied into a local map, not `self.cover_hits`
+        // directly — `env` (below) holds an immutable borrow of `self`
+        // for this whole loop (needed to evaluate every proc's `cond`s
+        // against the same settled state), so a simultaneous `&mut
+        // self.cover_hits` would conflict with it. Merged into the real
+        // field once `env`'s borrow ends.
+        let mut new_hits: BTreeMap<usize, u64> = BTreeMap::new();
+        let mut env = self.comb_env();
+        for proc in &self.design.procs {
+            // A block is skipped while ITS module is in reset, memory
+            // writes included, as the Verilog `if (rst) .. else` does.
+            let held = proc.reset.as_deref().is_some_and(|r| reset_high(self, r));
+            if proc.clock == clock && proc.edge == edge && !held {
+                run_seq(
+                    &mut env,
+                    &proc.body,
+                    &mut next,
+                    &mut next_mems,
+                    &self.widths,
+                    &mut new_hits,
+                )?;
             }
-            drop(env);
-            for (span_start, hits) in new_hits {
-                *self.cover_hits.entry(span_start).or_insert(0) += hits;
-            }
+        }
+        drop(env);
+        for (span_start, hits) in new_hits {
+            *self.cover_hits.entry(span_start).or_insert(0) += hits;
         }
         // Reset wins over the `on`-block result, register by register.
         for reg in &self.design.regs {
@@ -422,6 +411,20 @@ impl Sim {
     }
 }
 
+/// The bit a single-bit write lands on: a constant index must be inside the
+/// register, a runtime one past the end writes nothing (as in Verilog).
+fn bit_position<R: value::Resolver>(
+    env: &mut R,
+    index: &mimz_core::ast::Expr,
+    width: u32,
+) -> Result<Option<u32>, Box<Diag>> {
+    if let Ok(n) = value::const_eval(index, env.ints()) {
+        return value::checked_index(n, width, "bit index", index.span).map(Some);
+    }
+    let n = value::eval(env, index)?.bits_small_or_zero();
+    Ok((n < u128::from(width)).then_some(n as u32))
+}
+
 /// Interpret a sequential body, writing register next-values into `next`. RHS
 /// expressions read `env` (the *current* state), so non-blocking semantics hold;
 /// the one exception is BUG-8's bit/slice writes, which read a pending value
@@ -483,10 +486,8 @@ fn run_seq(
                     }
                     // Bit-indexed (`reg[i] <- v`) or slice-indexed
                     // (`reg[hi:lo] <- v`) write into a plain register — BUG-8.
-                    // Both index/slice bounds must be compile-time constants
-                    // for a plain (non-array, non-mem) signal, same as the
-                    // read path (`value::eval`'s `ExprKind::Index`/`Slice`
-                    // arms), so no runtime-index case exists here to handle.
+                    // Slice bounds are compile-time constants; a single-bit
+                    // index may be a signal (`bit_position`).
                     // The base value is the CURRENT register state, chained
                     // through `next` if an earlier statement this same cycle
                     // already patched a disjoint bit/slice of it (so two
@@ -509,12 +510,9 @@ fn run_seq(
                         let result = if base.width <= 128 {
                             let bits = match lo {
                                 None => {
-                                    let i = value::checked_index(
-                                        value::const_eval(idx_or_hi, env.ints())?,
-                                        base.width,
-                                        "bit index",
-                                        idx_or_hi.span,
-                                    )?;
+                                    let Some(i) = bit_position(env, idx_or_hi, base.width)? else {
+                                        continue; // past the end: no write
+                                    };
                                     (base.masked() & !(1u128 << i)) | (v.lsb() << i)
                                 }
                                 Some(lo_expr) => {
@@ -549,12 +547,9 @@ fn run_seq(
                             let base_limbs = base.to_limbs();
                             let limbs = match lo {
                                 None => {
-                                    let i = value::checked_index(
-                                        value::const_eval(idx_or_hi, env.ints())?,
-                                        base.width,
-                                        "bit index",
-                                        idx_or_hi.span,
-                                    )?;
+                                    let Some(i) = bit_position(env, idx_or_hi, base.width)? else {
+                                        continue; // past the end: no write
+                                    };
                                     let bit_mask =
                                         wide::shl(&wide::from_u128(1, base.width), i, base.width);
                                     let cleared = wide::bitand(&base_limbs, &wide::not(&bit_mask));

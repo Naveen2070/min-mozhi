@@ -633,14 +633,29 @@ impl<'a> LowerCtx<'a> {
                 // If NEITHER side is const-foldable the mismatch is a genuine
                 // checker/lowering disagreement and reaches `validate` as a
                 // loud failure, deliberately untouched.
+                let mut b = b;
                 if adapts && c_lhs && c_rhs && a.width() != b.width() {
-                    a = self.lower_expr_sized(module, lhs, locals, arrays, b.width());
-                    a.signed = b.signed;
+                    // Size the narrower one up: the other way drops bits.
+                    if a.width() < b.width() {
+                        a = self.lower_expr_sized(module, lhs, locals, arrays, b.width());
+                        a.signed = b.signed;
+                    } else {
+                        b = self.lower_expr_sized(module, rhs, locals, arrays, a.width());
+                        b.signed = a.signed;
+                    }
                 }
                 let shl_const_amount = (*op == BinOp::Shl)
                     .then(|| crate::value::const_eval(rhs, &self.design.consts).ok())
                     .flatten()
                     .and_then(|v| u128::try_from(v).ok());
+                // A folded amount must reach the cell as one constant: as a
+                // `Sub` cell it reads as a runtime amount and widens the result.
+                if let Some(v) = shl_const_amount
+                    && !matches!(rhs.kind, ExprKind::Int { .. })
+                {
+                    let width = (u128::BITS - v.leading_zeros()).max(1);
+                    b = self.lower_expr_sized(module, rhs, locals, arrays, width);
+                }
                 // Signedness of an ORDERING comparison now reads straight off
                 // `a`/`b`'s own `Bits::signed` (computed once at construction,
                 // per `ir::Bits`'s own doc) instead of re-deriving it from the

@@ -266,6 +266,8 @@ struct Wcx<'a> {
     sc: Rc<Scope<'a>>,
     /// file consts + parameter binding + module consts + `repeat` vars.
     env: Env,
+    /// `repeat`/`foreach` variables in scope; one may shadow a parameter.
+    loop_vars: Vec<String>,
     /// signal name -> resolved type (ports, wires, regs, clocks, resets).
     sigs: HashMap<String, Ty<'a>>,
     /// Instance array name -> the indices it declares (`let s[i] = ...` under
@@ -306,6 +308,7 @@ impl<'a> Checker<'a> {
                         let env = self.file_consts[file].clone();
                         let mut cx = Wcx {
                             inst_slots: HashMap::new(),
+                            loop_vars: Vec::new(),
                             file,
                             sc: Rc::new(Scope {
                                 names: HashMap::new(),
@@ -419,6 +422,7 @@ impl<'a> Checker<'a> {
         }
         let mut cx = Wcx {
             inst_slots: HashMap::new(),
+            loop_vars: Vec::new(),
             file,
             sc,
             env,

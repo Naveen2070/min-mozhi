@@ -52,6 +52,7 @@ impl<'a> Checker<'a> {
         // deliberately excluded here, not carried over by omission.
         let mut tmp = Wcx {
             inst_slots: HashMap::new(),
+            loop_vars: Vec::new(),
             file: bfile,
             sc: Rc::new(Scope {
                 names: HashMap::new(),

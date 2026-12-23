@@ -1,0 +1,16 @@
+module Em {
+  clock clk
+  reset rst
+  in go: bit
+  out st: bits[2]
+  enum St { Idle, Run, Done }
+  reg s: St = St.Idle
+  on rise(clk) {
+    s <- match s {
+      St.Idle => if go { St.Run } else { St.Idle }
+      St.Run  => St.Done
+      St.Done => St.Idle
+    }
+  }
+  st = encoding(s)
+}
