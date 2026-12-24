@@ -335,3 +335,23 @@ fn reg_without_reset_declaration_is_e0301() {
     let d = first_err(src, "E0301");
     assert!(d.help.unwrap().contains("reset"));
 }
+
+#[test]
+fn a_name_that_shadows_a_file_const_is_e0005() {
+    let module = |items: &str| format!("const K: int = 3\nmodule M {{\n{items}\n}}\n");
+    for src in [
+        module("  in K: bits[8]\n  out y: bits[8]\n  y = K"),
+        module("  out y: bit\n  wire K: bit = 1\n  y = K"),
+        "const K: int = 3\nmodule M(K: int = 5) {\n  out y: bits[K]\n  y = 0\n}\n".to_string(),
+        "const K: int = 3\nfn f(K: bit) -> bit {\n  K\n}\n".to_string(),
+        "const K: int = 3\nfn f(a: bit) -> bit {\n  let K = a\n  K\n}\n".to_string(),
+    ] {
+        first_err(&src, "E0005");
+    }
+}
+
+#[test]
+fn a_module_const_may_refine_a_file_const() {
+    let src = "const K: int = 3\nmodule M {\n  const K: int = 4\n  out y: bits[K]\n  y = 0\n}\n";
+    assert!(check_one(src).is_ok());
+}

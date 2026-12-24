@@ -278,6 +278,11 @@ impl<'a> Checker<'a> {
         name: &crate::ast::Ident,
         bind: Bind<'a>,
     ) {
+        // An enum or instance name is never read as a value, and a module
+        // `const` may refine a file one.
+        if !matches!(bind, Bind::Const | Bind::Enum(_) | Bind::Inst(_)) {
+            self.reject_const_name(file, name);
+        }
         if let Some(prev) = sc.names.get(&name.name) {
             let what = prev.what();
             self.err(
@@ -292,6 +297,21 @@ impl<'a> Checker<'a> {
             );
         } else {
             sc.names.insert(name.name.clone(), bind);
+        }
+    }
+
+    /// E0005 — a signal or parameter may not take a file constant's name:
+    /// which of the two the name means would differ from tool to tool.
+    fn reject_const_name(&mut self, file: usize, name: &crate::ast::Ident) {
+        if self.file_consts[file].contains_key(&name.name) {
+            self.err(
+                file,
+                name.span,
+                "E0005",
+                format!("`{}` is already a constant in this file", name.name),
+                "rename this or the `const` — a signal, parameter or `fn` binding \
+                 cannot share a file constant's name",
+            );
         }
     }
 

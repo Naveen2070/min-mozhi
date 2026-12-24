@@ -33,6 +33,10 @@ tanglish = "Indha thoguthiyil `{name}` irandu murai arivikkappattullathu"
 tamil = "இந்தக் கோப்பில் `{name}` என்ற மாறிலி ஒன்றுக்கு மேற்பட்ட இடங்களில் வரையறுக்கப்பட்டுள்ளது"
 tanglish = "Indha goppil `{name}` endra maarili ondrukku merpatta idangalil varaiyarukkappattullathu"
 
+[message.E0005]
+tamil = "`{name}` என்ற பெயர் இந்தக் கோப்பில் ஏற்கனவே ஒரு மாறிலியாக உள்ளது"
+tanglish = "`{name}` endra peyar indha goppil erkanave oru maarili aaga ulladhu"
+
 [message.E0101]
 tamil = "`{name}` என்பது அறியப்படாத பெயர்"
 tanglish = "`{name}` enbadhu ariyappadha peyar"
