@@ -1,0 +1,36 @@
+// A sign-extended value connected to a wider port keeps its sign (BUG-110).
+module Take(N: int = 12) {
+  in e: signed[N]
+  out y: signed[N]
+  y = e
+}
+
+module SignedPortExtend(K: int = 12) {
+  in b: bits[8]
+  in s: signed[8]
+  in go: bit
+  out cast: signed[12]
+  out plain: signed[12]
+  out twice: signed[12]
+  out picked: signed[12]
+  out inverted: signed[12]
+  out summed: signed[12]
+  out zero: signed[12]
+  out param: signed[12]
+  let a = Take() { e: extend(signed(b), 12) }
+  let c = Take() { e: extend(s, 12) }
+  let d = Take() { e: extend(extend(signed(b), 10), 12) }
+  let f = Take() { e: if go { extend(signed(b), 12) } else { extend(s, 12) } }
+  let g = Take() { e: extend(~s, 12) }
+  let h = Take() { e: extend(s + s, 12) }
+  let i = Take() { e: signed(extend(b, 12)) }
+  let j = Take() { e: extend(signed(b), K) }
+  param = j.y
+  cast = a.y
+  plain = c.y
+  twice = d.y
+  picked = f.y
+  inverted = g.y
+  summed = h.y
+  zero = i.y
+}

@@ -221,6 +221,24 @@ impl Emitter<'_> {
         }
     }
 
+    /// A port connection zero-pads a sign-extended value whose width is a
+    /// parameter, which has no `Kind` to size a wire by, so the sign bits
+    /// are spelled out (BUG-110).
+    pub(in crate::emit_verilog) fn spell_signed_extend(&mut self, e: &Expr) -> Option<String> {
+        let ExprKind::Call {
+            func: Builtin::Extend,
+            args,
+        } = &e.kind
+        else {
+            return None;
+        };
+        let decls = Rc::clone(&self.cur_decls);
+        if !crate::emit_verilog::kinds::infer_kind(&args[0], &decls, &self.env)?.signed {
+            return None;
+        }
+        self.try_widen_symbolic_extend(e, "", &HashMap::new(), &ArrayScope::new())
+    }
+
     /// Try to resolve an expression to a constant integer value, seeing
     /// through `extend`/`trunc` that wrap a literal (BUG-18). `extend` widens
     /// without changing the value; `trunc` masks it to its low N bits. Returns
