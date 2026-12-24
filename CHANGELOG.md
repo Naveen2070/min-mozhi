@@ -20,6 +20,8 @@ Compiler versions follow [SemVer](https://semver.org).
   its own width instead of keeping the carry (BUG-111).
 - `mimz compile`: a sign-extended value connected to a wider instance port keeps
   its sign (BUG-110).
+- `mimz compile`: a wrapping result over a parameter-sized slice or `trunc`, such
+  as `extend(b[K:0] +% 1, 8)`, no longer keeps the carry (BUG-112).
 
 ---
 
