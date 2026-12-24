@@ -160,6 +160,23 @@ iverilog -t null demo/cpu.v        # must elaborate cleanly
 
 ---
 
+## Try it on an iCEBreaker (untested)
+
+With Yosys, nextpnr-ice40 and icepack installed, both designs build for a
+1BitSquared iCEBreaker v1.0:
+
+```
+mimz build demo/cpu.mimz --board icebreaker --pcf demo/cpu.pcf
+mimz build demo/alu.mimz --board icebreaker --pcf demo/alu.pcf
+```
+
+Each pin file says what is wired where and what to expect. Program the board
+with `iceprog` and the `.bin` file the build names. Neither design has run on a
+real board yet; reports are welcome on
+[issue #150](https://github.com/Naveen2070/min-mozhi/issues/150).
+
+---
+
 ## Edit → re-run loop
 
 1. Edit `demo/cpu.mimz` (or add your own `.mimz` file in this folder).
