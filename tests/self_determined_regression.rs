@@ -2602,6 +2602,16 @@ const HOIST_CALL_SITES: &[HoistCallSite] = &[
             operand with no known width is left as written.",
     },
     HoistCallSite {
+        name: "Computed match scrutinee",
+        via: "hoist_slice_base_if_needed",
+        coverage: "Position: a `match` scrutinee that is an operator, \
+            `if`, `match` or `extend` (`cut_scrutinee`). Contexts: module \
+            and fn bodies. Fires: tests/fixtures/ir_sim/match_scrutinee.mimz, \
+            run against Icarus by tests/verilog_vs_sim.rs. Doesn't fire: a \
+            signal, field, index or slice. None branch: a scrutinee with no \
+            known width is left as written.",
+    },
+    HoistCallSite {
         name: "Sign cast on a port connection",
         via: "hoist_slice_base_if_needed",
         coverage: "Position: an instance input whose connection renders as \

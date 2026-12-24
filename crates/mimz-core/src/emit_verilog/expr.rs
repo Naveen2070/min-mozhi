@@ -603,6 +603,30 @@ impl Emitter<'_> {
         format!("(({c}) ? ({t}) : ({f}))")
     }
 
+    /// An arm compares against a 32-bit literal, which widens the whole
+    /// scrutinee, so a computed one is cut to its own width first (BUG-111).
+    fn cut_scrutinee(&mut self, scrutinee: &Expr, text: String) -> String {
+        let computed = matches!(
+            scrutinee.kind,
+            ExprKind::Binary { .. }
+                | ExprKind::Unary { .. }
+                | ExprKind::IfExpr { .. }
+                | ExprKind::Match { .. }
+                | ExprKind::Call {
+                    func: Builtin::Extend,
+                    ..
+                }
+        );
+        let decls = Rc::clone(&self.cur_decls);
+        if !computed || crate::emit_verilog::kinds::is_constant(scrutinee, &decls, &self.env) {
+            return text;
+        }
+        match crate::emit_verilog::kinds::infer_kind(scrutinee, &decls, &self.env) {
+            Some(k) => self.hoist_slice_base_if_needed(text, k.width, k.signed, scrutinee),
+            None => text,
+        }
+    }
+
     /// `ExprKind::Match`'s own rendering, factored out for the same reason
     /// as `if_expr_subst` immediately above — see its doc comment.
     fn match_subst(
@@ -615,6 +639,7 @@ impl Emitter<'_> {
     ) -> String {
         // Nested ternaries; the final arm becomes the default.
         let s = self.expr_subst(scrutinee, subst, arrays);
+        let s = self.cut_scrutinee(scrutinee, s);
         let mut out = String::new();
         let mut closing = 0usize;
         for (arm_idx, arm) in arms.iter().enumerate() {

@@ -1,0 +1,53 @@
+// A `match` on a computed value compares it at its own width (BUG-111).
+fn wraps_to_zero(a: bits[4]) -> bit {
+  match a +% 1 {
+    0 => true
+    _ => false
+  }
+}
+
+module MatchScrutinee {
+  in p: bits[4]
+  in q: bits[4]
+  in go: bit
+  out up: bit
+  out down: bit
+  out times: bit
+  out picked: bit
+  out nested: bit
+  out lossless: bit
+  out widened: bit
+  out in_fn: bit
+  up = match (p +% 1) {
+    0 => 1
+    _ => 0
+  }
+  down = match q -% p {
+    15 => 1
+    _ => 0
+  }
+  times = match (p *% 3) {
+    1 => 1
+    _ => 0
+  }
+  picked = match if go { p +% 1 } else { q } {
+    0 => 1
+    _ => 0
+  }
+  nested = match match go {
+    true => p +% 1
+    false => q
+  } {
+    0 => 1
+    _ => 0
+  }
+  lossless = match p - q {
+    31 => 1
+    _ => 0
+  }
+  widened = match extend(p +% 1, 8) {
+    0 => 1
+    _ => 0
+  }
+  in_fn = wraps_to_zero(p)
+}
