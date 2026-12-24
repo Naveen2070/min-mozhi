@@ -1,0 +1,66 @@
+// A wrapping result whose width is spelled with a parameter drops its carry
+// before it is widened (BUG-112), at the default and in a narrower instance.
+module Wrap(K: int = 3) {
+  in b: bits[8]
+  in q: bits[8]
+  in go: bit
+  in s: signed[8]
+  out sliced: bits[8]
+  out cut: bits[8]
+  out minus: bits[8]
+  out times: bits[8]
+  out picked: bits[8]
+  out nested: bits[8]
+  out summed: bits[9]
+  out matched: bit
+  out compared: bit
+  out signs: signed[12]
+  compared = (b[K:0] +% 1) == 0
+  signs = extend(trunc(s, K) +% trunc(s, K), 12)
+  sliced = extend(b[K:0] +% 1, 8)
+  cut = extend(trunc(b, K) +% 1, 8)
+  minus = extend(b[K:0] -% q[K:0], 8)
+  times = extend(b[K:0] *% 3, 8)
+  picked = extend(if go { b[K:0] +% 1 } else { q[K:0] }, 8)
+  nested = extend((b[K:0] +% 1) +% q[K:0], 8)
+  summed = extend(b[K:0] +% 1, 8) + q
+  matched = match b[K:0] +% 1 {
+    0 => 1
+    _ => 0
+  }
+}
+
+module ParametricWrapExtend {
+  in b: bits[8]
+  in q: bits[8]
+  in go: bit
+  in s: signed[8]
+  out sliced: bits[8]
+  out cut: bits[8]
+  out minus: bits[8]
+  out times: bits[8]
+  out picked: bits[8]
+  out nested: bits[8]
+  out summed: bits[9]
+  out matched: bit
+  out compared: bit
+  out signs: signed[12]
+  out narrow: bits[8]
+  out narrow_compared: bit
+  out narrow_cut: bits[8]
+  let w = Wrap() { b: b, q: q, go: go, s: s }
+  let n = Wrap(K: 2) { b: b, q: q, go: go, s: s }
+  sliced = w.sliced
+  cut = w.cut
+  minus = w.minus
+  times = w.times
+  picked = w.picked
+  nested = w.nested
+  summed = w.summed
+  matched = w.matched
+  compared = w.compared
+  signs = w.signs
+  narrow_compared = n.compared
+  narrow = n.sliced
+  narrow_cut = n.cut
+}
