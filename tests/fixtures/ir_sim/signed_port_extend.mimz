@@ -17,6 +17,8 @@ module SignedPortExtend(K: int = 12) {
   out summed: signed[12]
   out zero: signed[12]
   out param: signed[12]
+  out branches: signed[12]
+  out arms: signed[12]
   let a = Take() { e: extend(signed(b), 12) }
   let c = Take() { e: extend(s, 12) }
   let d = Take() { e: extend(extend(signed(b), 10), 12) }
@@ -26,6 +28,15 @@ module SignedPortExtend(K: int = 12) {
   let i = Take() { e: signed(extend(b, 12)) }
   let j = Take() { e: extend(signed(b), K) }
   param = j.y
+  let l = Take() { e: if go { extend(signed(b), K) } else { extend(s, K) } }
+  let m = Take() {
+    e: match go {
+      true => extend(signed(b), K)
+      false => extend(s, K)
+    }
+  }
+  branches = l.y
+  arms = m.y
   cast = a.y
   plain = c.y
   twice = d.y

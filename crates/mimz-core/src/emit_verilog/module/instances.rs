@@ -409,26 +409,30 @@ impl Emitter<'_> {
                             } else {
                                 let mut sig = self.expr(&conn.signal);
                                 // A signed value that is not a bare name goes
-                                // through a wire: a port connection zero-pads
-                                // a widened one (BUG-110), and Yosys asserts
-                                // on a sign cast written there.
-                                let decls = std::rc::Rc::clone(&self.cur_decls);
-                                if let Some(k) = crate::emit_verilog::kinds::infer_kind(
-                                    &conn.signal,
-                                    &decls,
-                                    &self.env,
-                                ) && (k.signed
-                                    || sig.starts_with("$signed(")
-                                    || sig.starts_with("$unsigned("))
+                                // through a wire as wide as the port: a port
+                                // connection zero-pads a widened one (BUG-110).
+                                if matches!(ty, Type::Signed(_))
+                                    && !super::super::expr::is_plain_identifier(&sig)
                                 {
-                                    sig = self.hoist_slice_base_if_needed(
-                                        sig,
-                                        k.width,
-                                        k.signed,
+                                    let decl = self.width_subst(ty, &args);
+                                    sig = self.hoist_typed_wire(decl.trim_end(), &sig);
+                                } else if sig.starts_with("$signed(")
+                                    || sig.starts_with("$unsigned(")
+                                {
+                                    // Yosys asserts on a sign cast here.
+                                    let decls = std::rc::Rc::clone(&self.cur_decls);
+                                    if let Some(k) = crate::emit_verilog::kinds::infer_kind(
                                         &conn.signal,
-                                    );
-                                } else if let Some(wide) = self.spell_signed_extend(&conn.signal) {
-                                    sig = wide;
+                                        &decls,
+                                        &self.env,
+                                    ) {
+                                        sig = self.hoist_slice_base_if_needed(
+                                            sig,
+                                            k.width,
+                                            k.signed,
+                                            &conn.signal,
+                                        );
+                                    }
                                 }
                                 port_conns.push(format!(".{}({})", name.name, sig));
                             }
