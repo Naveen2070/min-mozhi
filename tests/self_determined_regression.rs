@@ -2602,6 +2602,18 @@ const HOIST_CALL_SITES: &[HoistCallSite] = &[
             operand with no known width is left as written.",
     },
     HoistCallSite {
+        name: "Wrap with a symbolic width",
+        via: "hoist_slice_base_if_needed",
+        coverage: "Position: a wrapping operator whose width cannot be \
+            computed at the default parameters, as an operand, a \
+            comparison side or a `match` scrutinee (`hoist_symbolic_wrap`). \
+            Contexts: module bodies. Fires: \
+            tests/fixtures/ir_sim/parametric_wrap_extend.mimz, run against \
+            Icarus by tests/verilog_vs_sim.rs. Doesn't fire: a width that \
+            can be computed, or one with no parameter in it. None branch: \
+            left as written.",
+    },
+    HoistCallSite {
         name: "Computed match scrutinee",
         via: "hoist_slice_base_if_needed",
         coverage: "Position: a `match` scrutinee that is an operator, \

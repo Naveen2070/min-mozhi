@@ -351,7 +351,7 @@ impl Emitter<'_> {
             // signal — Task 3 (BUG-62(b)) is the wider, separate parameter-
             // width story (an `extend`/`trunc` WIDTH argument that
             // silently drops the whole hoist), not this one.
-            None => text,
+            None => self.hoist_symbolic_wrap(child, text),
         }
     }
 
@@ -641,7 +641,7 @@ impl Emitter<'_> {
         }
         match crate::emit_verilog::kinds::infer_kind(scrutinee, &decls, &self.env) {
             Some(k) => self.hoist_slice_base_if_needed(text, k.width, k.signed, scrutinee),
-            None => text,
+            None => self.hoist_symbolic_wrap(scrutinee, text),
         }
     }
 
@@ -944,7 +944,7 @@ impl Emitter<'_> {
                             // Verilog's own widening — no exact self-
                             // determined width is required the way GAP-16's
                             // twelve call sites need one.
-                            None => text,
+                            None => self.hoist_symbolic_wrap(lhs, text),
                         }
                     };
                     let r = {
@@ -954,7 +954,7 @@ impl Emitter<'_> {
                                 let text = self.hoist_if_needed(rhs, text, k, &decls);
                                 self.hoist_parametric_wrap(rhs, text, k)
                             }
-                            None => text, // see `lhs`'s arm immediately above
+                            None => self.hoist_symbolic_wrap(rhs, text),
                         }
                     };
                     (l, r)
