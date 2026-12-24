@@ -18,6 +18,8 @@ Compiler versions follow [SemVer](https://semver.org).
 
 - `mimz compile`: a `match` on a computed value such as `b +% 1` compares it at
   its own width instead of keeping the carry (BUG-111).
+- `mimz compile`: a sign-extended value connected to a wider instance port keeps
+  its sign (BUG-110).
 
 ---
 
