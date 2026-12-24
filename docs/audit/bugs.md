@@ -23,7 +23,7 @@ entries to the last range file and a row here.**
 | BUG-81–90   | [`bugs/bug-81-90.md`](bugs/bug-81-90.md)     | 10      |
 | BUG-91–100  | [`bugs/bug-91-100.md`](bugs/bug-91-100.md)   | 10      |
 | BUG-101–110 | [`bugs/bug-101-110.md`](bugs/bug-101-110.md) | 10      |
-| BUG-111–120 | [`bugs/bug-111-120.md`](bugs/bug-111-120.md) | 3       |
+| BUG-111–120 | [`bugs/bug-111-120.md`](bugs/bug-111-120.md) | 4       |
 
 ## Every bug
 
@@ -144,6 +144,7 @@ records.
 | **BUG-111** | 🟠 HIGH     | FIXED 2026-12-24                                                                      | [`match` on a wrapping result compares it uncut](bugs/bug-111-120.md#bug-111-high-fixed-2026-12-24---match-on-a-wrapping-result-compares-it-uncut)                                                                                                                                                                                                                                                               |
 | **BUG-112** | 🟠 HIGH     | FIXED 2026-12-24                                                                      | [a wrapping result inside `extend` keeps a carry at a parametric width](bugs/bug-111-120.md#bug-112-high-fixed-2026-12-24---a-wrapping-result-inside-extend-keeps-a-carry-at-a-parametric-width)                                                                                                                                                                                                                 |
 | **BUG-113** | ⚪ LOW      | OPEN                                                                                  | [the IR evaluator panics on a lossless subtraction of a parametric `trunc`](bugs/bug-111-120.md#bug-113-low-open---the-ir-evaluator-panics-on-a-lossless-subtraction-of-a-parametric-trunc)                                                                                                                                                                                                                      |
+| **BUG-114** | 🟡 MEDIUM   | OPEN                                                                                  | [a module parameter named like a file `const` takes the constant's value](bugs/bug-111-120.md#bug-114-medium-open---a-module-parameter-named-like-a-file-const-takes-the-constants-value)                                                                                                                                                                                                                        |
 
 ## Still open
 
@@ -162,3 +163,4 @@ records.
 | **BUG-107** | 🟡 MEDIUM | [the simulator rejects a signed value plus a positive literal](bugs/bug-101-110.md#bug-107-medium-open---the-simulator-rejects-a-signed-value-plus-a-positive-literal)                                                                                                                                                                                                                                     |
 | **BUG-109** | ⚪ LOW    | [a module parameter inside a concatenation member stops `mimz compile`](bugs/bug-101-110.md#bug-109-low-open---a-module-parameter-inside-a-concatenation-member-stops-mimz-compile)                                                                                                                                                                                                                        |
 | **BUG-113** | ⚪ LOW    | [the IR evaluator panics on a lossless subtraction of a parametric `trunc`](bugs/bug-111-120.md#bug-113-low-open---the-ir-evaluator-panics-on-a-lossless-subtraction-of-a-parametric-trunc)                                                                                                                                                                                                                |
+| **BUG-114** | 🟡 MEDIUM | [a module parameter named like a file `const` takes the constant's value](bugs/bug-111-120.md#bug-114-medium-open---a-module-parameter-named-like-a-file-const-takes-the-constants-value)                                                                                                                                                                                                                  |
