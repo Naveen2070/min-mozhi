@@ -14,6 +14,11 @@ Compiler versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
+### Fixed
+
+- `mimz compile`: a `match` on a computed value such as `b +% 1` compares it at
+  its own width instead of keeping the carry (BUG-111).
+
 ---
 
 ## [0.3.0] - 2026-12-23 · Language edition: Wingless Butterfly `wingless-butterfly-2026-1`
