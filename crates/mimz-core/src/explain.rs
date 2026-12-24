@@ -55,6 +55,14 @@ const EXPLANATIONS: &[(&str, &str)] = &[
          compile-time value; defining it twice is ambiguous.\n\n\
          Fix: rename one, or delete the redundant declaration.",
     ),
+    (
+        "E0005",
+        "E0005 — name is already a file `const`\n\n\
+         A port, wire, reg, mem, clock, reset, module parameter, `fn`\n\
+         parameter or `fn` `let` uses the name of a `const` declared at file\n\
+         level. A reader could not tell which of the two is meant.\n\n\
+         Fix: rename the signal or the constant.",
+    ),
     // ----- E01xx: name resolution -----
     (
         "E0101",

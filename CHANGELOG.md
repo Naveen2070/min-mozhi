@@ -14,6 +14,11 @@ Compiler versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
+### Changed
+
+- A port, signal, parameter or `fn` binding may no longer share a file `const`'s
+  name (`E0005`). `mimz compile` used the constant in its place (BUG-106).
+
 ### Fixed
 
 - `mimz compile`: a `match` on a computed value such as `b +% 1` compares it at

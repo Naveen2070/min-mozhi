@@ -11,6 +11,7 @@ impl<'a> Checker<'a> {
         };
         for param in &func.params {
             self.ty(file, &sc, &env, &param.ty);
+            self.reject_const_name(file, &param.name);
             sc.names.insert(param.name.name.clone(), Bind::Param);
         }
         self.ty(file, &sc, &env, &func.ret);
@@ -51,6 +52,7 @@ impl<'a> Checker<'a> {
             match stmt {
                 FnStmt::Let(local) => {
                     self.expr(file, sc, env, &local.value);
+                    self.reject_const_name(file, &local.name);
                     sc.names.insert(local.name.name.clone(), Bind::Const);
                 }
                 FnStmt::If { cond, then, els } => {
