@@ -1,0 +1,7 @@
+// expect: E0005
+const K: int = 3
+module M {
+  in K: bits[8]
+  out y: bits[8]
+  y = K
+}
