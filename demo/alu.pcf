@@ -1,0 +1,40 @@
+# Pins for demo/alu.mimz on a 1BitSquared iCEBreaker v1.0. Not yet tried on a
+# board.
+#
+#   mimz build demo/alu.mimz --board icebreaker --pcf demo/alu.pcf
+#
+# Wire each input you use to 3V3 or GND: an unconnected pin reads at random.
+# Never tie a pin to 5V.
+
+set_io y[0] 4      # PMOD1A, the result
+set_io y[1] 2
+set_io y[2] 47
+set_io y[3] 45
+set_io y[4] 3
+set_io y[5] 48
+set_io y[6] 46
+set_io y[7] 44
+
+set_io a[0] 43     # PMOD1B
+set_io a[1] 38
+set_io a[2] 34
+set_io a[3] 31
+set_io a[4] 42
+set_io a[5] 36
+set_io a[6] 32
+set_io a[7] 28
+
+# PMOD2. With the break-off board still on, BTN1 to BTN3 drive b[6], b[3] and
+# b[7].
+set_io b[0] 27
+set_io b[1] 25
+set_io b[2] 21
+set_io b[3] 19
+set_io b[4] 26
+set_io b[5] 23
+set_io b[6] 20
+set_io b[7] 18
+
+# op: 00 add, 01 subtract, 10 and, 11 or.
+set_io op[0] 10    # user button: released = 1, pressed = 0
+set_io op[1] 6     # serial RX, held at 1 by the USB adapter

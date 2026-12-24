@@ -1,0 +1,28 @@
+# Pins for demo/cpu.mimz on a 1BitSquared iCEBreaker v1.0, with the break-off
+# PMOD (LEDs and buttons) left on PMOD2. Not yet tried on a board.
+#
+#   mimz build demo/cpu.mimz --board icebreaker --pcf demo/cpu.pcf
+#
+# `clk` comes from the board preset. BTN1 resets. The program then halts at
+# once with acc = 0x86, so LED2 and LED3 should stay lit (leds = 0110).
+
+set_io rst 20       # BTN1, pressed = 1
+
+set_io leds[0] 26   # LED1
+set_io leds[1] 27   # LED2
+set_io leds[2] 25   # LED3
+set_io leds[3] 23   # LED4
+
+set_io acc[0] 4     # PMOD1A
+set_io acc[1] 2
+set_io acc[2] 47
+set_io acc[3] 45
+set_io acc[4] 3
+set_io acc[5] 48
+set_io acc[6] 46
+set_io acc[7] 44
+
+set_io pc[0] 43     # PMOD1B
+set_io pc[1] 38
+set_io pc[2] 34
+set_io pc[3] 31
