@@ -2612,15 +2612,17 @@ const HOIST_CALL_SITES: &[HoistCallSite] = &[
             known width is left as written.",
     },
     HoistCallSite {
-        name: "Sign cast on a port connection",
+        name: "Signed value on a port connection",
         via: "hoist_slice_base_if_needed",
-        coverage: "Position: an instance input whose connection renders as \
-            `$signed(..)` or `$unsigned(..)`, which Yosys asserts on. \
+        coverage: "Position: an instance input that is signed and not a \
+            bare name, or that renders as `$signed(..)` or `$unsigned(..)` \
+            (a widened value is zero-padded, and Yosys asserts on a cast). \
             Contexts: module bodies. Fires: \
-            tests/fixtures/ir_sim/signed_port_connections.mimz and \
-            `a_port_connection_is_never_a_bare_sign_cast`. Doesn't fire: \
-            any other connection. None branch: a connection with no known \
-            width is left as written.",
+            tests/fixtures/ir_sim/signed_port_connections.mimz, \
+            tests/fixtures/ir_sim/signed_port_extend.mimz and \
+            `a_port_connection_is_never_a_bare_sign_cast`. Doesn't fire: a \
+            signal or any other unsigned connection. None branch: a \
+            connection with no known width is left as written.",
     },
     HoistCallSite {
         name: "Constant operand",

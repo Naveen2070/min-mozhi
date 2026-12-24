@@ -408,22 +408,27 @@ impl Emitter<'_> {
                                 }
                             } else {
                                 let mut sig = self.expr(&conn.signal);
-                                // Yosys asserts on a sign cast written on a
-                                // port connection, so it goes through a wire.
-                                if sig.starts_with("$signed(") || sig.starts_with("$unsigned(") {
-                                    let decls = std::rc::Rc::clone(&self.cur_decls);
-                                    if let Some(k) = crate::emit_verilog::kinds::infer_kind(
+                                // A signed value that is not a bare name goes
+                                // through a wire: a port connection zero-pads
+                                // a widened one (BUG-110), and Yosys asserts
+                                // on a sign cast written there.
+                                let decls = std::rc::Rc::clone(&self.cur_decls);
+                                if let Some(k) = crate::emit_verilog::kinds::infer_kind(
+                                    &conn.signal,
+                                    &decls,
+                                    &self.env,
+                                ) && (k.signed
+                                    || sig.starts_with("$signed(")
+                                    || sig.starts_with("$unsigned("))
+                                {
+                                    sig = self.hoist_slice_base_if_needed(
+                                        sig,
+                                        k.width,
+                                        k.signed,
                                         &conn.signal,
-                                        &decls,
-                                        &self.env,
-                                    ) {
-                                        sig = self.hoist_slice_base_if_needed(
-                                            sig,
-                                            k.width,
-                                            k.signed,
-                                            &conn.signal,
-                                        );
-                                    }
+                                    );
+                                } else if let Some(wide) = self.spell_signed_extend(&conn.signal) {
+                                    sig = wide;
                                 }
                                 port_conns.push(format!(".{}({})", name.name, sig));
                             }
