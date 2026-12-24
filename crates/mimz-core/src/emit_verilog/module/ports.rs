@@ -694,6 +694,14 @@ impl<'a> Emitter<'a> {
     /// connection (`module/mod.rs`) — the three sites BUG-66 found running
     /// before `hoist_pos` is captured; everywhere else (drives, seq blocks,
     /// asserts, covers…) still goes to `hoisted_decls` exactly as before.
+    /// A fresh module-level wire of the declared type `ty` holding `text`.
+    pub(in crate::emit_verilog) fn hoist_typed_wire(&mut self, ty: &str, text: &str) -> String {
+        self.hoist_counter += 1;
+        let name = format!("__mimz_sub_{}", self.hoist_counter);
+        self.push_hoisted_decl(ty, &name, text);
+        name
+    }
+
     fn push_hoisted_decl(&mut self, ty: &str, name: &str, rendered_text: &str) {
         let buf = if self.in_pre_decl_render {
             &mut self.pre_decl_hoisted_decls
