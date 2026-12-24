@@ -71,10 +71,46 @@ impl Emitter<'_> {
         }
     }
 
+    /// Cuts a wrapping result whose width cannot be computed at the default
+    /// parameters, such as one over `b[K:0]`, by a wire sized in the
+    /// parameters (BUG-112). Anything else is returned as written.
+    pub(super) fn hoist_symbolic_wrap(&mut self, expr: &Expr, text: String) -> String {
+        let wraps = matches!(
+            expr.kind,
+            ExprKind::Binary {
+                op: BinOp::AddWrap | BinOp::SubWrap | BinOp::MulWrap,
+                ..
+            }
+        );
+        if !wraps || self.param_width(expr).is_none() {
+            return text;
+        }
+        let signed = self.symbolic_signed(expr);
+        // The width is unused: `param_width` sizes the wire.
+        self.hoist_slice_base_if_needed(text, 0, signed, expr)
+    }
+
+    /// Whether `expr` is signed, looking past a width that names a parameter.
+    fn symbolic_signed(&self, expr: &Expr) -> bool {
+        if let Some(k) = infer_kind(expr, &self.cur_decls, &self.env) {
+            return k.signed;
+        }
+        match &expr.kind {
+            ExprKind::Binary { lhs, rhs, .. } => {
+                self.symbolic_signed(lhs) || self.symbolic_signed(rhs)
+            }
+            ExprKind::Call {
+                func: Builtin::Extend | Builtin::Trunc,
+                args,
+            } => self.symbolic_signed(&args[0]),
+            _ => false,
+        }
+    }
+
     /// The width of `expr` as Verilog text, if it depends on a parameter.
     pub(super) fn param_width(&mut self, expr: &Expr) -> Option<String> {
         // A `fn` body's names are its own, not the module's.
-        if self.in_fn_body || self.param_widths.is_empty() {
+        if self.in_fn_body {
             return None;
         }
         let decls = Rc::clone(&self.cur_decls);
@@ -162,7 +198,8 @@ impl Emitter<'_> {
                 });
             }
             ExprKind::Binary { op, lhs, rhs } => match op {
-                BinOp::Mul | BinOp::MulWrap if known == self.sum_of(lhs, rhs, decls) => {
+                BinOp::Mul if known == self.sum_of(lhs, rhs, decls) => (vec![&**lhs, &**rhs], true),
+                BinOp::MulWrap if known.is_some() && known == self.sum_of(lhs, rhs, decls) => {
                     (vec![&**lhs, &**rhs], true)
                 }
                 BinOp::Shl | BinOp::Shr => (vec![&**lhs], false),
