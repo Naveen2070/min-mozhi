@@ -35,6 +35,8 @@ before, just organized by file and given a row if it lacked one.
 | `same_name_module_in_the_same_file_is_still_e0001`                     | two same-named modules in the SAME file is still E0001 - only cross-file collisions are legal      |
 | `duplicate_signal_in_module_is_e0003`                                  | a duplicate signal name within one module is E0003                                                 |
 | `duplicate_file_const_is_e0004`                                        | a duplicate file-level `const` name is E0004                                                       |
+| `a_name_that_shadows_a_file_const_is_e0005`                            | a port, wire, parameter or `fn` binding named like a file `const` is E0005                         |
+| `a_module_const_may_refine_a_file_const`                               | a module `const` may still share a file constant's name                                            |
 | `unknown_name_is_e0101_with_teaching_help`                             | an unknown name is E0101 with teaching help text                                                   |
 | `array_param_length_referencing_an_unbound_name_is_e0101`              | an array param's length expression referencing an unbound name is E0101                            |
 | `unknown_module_in_inst_is_e0102_and_mentions_import`                  | instantiating an unknown module is E0102, mentioning `import`                                      |

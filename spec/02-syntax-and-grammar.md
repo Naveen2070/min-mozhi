@@ -1,6 +1,6 @@
 # Min-Mozhi - Syntax & Grammar
 
-> **Spec v0.2.36.** English flavor shown; see `03-keywords-trilingual.md` for
+> **Spec v0.2.37.** English flavor shown; see `03-keywords-trilingual.md` for
 > Tanglish/Tamil keyword equivalents. The grammar is identical across all
 > three flavors. File extension: **`.mimz`** · CLI: **`mimz`**.
 
@@ -615,6 +615,10 @@ module Uart {
 
 `const` declares a named compile-time value (`int` or `bool`) at file or
 module scope - the SystemVerilog `parameter/localparam` role, one keyword.
+
+A port, `wire`, `reg`, `mem`, `clock`, `reset`, module parameter, `fn`
+parameter or `fn` `let` may not take the name of a file-level `const`
+(**`E0005`**). A module-level `const` may.
 
 ### 1.9b - Item-level `const if`
 
@@ -1661,6 +1665,8 @@ because the `_` alternative provides no binding for `x`.
 
 ## Changelog
 
+- **v0.2.37 (2026-12-24):** section 1.9: a signal, parameter or `fn` binding
+  may not share a file `const`'s name (**`E0005`**, BUG-106).
 - **v0.2.36 (2026-12-23):** section 1.6 now says an instance-array index may not
   use a module parameter (**`E0415`**), as the compiler has enforced since BUG-94.
 - **v0.2.35 (2026-12-14):** **`pipeline(expr, stages = N, clock = c)`** (section
