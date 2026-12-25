@@ -232,7 +232,13 @@ module Bus(WIDTH: int = 8) { /* ... */ }
 ```
 
 These exist only during compilation; they fold into widths and unrolled hardware
-and never become wires themselves. More on parameters and `const` in
+and never become wires themselves.
+
+A file-level `const` owns its name: a port, `wire`, `reg`, `mem`, `clock`,
+`reset`, module parameter, `fn` parameter or `fn` `let` may not reuse it
+(`E0005`). A `const` declared inside a module may.
+
+More on parameters and `const` in
 [chapter 9](09-modules-and-reuse.md).
 
 Next: [signals - ports, wires, and registers](04-signals.md).

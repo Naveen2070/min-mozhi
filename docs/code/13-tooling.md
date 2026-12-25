@@ -418,7 +418,7 @@ edition codename on top, then the compiler and edition lines:
 
 ```text
 Wingless Butterfly
-mimz    0.3.0                       (compiler)
+mimz    0.3.1                       (compiler)
 edition wingless-butterfly-2026-1   (language)
 ```
 
