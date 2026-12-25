@@ -135,6 +135,14 @@ pub(crate) fn infer_kind(expr: &Expr, decls: &HashMap<String, Kind>, env: &Env) 
             signed: false,
         }),
         ExprKind::Ident(name) => decls.get(name).copied(),
+        // Negation gains the carry bit (BUG-115).
+        ExprKind::Unary {
+            op: crate::ast::UnOp::Neg,
+            expr: inner,
+        } if !is_constant(inner, decls, env) => infer_kind(inner, decls, env).map(|k| Kind {
+            width: k.width + 1,
+            signed: true,
+        }),
         ExprKind::Unary { op: _, expr: inner } => infer_kind(inner, decls, env),
         ExprKind::Binary { op, lhs, rhs } => infer_binary(*op, lhs, rhs, decls, env),
         ExprKind::Concat(parts) => {
