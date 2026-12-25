@@ -16,6 +16,14 @@ Compiler versions follow [SemVer](https://semver.org).
 
 ---
 
+## [0.3.2] - 2026-12-25 · Language edition: Wingless Butterfly `wingless-butterfly-2026-1`
+
+The same compiler as 0.3.1, released again so that it has downloads. 0.3.1
+was published before its files were attached, and a published release cannot
+take new files.
+
+---
+
 ## [0.3.1] - 2026-12-25 · Language edition: Wingless Butterfly `wingless-butterfly-2026-1`
 
 A patch release: `mimz compile` could give Verilog that differed from

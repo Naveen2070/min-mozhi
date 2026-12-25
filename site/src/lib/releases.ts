@@ -39,7 +39,7 @@ const STANDARD_ASSETS: ReleaseAsset[] = [
 /** Newest first. */
 export const releases: Release[] = [
   {
-    tag: "v0.3.1",
+    tag: "v0.3.2",
     name: "Wingless Butterfly",
     date: "2026-12-25",
     assets: STANDARD_ASSETS,

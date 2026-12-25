@@ -1,16 +1,20 @@
-# mimz v0.3.1 - Wingless Butterfly
+# mimz v0.3.2 - Wingless Butterfly
 
 <!--
   RELEASE NOTES - the release pipeline reads this file:
     • line 1 (this `#` heading) → the GitHub Release TITLE
     • everything below          → the Release BODY (markdown)
   REWRITE this file for every release (new title + new notes), then tag.
+  Push the tag ONLY. Do not publish the release on the website: a published
+  release is immutable and the pipeline cannot add the downloads to it.
   The longer human history lives in CHANGELOG.md; this is the per-release blurb.
 -->
 
 A patch release for **Min-Mozhi (மின்மொழி)**. It fixes cases where
 `mimz compile` gave Verilog that behaved differently from `mimz sim`, with no
 warning. **If you use 0.3.0 or earlier, upgrade and recompile.**
+
+This replaces v0.3.1, which has the same fixes but no downloads.
 
 **Language edition:** Wingless Butterfly (`wingless-butterfly-2026-1`),
 unchanged.
@@ -50,7 +54,7 @@ unchanged.
 - `mem` lowers to an `initial` block: FPGA-only and not resettable (BUG-32).
 - Open compile-time limits: BUG-10 (bundle-typed `fn` returns), BUG-12,
   BUG-38, BUG-39, BUG-74 and BUG-75. See
-  [the bug index](https://github.com/Naveen2070/min-mozhi/blob/v0.3.1/docs/audit/bugs.md).
+  [the bug index](https://github.com/Naveen2070/min-mozhi/blob/v0.3.2/docs/audit/bugs.md).
 - The Linux (musl) binary ships without `mimz test --emulate`; build from
   source for that.
 
@@ -60,4 +64,4 @@ Download the archive for your platform below, verify it against `SHA256SUMS`,
 and put `mimz` on your `PATH`. Binaries are **unsigned** - see `UNSIGNED.txt`
 in the archive. Or build from source with `cargo build --release` (Rust 1.93).
 
-See [CHANGELOG.md](https://github.com/Naveen2070/min-mozhi/blob/v0.3.1/CHANGELOG.md) for the complete change list.
+See [CHANGELOG.md](https://github.com/Naveen2070/min-mozhi/blob/v0.3.2/CHANGELOG.md) for the complete change list.
