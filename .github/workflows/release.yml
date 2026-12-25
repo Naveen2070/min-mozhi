@@ -4,6 +4,10 @@
 # GitHub Release) or manually (`workflow_dispatch`, build-only — uploads run
 # artifacts so the binaries can be tested before tagging).
 #
+# HOW TO RELEASE: push the tag, nothing else. Do NOT publish a release on the
+# website first: releases here are immutable once published, so the job below
+# cannot attach the binaries to it (this is what happened to v0.3.1).
+#
 # Two jobs:
 #   build   — a matrix, one native runner per target, each producing one archive.
 #   release — a single job (tags only): gathers every archive, computes one
