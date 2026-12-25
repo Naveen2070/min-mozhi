@@ -22,6 +22,23 @@ The same compiler as 0.3.1, released again so that it has downloads. 0.3.1
 was published before its files were attached, and a published release cannot
 take new files.
 
+**Upgrading from 0.3.0 or earlier:** `mimz compile` could give Verilog that
+differed from `mimz sim`, with no warning. Recompile after you upgrade.
+
+### Fixed
+
+- `match` on a computed value, such as `match (b +% 1)`, could miss an arm.
+- A sign-extended value connected to a wider instance port lost its sign.
+- A wrapping result kept its carry when its width came from a module parameter,
+  such as `extend(b[K:0] +% 1, 8)`.
+- A negation lost its extra bit inside a cast, shift, concatenation or `match`,
+  such as `unsigned(-a)`.
+
+### May break existing code
+
+- A port, signal, module parameter or `fn` binding may no longer share the name
+  of a file `const`. It is now error `E0005`; rename one of the two.
+
 ---
 
 ## [0.3.1] - 2026-12-25 · Language edition: Wingless Butterfly `wingless-butterfly-2026-1`
