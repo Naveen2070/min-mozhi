@@ -27,6 +27,8 @@ Compiler versions follow [SemVer](https://semver.org).
   its sign (BUG-110).
 - `mimz compile`: a wrapping result over a parameter-sized slice or `trunc`, such
   as `extend(b[K:0] +% 1, 8)`, no longer keeps the carry (BUG-112).
+- `mimz compile`: a negation keeps its extra bit inside a cast, shift,
+  concatenation or `match` (BUG-115).
 
 ---
 
