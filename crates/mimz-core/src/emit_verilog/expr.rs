@@ -857,7 +857,20 @@ impl Emitter<'_> {
                     UnOp::RedOr => "|",
                     UnOp::RedXor => "^",
                 };
-                format!("({sym}{x})")
+                let text = format!("({sym}{x})");
+                // A negation is one bit wider than its operand, and Verilog
+                // gives it that bit only where the context is already wide,
+                // so it gets a wire of its own width (BUG-115).
+                if *op == UnOp::Neg {
+                    let decls = Rc::clone(&self.cur_decls);
+                    if !crate::emit_verilog::kinds::is_constant(e, &decls, &self.env) {
+                        return match crate::emit_verilog::kinds::infer_kind(e, &decls, &self.env) {
+                            Some(k) => self.hoist_slice_base_if_needed(text, k.width, k.signed, e),
+                            None => text,
+                        };
+                    }
+                }
+                text
             }
             // `??` unwrap form: reaches here only when the WHOLE expression
             // is used in a scalar (non-bundle) position — a `wire`/`Drive`

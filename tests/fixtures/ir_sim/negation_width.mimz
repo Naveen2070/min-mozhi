@@ -1,0 +1,67 @@
+// A negation is one bit wider than its operand, wherever it sits (BUG-115),
+// at the default width and in a narrower instance.
+module Neg(N: int = 4) {
+  in a: signed[N]
+  in b: signed[4]
+  in go: bit
+  out cast: bits[8]
+  out shifted: signed[8]
+  out widened: signed[8]
+  out masked: bits[5]
+  out picked: signed[8]
+  out below: bit
+  out joined: bits[9]
+  out matched: bit
+  out reduced: bits[5]
+  out inverted: bits[9]
+  reduced = {&unsigned(a), unsigned(b)}
+  inverted = {~unsigned(-a), unsigned(b)}
+  cast = extend(unsigned(-a), 8)
+  shifted = extend(-a >> 1, 8)
+  widened = extend(-a, 8)
+  masked = unsigned(-a) & 31
+  picked = extend(if go { -a } else { -b }, 8)
+  below = (-a) < extend(b, 5)
+  joined = {unsigned(-a), unsigned(b)}
+  matched = match unsigned(-a) {
+    8 => 1
+    _ => 0
+  }
+}
+
+module Narrowed(N: int = 4) {
+  in a: signed[N]
+  out c: bits[8]
+  c = extend(unsigned(-a), 8)
+}
+
+module NegationWidth {
+  in a: signed[4]
+  in b: signed[4]
+  in go: bit
+  in tiny: signed[3]
+  out cast: bits[8]
+  out shifted: signed[8]
+  out widened: signed[8]
+  out masked: bits[5]
+  out picked: signed[8]
+  out below: bit
+  out joined: bits[9]
+  out matched: bit
+  out reduced: bits[5]
+  out inverted: bits[9]
+  out narrow: bits[8]
+  let n = Neg() { a: a, b: b, go: go }
+  let m = Narrowed(N: 3) { a: tiny }
+  narrow = m.c
+  cast = n.cast
+  shifted = n.shifted
+  widened = n.widened
+  masked = n.masked
+  picked = n.picked
+  below = n.below
+  joined = n.joined
+  matched = n.matched
+  reduced = n.reduced
+  inverted = n.inverted
+}

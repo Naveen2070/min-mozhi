@@ -2614,6 +2614,16 @@ const HOIST_CALL_SITES: &[HoistCallSite] = &[
             left as written.",
     },
     HoistCallSite {
+        name: "Negation",
+        via: "hoist_slice_base_if_needed",
+        coverage: "Position: every unary `-` of something that is not a \
+            constant, wherever it sits. Contexts: module and fn bodies. \
+            Fires: tests/fixtures/ir_sim/negation_width.mimz, run against \
+            Icarus by tests/verilog_vs_sim.rs. Doesn't fire: a negated \
+            literal or constant. None branch: an operand with no known \
+            width is left as written.",
+    },
+    HoistCallSite {
         name: "Computed match scrutinee",
         via: "hoist_slice_base_if_needed",
         coverage: "Position: a `match` scrutinee that is an operator, \
