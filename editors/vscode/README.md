@@ -64,8 +64,8 @@ the GUI's "Install from VSIX"):
 ```text
 cd editors/vscode
 npm install                # the LSP client library (vscode-languageclient)
-npx @vscode/vsce package   # produces mimz-0.3.0.vsix
-code --install-extension mimz-0.3.0.vsix
+npx @vscode/vsce package   # produces mimz-0.3.1.vsix
+code --install-extension mimz-0.3.1.vsix
 ```
 
 **Troubleshooting - VSIX installs but the extension is invisible** (not

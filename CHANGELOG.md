@@ -14,6 +14,13 @@ Compiler versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
+---
+
+## [0.3.1] - 2026-12-25 · Language edition: Wingless Butterfly `wingless-butterfly-2026-1`
+
+A patch release: `mimz compile` could give Verilog that differed from
+`mimz sim`, with no warning.
+
 ### Changed
 
 - A port, signal, parameter or `fn` binding may no longer share a file `const`'s
@@ -29,6 +36,10 @@ Compiler versions follow [SemVer](https://semver.org).
   as `extend(b[K:0] +% 1, 8)`, no longer keeps the carry (BUG-112).
 - `mimz compile`: a negation keeps its extra bit inside a cast, shift,
   concatenation or `match` (BUG-115).
+
+### Added
+
+- iCEBreaker pin files for the `demo/` ALU and CPU. Neither has run on a board.
 
 ---
 
