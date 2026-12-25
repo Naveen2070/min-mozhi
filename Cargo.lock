@@ -1363,7 +1363,7 @@ dependencies = [
 
 [[package]]
 name = "mimz"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "clap",
  "clap_complete",
@@ -1387,7 +1387,7 @@ dependencies = [
 
 [[package]]
 name = "mimz-core"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "mimz-sim",
  "owo-colors",
@@ -1400,14 +1400,14 @@ dependencies = [
 
 [[package]]
 name = "mimz-sim"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "mimz-core",
 ]
 
 [[package]]
 name = "mimz-wasm"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "mimz-sim",
  "wasm-bindgen",
