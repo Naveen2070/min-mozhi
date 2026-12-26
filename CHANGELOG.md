@@ -16,6 +16,9 @@ Compiler versions follow [SemVer](https://semver.org).
 
 ### Changed
 
+- May break: a `reg` reset or `mem` initial value that reads a signal is now
+  E0201. It never simulated, and the Verilog it produced had no fixed value
+  (BUG-118).
 - **May break existing code:** `mimz compile` adds a `_` to a name that
   SystemVerilog reserves, such as `logic`, `bit`, `byte` or `priority`. Such a
   port used to work in a Verilog-only tool; connect to it as `logic_` now. Pins
@@ -23,6 +26,14 @@ Compiler versions follow [SemVer](https://semver.org).
 
 ### Fixed
 
+- The emitted Verilog no longer treats `extend` of a named constant or
+  parameter as 32 bits, which gave wrong values under `~` with no error
+  (BUG-121).
+- The simulator accepts any constant `reg` reset or `mem` initial value,
+  including concatenations, `extend`, `fn` calls and enum payloads (BUG-119,
+  BUG-39).
+- `mimz compile` accepts `extend` or `trunc` of a named constant inside a
+  concatenation (BUG-120).
 - The simulator accepts a constant next to a `signed` value, as in `a + 5`,
   and no longer misplaces bits when a constant is used in `*` inside a
   concatenation (BUG-107).

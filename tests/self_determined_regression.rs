@@ -3120,6 +3120,18 @@ const HOIST_CALL_SITES: &[HoistCallSite] = &[
             operand` sites — no repro isolates an unresolvable-Kind \
             width-effect match arm specifically.",
     },
+    HoistCallSite {
+        name: "extend of a named constant",
+        via: "hoist_slice_base_if_needed",
+        coverage: "Position: `call`'s own `Builtin::Extend` arm, any \
+            position. Contexts: module body and `fn` body. Fires: \
+            `tests/fixtures/ir_sim/constant_initial_values.mimz` \
+            (`min(~extend(K, 5), extend(K, 5))`, BUG-121). Doesn't fire: a \
+            signal argument (not constant), or one already hoisted to a \
+            sized wire (`extend(1 << 3, 8)`, `examples/english/shift.mimz`). \
+            None branch: no `Kind` when the width names a parameter; the \
+            text passes through unchanged (BUG-122, open).",
+    },
 ];
 
 /// Round-6 plan Task 7 (GAP-17), widened by round-7 plan Task 7 (review
@@ -3351,16 +3363,8 @@ fn bug_66_a1_repeat_unrolled_instance_port_connection_hoist_matches_icarus() {
     differential_clocked(src, Some("Fuzz"), &[("a", 0b1111), ("b", 0b1010)]);
 }
 
-/// `reg`/`mem` reset-and-init values don't go through `differential_clocked`
-/// (BUG-66 A2/A3 below): `elaborate_project` (mimz-sim) requires that
-/// value to be a compile-time constant — a pre-existing, separate
-/// limitation of OUR OWN kernel, unrelated to BUG-66 (the checker, and
-/// the emitter, both accept a runtime port there; only mimz-sim's
-/// elaborator doesn't). Compiles + runs against real Icarus directly
-/// instead (mirrors the review's own verification method for these two
-/// repros): the acceptance oracle is `support::run_vvp`'s own build-status
-/// assert (BUG-66 made Icarus refuse to elaborate this at all) plus a
-/// value check against the source's own math.
+/// Compiles `src` and runs it in Icarus alone, so these hoisting regressions
+/// judge the emitted Verilog without the simulator.
 fn icarus_only_clocked(
     bin: &std::path::Path,
     src: &str,
@@ -3403,7 +3407,7 @@ fn bug_66_a2_reg_reset_hoist_matches_icarus() {
         return;
     };
     let src = "module Fuzz {\n  clock clk\n  reset rst\n  in a: bits[4]\n  in b: bits[4]\n  \
-                out y: bits[12]\n  reg r: bits[12] = { b, extend(a, 8) }\n  \
+                out y: bits[12]\n  reg r: bits[12] = { extend(10, 4), extend(15, 8) }\n  \
                 on rise(clk) {\n    r <- { b, extend(a, 8) }\n  }\n  \
                 y = r\n}\n";
     let row = icarus_only_clocked(
@@ -3414,7 +3418,7 @@ fn bug_66_a2_reg_reset_hoist_matches_icarus() {
         ("y", 12),
         4,
     );
-    assert_eq!(row["y"], 2575, "expected y = {{b, extend(a,8)}} = 2575");
+    assert_eq!(row["y"], 2575, "expected y = {{10, 15}} = 2575");
 }
 
 #[test]
@@ -3422,9 +3426,9 @@ fn task7_reg_reset_delay_guard_still_fires_when_the_reset_value_hoists() {
     // Round-8 plan Task 7: `reg` reset gets the identical narrowing as the
     // `mem` init loop below — proves it wasn't dropped there. Same
     // hoisting shape as `bug_66_a2_reg_reset_hoist_matches_icarus` just
-    // above (`extend(a, 8)` inside a concat).
+    // above (`extend` inside a concat).
     let src = "module Fuzz {\n  clock clk\n  reset rst\n  in a: bits[4]\n  in b: bits[4]\n  \
-                out y: bits[12]\n  reg r: bits[12] = { b, extend(a, 8) }\n  \
+                out y: bits[12]\n  reg r: bits[12] = { extend(10, 4), extend(15, 8) }\n  \
                 on rise(clk) {\n    r <- { b, extend(a, 8) }\n  }\n  \
                 y = r\n}\n";
     let v = compile_string(src).expect("reg reset with a hoisting value should compile");
@@ -3468,35 +3472,18 @@ fn bug_70_instance_port_hoist_reading_an_earlier_instance_output_matches_icarus(
 }
 
 #[test]
-fn bug_70_mem_init_hoist_reading_an_instance_output_matches_icarus() {
-    // Review Appendix A.11 / plan Task 1, Construction 2 — the same axis
-    // through a DIFFERENT one of BUG-66's three render sites, to confirm
-    // it is a property of the splice point and not of instances specifically.
-    // Same `icarus_only_clocked` oracle as `bug_66_a3` (mimz-sim's own
-    // elaborator requires a compile-time-constant `mem` init, unrelated to
-    // this bug) and the identical math (`{b, extend(a,8))}` = 2575), since
-    // `u1.q` here just forwards `a`'s own low 4 bits unchanged.
-    let Some(bin) = support::require_iverilog() else {
-        return;
-    };
+fn bug_70_mem_init_reading_an_instance_output_is_rejected() {
+    // Review Appendix A.11's second construction: a `mem` init that hoists
+    // and reads an instance output. An init value cannot read the circuit at
+    // all (BUG-118), so the shape no longer reaches the emitter.
     let src = "module Fuzz {\n  clock clk\n  reset rst\n  in a: bits[4]\n  in b: bits[4]\n  \
                 out y: bits[12]\n  \
                 let u1 = Sub() { d: { b, extend(a, 8) } }\n  \
                 mem m: bits[12][4] = { b, extend(u1.q, 8) }\n  \
                 y = m[0]\n}\n\n\
                 module Sub {\n  in d: bits[12]\n  out q: bits[4]\n  q = d[3:0]\n}\n";
-    let row = icarus_only_clocked(
-        &bin,
-        src,
-        "bug_70_mem_init",
-        &[("a", 4, 0b1111), ("b", 4, 0b1010)],
-        ("y", 12),
-        4,
-    );
-    assert_eq!(
-        row["y"], 2575,
-        "expected y = {{b, extend(u1.q,8)}} = {{b, extend(a,8)}} = 2575"
-    );
+    let diags = compile_string(src).expect_err("a runtime mem init must be rejected");
+    assert!(format!("{diags:?}").contains("E0201"), "{diags:?}");
 }
 
 #[test]
@@ -3564,7 +3551,7 @@ fn bug_66_a3_mem_init_hoist_matches_icarus() {
         return;
     };
     let src = "module Fuzz {\n  clock clk\n  reset rst\n  in a: bits[4]\n  in b: bits[4]\n  \
-                out y: bits[12]\n  mem m: bits[12][4] = { b, extend(a, 8) }\n  \
+                out y: bits[12]\n  mem m: bits[12][4] = { extend(10, 4), extend(15, 8) }\n  \
                 y = m[0]\n}\n";
     let row = icarus_only_clocked(
         &bin,
@@ -3574,7 +3561,7 @@ fn bug_66_a3_mem_init_hoist_matches_icarus() {
         ("y", 12),
         4,
     );
-    assert_eq!(row["y"], 2575, "expected y = {{b, extend(a,8)}} = 2575");
+    assert_eq!(row["y"], 2575, "expected y = {{10, 15}} = 2575");
 }
 
 #[test]
@@ -3583,11 +3570,11 @@ fn task7_mem_init_delay_guard_still_fires_when_the_init_value_hoists() {
     // seed's own rendered value pushed a hoisted `wire`/`assign` pair —
     // proves the narrowing didn't drop the guard for the case it exists
     // for. Same source as `bug_66_a3_mem_init_hoist_matches_icarus` above
-    // (`extend(a, 8)` inside a concat is exactly BUG-66 A3's own hoisting
+    // (`extend` inside a concat is exactly BUG-66 A3's own hoisting
     // shape), checked here against the emitted text directly rather than
     // re-running the Icarus oracle a second time.
     let src = "module Fuzz {\n  clock clk\n  reset rst\n  in a: bits[4]\n  in b: bits[4]\n  \
-                out y: bits[12]\n  mem m: bits[12][4] = { b, extend(a, 8) }\n  \
+                out y: bits[12]\n  mem m: bits[12][4] = { extend(10, 4), extend(15, 8) }\n  \
                 y = m[0]\n}\n";
     let v = compile_string(src).expect("mem init with a hoisting value should compile");
     assert!(

@@ -22,32 +22,32 @@ Source: [`review-2026-08-02.md`](review-2026-08-02.md).
 
 ## Index
 
-| ID                                                                                                                                                   | Gap                                                                              | Severity   | Status |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ---------- | ------ |
-| [GAP-1](#gap-1-high-architectural---no-ir-widthkind-semantics-implemented-three-times)                                                               | No IR (IR now exists); width/kind semantics still implemented three times        | HIGH       | OPEN   |
-| [GAP-2](#gap-2-medium---simulator-is-2-state-with-a-whole-value-unknown-flag-no-xz-no-tri-state)                                                     | 2-state simulator; no X/Z, no tri-state/`inout`                                  | MEDIUM     | OPEN   |
-| [GAP-3](#gap-3-medium---parser-violates-the-projects-own-mandatory-help-contract)                                                                    | Parser violates the mandatory-help contract (14/60 sites)                        | MEDIUM     | CLOSED |
-| [GAP-4](#gap-4-lowmedium---string-keyed-name-resolution-throughout-no-interning)                                                                     | String-keyed name resolution; no interning                                       | LOW→MEDIUM | OPEN   |
-| [GAP-5](#gap-5-high-testing---no-declared-type-vs-produced-value-oracle-self-determined-positions-ungenerated)                                       | No declared-type-vs-value oracle; self-determined positions ungenerated          | HIGH       | CLOSED |
-| [GAP-6](#gap-6-medium-language---no-assertions-assertassumecover)                                                                                    | No assertions (`assert`/`assume`/`cover`)                                        | MEDIUM     | CLOSED |
-| [GAP-7](#gap-7-medium-language---no-enumbits-cast)                                                                                                   | No enum↔bits cast                                                                | MEDIUM     | CLOSED |
-| [GAP-8](#gap-8-medium-language---surface-gaps-division-attributes-pipelines-type-generics)                                                           | Surface gaps: division, attributes, pipelines (done), type generics              | MEDIUM     | OPEN   |
-| [GAP-9](#gap-9-medium-dx---lsp-feature-set-and-missing-fix-it-spans)                                                                                 | LSP feature set + missing fix-it spans                                           | MEDIUM     | OPEN   |
-| [GAP-10](#gap-10-low-process---no-coverage-measurement-checker-and-emitter-unfuzzed)                                                                 | No coverage measurement; checker and emitter unfuzzed                            | LOW        | OPEN   |
-| [GAP-11](#gap-11-medium-testing---the-width-conformance-oracle-is-vacuous-and-ci-fuzzes-at-a-depth-that-finds-nothing)                               | Width-conformance oracle vacuous; CI fuzzes 20 seeds                             | MEDIUM     | CLOSED |
-| [GAP-12](#gap-12-medium-performance---mimz-compile-is-superlinear-in-module-size)                                                                    | `mimz compile` is superlinear in module size                                     | MEDIUM     | CLOSED |
-| [GAP-13](#gap-13-medium-testing---the-position-matrix-has-no-exprkind-axis-and-the-only-structural-coverage-assertion-was-deleted)                   | Position matrix has no `ExprKind` axis; deleted coverage assert                  | MEDIUM     | CLOSED |
-| [GAP-14](#gap-14-medium-process---the-release-gate-is-scored-at-a-shallower-fuzz-depth-than-the-projects-own-ci-runs)                                | Release gate scored at 400 seeds while CI is configured for 5000                 | MEDIUM     | CLOSED |
-| [GAP-15](#gap-15-medium-process---the-per-arm-reasoning-audit-has-no-independent-party-and-cannot-have-one)                                          | Per-arm reasoning audit has no independent party (single-author repo)            | MEDIUM     | CLOSED |
-| [GAP-16](#gap-16-high-architectural-closed-2026-08-16---the-self-determined-hoist-machinery-is-scoped-to-module-bodies-and-nothing-states-the-scope) | Self-determined hoist machinery scoped to module bodies, unstated                | HIGH       | CLOSED |
-| [GAP-17](#gap-17-medium-process-closed-2026-08-17---rule-a-audits-the-arms-the-defects-are-at-the-call-sites)                                        | Rule (a′) audits arms; the defects are at call sites                             | MEDIUM     | CLOSED |
-| [GAP-18](#gap-18-high-architectural-closed-2026-08-19---the-hoist-buffers-flush-point-is-a-second-scoping-axis-and-nothing-watches-it)               | Hoist buffer's flush point is a second, unwatched scoping axis                   | HIGH       | CLOSED |
-| [GAP-19](#gap-19-medium-testing-closed-2026-08-18---wasm_parity-skips-silently-and-ci-never-builds-the-artifact-it-needs)                            | `wasm_parity` skips silently; CI never builds the artifact it needs              | MEDIUM     | CLOSED |
-| [GAP-20](#gap-20-high-testing-open---the-three-pre-declaration-render-sites-are-outside-every-oracle-and-no-test-elaborates-the-corpus-it-ships)     | Three pre-declaration render sites outside every oracle; corpus never elaborated | HIGH       | OPEN   |
-| [GAP-21](#gap-21-low-language-open---clog2param-cannot-size-a-port-verilog-2005-port-list-scoping)                                                   | `clog2(PARAM)` cannot size a port (Verilog-2005 port-list scoping)               | LOW        | OPEN   |
-| [GAP-22](#gap-22-low-language-open---wire-type-inference-covers-a-subset-of-expressions)                                                             | Wire type inference covers a subset of expressions                               | LOW        | OPEN   |
-| [GAP-23](#gap-23-low-language-open---pipeline-v1-limits)                                                                                             | `pipeline` v1 limits                                                             | LOW        | OPEN   |
-| [GAP-24](#gap-24-medium-process-open---the-synthesis-flow-has-never-run-on-real-hardware)                                                            | The synthesis flow has never run on real hardware                                | MEDIUM     | OPEN   |
+| ID                                                                                                                                                            | Gap                                                                              | Severity   | Status |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ---------- | ------ |
+| [GAP-1](#gap-1-high-architectural---no-ir-widthkind-semantics-implemented-three-times)                                                                        | No IR (IR now exists); width/kind semantics still implemented three times        | HIGH       | OPEN   |
+| [GAP-2](#gap-2-medium---simulator-is-2-state-with-a-whole-value-unknown-flag-no-xz-no-tri-state)                                                              | 2-state simulator; no X/Z, no tri-state/`inout`                                  | MEDIUM     | OPEN   |
+| [GAP-3](#gap-3-medium---parser-violates-the-projects-own-mandatory-help-contract)                                                                             | Parser violates the mandatory-help contract (14/60 sites)                        | MEDIUM     | CLOSED |
+| [GAP-4](#gap-4-lowmedium---string-keyed-name-resolution-throughout-no-interning)                                                                              | String-keyed name resolution; no interning                                       | LOW→MEDIUM | OPEN   |
+| [GAP-5](#gap-5-high-testing---no-declared-type-vs-produced-value-oracle-self-determined-positions-ungenerated)                                                | No declared-type-vs-value oracle; self-determined positions ungenerated          | HIGH       | CLOSED |
+| [GAP-6](#gap-6-medium-language---no-assertions-assertassumecover)                                                                                             | No assertions (`assert`/`assume`/`cover`)                                        | MEDIUM     | CLOSED |
+| [GAP-7](#gap-7-medium-language---no-enumbits-cast)                                                                                                            | No enum↔bits cast                                                                | MEDIUM     | CLOSED |
+| [GAP-8](#gap-8-medium-language---surface-gaps-division-attributes-pipelines-type-generics)                                                                    | Surface gaps: division, attributes, pipelines (done), type generics              | MEDIUM     | OPEN   |
+| [GAP-9](#gap-9-medium-dx---lsp-feature-set-and-missing-fix-it-spans)                                                                                          | LSP feature set + missing fix-it spans                                           | MEDIUM     | OPEN   |
+| [GAP-10](#gap-10-low-process---no-coverage-measurement-checker-and-emitter-unfuzzed)                                                                          | No coverage measurement; checker and emitter unfuzzed                            | LOW        | OPEN   |
+| [GAP-11](#gap-11-medium-testing---the-width-conformance-oracle-is-vacuous-and-ci-fuzzes-at-a-depth-that-finds-nothing)                                        | Width-conformance oracle vacuous; CI fuzzes 20 seeds                             | MEDIUM     | CLOSED |
+| [GAP-12](#gap-12-medium-performance---mimz-compile-is-superlinear-in-module-size)                                                                             | `mimz compile` is superlinear in module size                                     | MEDIUM     | CLOSED |
+| [GAP-13](#gap-13-medium-testing---the-position-matrix-has-no-exprkind-axis-and-the-only-structural-coverage-assertion-was-deleted)                            | Position matrix has no `ExprKind` axis; deleted coverage assert                  | MEDIUM     | CLOSED |
+| [GAP-14](#gap-14-medium-process---the-release-gate-is-scored-at-a-shallower-fuzz-depth-than-the-projects-own-ci-runs)                                         | Release gate scored at 400 seeds while CI is configured for 5000                 | MEDIUM     | CLOSED |
+| [GAP-15](#gap-15-medium-process---the-per-arm-reasoning-audit-has-no-independent-party-and-cannot-have-one)                                                   | Per-arm reasoning audit has no independent party (single-author repo)            | MEDIUM     | CLOSED |
+| [GAP-16](#gap-16-high-architectural-closed-2026-08-16---the-self-determined-hoist-machinery-is-scoped-to-module-bodies-and-nothing-states-the-scope)          | Self-determined hoist machinery scoped to module bodies, unstated                | HIGH       | CLOSED |
+| [GAP-17](#gap-17-medium-process-closed-2026-08-17---rule-a-audits-the-arms-the-defects-are-at-the-call-sites)                                                 | Rule (a′) audits arms; the defects are at call sites                             | MEDIUM     | CLOSED |
+| [GAP-18](#gap-18-high-architectural-closed-2026-08-19---the-hoist-buffers-flush-point-is-a-second-scoping-axis-and-nothing-watches-it)                        | Hoist buffer's flush point is a second, unwatched scoping axis                   | HIGH       | CLOSED |
+| [GAP-19](#gap-19-medium-testing-closed-2026-08-18---wasm_parity-skips-silently-and-ci-never-builds-the-artifact-it-needs)                                     | `wasm_parity` skips silently; CI never builds the artifact it needs              | MEDIUM     | CLOSED |
+| [GAP-20](#gap-20-high-testing-closed-2026-12-26---the-three-pre-declaration-render-sites-are-outside-every-oracle-and-no-test-elaborates-the-corpus-it-ships) | Three pre-declaration render sites outside every oracle; corpus never elaborated | HIGH       | CLOSED |
+| [GAP-21](#gap-21-low-language-open---clog2param-cannot-size-a-port-verilog-2005-port-list-scoping)                                                            | `clog2(PARAM)` cannot size a port (Verilog-2005 port-list scoping)               | LOW        | OPEN   |
+| [GAP-22](#gap-22-low-language-open---wire-type-inference-covers-a-subset-of-expressions)                                                                      | Wire type inference covers a subset of expressions                               | LOW        | OPEN   |
+| [GAP-23](#gap-23-low-language-open---pipeline-v1-limits)                                                                                                      | `pipeline` v1 limits                                                             | LOW        | OPEN   |
+| [GAP-24](#gap-24-medium-process-open---the-synthesis-flow-has-never-run-on-real-hardware)                                                                     | The synthesis flow has never run on real hardware                                | MEDIUM     | OPEN   |
 
 ---
 
@@ -3438,7 +3438,7 @@ which shipped:
   `.portname(signal)` in an instance connection. Round-8 plan Task 2.
 - **Or keep the narrow version** and rewrite the closure note to describe what
   it actually covers, leaving this axis OPEN with
-  [GAP-20](#gap-20-high-testing-open---the-three-pre-declaration-render-sites-are-outside-every-oracle-and-no-test-elaborates-the-corpus-it-ships)
+  [GAP-20](#gap-20-high-testing-closed-2026-12-26---the-three-pre-declaration-render-sites-are-outside-every-oracle-and-no-test-elaborates-the-corpus-it-ships)
   as its corpus-wide counterpart.
 
 Note also that this invariant is a `debug_assert!` in a workspace that ships
@@ -3568,7 +3568,7 @@ without having run it.
 
 ---
 
-## GAP-20 (HIGH, testing, OPEN) - the three pre-declaration render sites are outside every oracle, and no test elaborates the corpus it ships
+## GAP-20 (HIGH, testing, CLOSED 2026-12-26) - the three pre-declaration render sites are outside every oracle, and no test elaborates the corpus it ships
 
 **Status:** OPEN. Filed 2026-08-18 by round 8
 ([`review-2026-08-18.md`](review-2026-08-18.md), Part 4 and Part 7).
@@ -3687,6 +3687,12 @@ one.
 Long term, [GAP-1](#gap-1-high-architectural---no-ir-widthkind-semantics-implemented-three-times)
 removes the window: with a typed elaborated IR there is no pre-declaration
 render phase to be outside of.
+
+**CLOSED 2026-12-26.** The `reg` reset and `mem` init thirds of item 2 are done.
+The blocker above went away: an init value must be constant (BUG-118) and the
+simulator evaluates any constant (BUG-119), so the clocked fuzzer now puts
+built constant expressions at both sites and compares against Icarus. Inside
+400 seeds it found BUG-121, a silent miscompile.
 
 ## GAP-21 (LOW, language, OPEN) - `clog2(PARAM)` cannot size a port (Verilog-2005 port-list scoping)
 

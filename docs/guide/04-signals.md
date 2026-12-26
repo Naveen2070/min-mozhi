@@ -84,6 +84,10 @@ right where it is defined:
 reg count: bits[8] = 0
 ```
 
+The reset value is fixed before the hardware runs, so it is built from literals,
+`const`s and parameters, never from a signal (`E0201`). To load a runtime value,
+assign it in an `on` block.
+
 Leaving the reset value off is an error (`E0301` / `E1104`). A `reg` is only ever
 updated inside a clocked block, with the `<-` operator (next section, and
 [chapter 8](08-sequential-logic.md)).
@@ -113,7 +117,7 @@ mem m: bits[8][4] = 0      // 4 cells of 8 bits, every cell seeded to 0
 The type reads `bits[W][DEPTH]`: each cell is `bits[8]` and there are `4` of them.
 Like a `reg`, a memory must declare its init value - leaving it off is an error
 (`E1104`) - because every cell powers up in a known state; a memory needs no
-separate reset line.
+separate reset line. It cannot read a signal (`E0201`).
 
 > **ASIC caveat.** The init value is emitted as an `initial`-block seed loop,
 > which simulators and most FPGA synthesis tools honor directly - but a real

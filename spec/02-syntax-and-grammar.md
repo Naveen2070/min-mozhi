@@ -1,6 +1,6 @@
 # Min-Mozhi - Syntax & Grammar
 
-> **Spec v0.2.37.** English flavor shown; see `03-keywords-trilingual.md` for
+> **Spec v0.2.38.** English flavor shown; see `03-keywords-trilingual.md` for
 > Tanglish/Tamil keyword equivalents. The grammar is identical across all
 > three flavors. File extension: **`.mimz`** · CLI: **`mimz`**.
 
@@ -1646,8 +1646,9 @@ because the `_` alternative provides no binding for `x`.
    errors except through the explicit `sync.double_flop`/`sync.pulse`
    synchronizer primitives (section 1.2b).
 6. **Combinational cycles:** rejected (wire graph must be a DAG).
-7. **Const-ness:** widths, params, reset values, `const`, `repeat` bounds fold
-   at compile time.
+7. **Const-ness:** widths, params, `const` and `repeat` bounds fold at compile
+   time. A `reg` reset value and a `mem` initial value are fixed before the
+   hardware runs, so they cannot read a signal or an instance (E0201).
 8. **No signed/unsigned mixing:** conversion only via `signed()`/`unsigned()`.
 
 ## 7. Deferred Features (explicitly out of v0.2)
@@ -1665,6 +1666,9 @@ because the `_` alternative provides no binding for `x`.
 
 ## Changelog
 
+- **v0.2.38 (2026-12-26):** section 6 rule 7: a `mem` initial value is constant
+  like a `reg` reset value, and reading a signal or instance in either is E0201
+  (BUG-118).
 - **v0.2.37 (2026-12-24):** section 1.9: a signal, parameter or `fn` binding
   may not share a file `const`'s name (**`E0005`**, BUG-106).
 - **v0.2.36 (2026-12-23):** section 1.6 now says an instance-array index may not

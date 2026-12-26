@@ -934,6 +934,50 @@ pub fn const_eval_wide(
     crate::checker::consteval::eval(e, &build_env(ints)).map_err(Box::new)
 }
 
+/// The value of a `reg` reset or `mem` init, which the checker has already
+/// limited to constants (BUG-118). [`const_eval_wide`] folds plain arithmetic;
+/// a concatenation, `extend`, a `fn` call or an enum payload needs the value
+/// evaluator (BUG-119).
+pub fn constant_value(
+    e: &Expr,
+    ints: &BTreeMap<String, i128>,
+    funcs: &HashMap<String, FuncDecl>,
+) -> Result<crate::checker::consteval::ConstVal, Box<Diag>> {
+    const_eval_wide(e, ints).or_else(|folding_error| {
+        let mut r = Constants { ints, funcs };
+        let v = eval(&mut r, e).map_err(|_| folding_error)?;
+        let bits = crate::bits::from_limbs(v.to_limbs(), v.width);
+        let negative = v.signed && crate::bits::top_bit_set(&bits, v.width);
+        let (bits, width, signed) = crate::bits::shrink(&bits, v.width, negative);
+        Ok(crate::checker::consteval::ConstVal {
+            bits,
+            width,
+            signed,
+        })
+    })
+}
+
+/// A [`Resolver`] that knows only compile-time constants and functions.
+struct Constants<'a> {
+    ints: &'a BTreeMap<String, i128>,
+    funcs: &'a HashMap<String, FuncDecl>,
+}
+
+impl Resolver for Constants<'_> {
+    fn signal(&mut self, name: &str) -> Result<Val, String> {
+        match self.ints.get(name) {
+            Some(v) => Ok(Val::from_int(*v)),
+            None => Err(format!("`{name}` is not a constant")),
+        }
+    }
+    fn ints(&self) -> &BTreeMap<String, i128> {
+        self.ints
+    }
+    fn funcs(&self) -> Option<&HashMap<String, FuncDecl>> {
+        Some(self.funcs)
+    }
+}
+
 /// A bit index or slice bound must be a non-negative integer inside the value's
 /// width. Rejects negative / out-of-range positions instead of truncating via
 /// `as u32` or a later oversized shift (`>> n`, `n >= 128`, which panics).
