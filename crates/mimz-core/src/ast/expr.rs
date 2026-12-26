@@ -266,6 +266,29 @@ pub enum BinOp {
     Coalesce,
 }
 
+impl BinOp {
+    /// How tightly the operator binds; higher is tighter. Every level is
+    /// left-associative. The parser and the pretty-printer both read this.
+    ///
+    /// unary(10) → mul(9) → add(8) → shift(7) → & (6) → ^ (5) → | (4)
+    /// → comparison(3) → && (2) → || (1) → ?? (0)
+    pub fn precedence(self) -> u8 {
+        use BinOp::*;
+        match self {
+            Mul | MulWrap => 9,
+            Add | Sub | AddWrap | SubWrap => 8,
+            Shl | Shr => 7,
+            BitAnd => 6,
+            BitXor => 5,
+            BitOr => 4,
+            Eq | Ne | Lt | Le | Gt | Ge => 3,
+            LogicAnd => 2,
+            LogicOr => 1,
+            Coalesce => 0,
+        }
+    }
+}
+
 /// The built-in functions — the complete list; users cannot define more.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Builtin {

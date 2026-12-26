@@ -88,7 +88,7 @@ impl Pretty {
             }
             FnStmt::If { cond, then, els } => {
                 let if_kw = self.kw(Kw::If);
-                let cond = self.operand(cond, ind);
+                let cond = self.head(cond, ind);
                 let head = match self.order {
                     Order::Code => format!("{if_kw} {cond} {{"),
                     Order::Thamizh => format!("{cond} {if_kw} {{"),
