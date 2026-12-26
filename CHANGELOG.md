@@ -26,6 +26,8 @@ Compiler versions follow [SemVer](https://semver.org).
 
 ### Fixed
 
+- `mimz compile` accepts `extend` or `trunc` of a named constant inside a
+  concatenation (BUG-120).
 - The simulator accepts a constant next to a `signed` value, as in `a + 5`,
   and no longer misplaces bits when a constant is used in `*` inside a
   concatenation (BUG-107).

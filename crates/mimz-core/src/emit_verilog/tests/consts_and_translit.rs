@@ -100,3 +100,15 @@ fn an_instance_named_like_a_keyword_is_renamed() {
     );
     assert!(v.contains("S always_ ("), "{v}");
 }
+
+/// BUG-120: `extend` of a named constant has a width inside a concatenation.
+#[test]
+fn extend_of_a_named_constant_compiles_inside_a_concatenation() {
+    let v = emit_src(
+        "module M {\n  const K: int = 3\n  in a: bit\n  out y: bits[5]\n  y = { a, extend(K + 1, 4) }\n}\n",
+    );
+    assert!(
+        v.contains("wire [3:0]"),
+        "the constant gets a sized wire: {v}"
+    );
+}

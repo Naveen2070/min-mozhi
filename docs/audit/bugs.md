@@ -23,7 +23,7 @@ entries to the last range file and a row here.**
 | BUG-81–90   | [`bugs/bug-81-90.md`](bugs/bug-81-90.md)     | 10      |
 | BUG-91–100  | [`bugs/bug-91-100.md`](bugs/bug-91-100.md)   | 10      |
 | BUG-101–110 | [`bugs/bug-101-110.md`](bugs/bug-101-110.md) | 10      |
-| BUG-111–120 | [`bugs/bug-111-120.md`](bugs/bug-111-120.md) | 8       |
+| BUG-111–120 | [`bugs/bug-111-120.md`](bugs/bug-111-120.md) | 10      |
 
 ## Every bug
 
@@ -149,6 +149,8 @@ records.
 | **BUG-116** | ⚪ LOW      | FIXED 2026-12-26                                                                      | [a signal named like a Verilog reserved word gives invalid Verilog](bugs/bug-111-120.md#bug-116-low-fixed-2026-12-26---a-signal-named-like-a-verilog-reserved-word-gives-invalid-verilog)                                                                                                                                                                                                                        |
 | **BUG-117** | 🟠 HIGH     | FIXED 2026-12-26                                                                      | [`translate --order` changes `(~a)[0]` into `~a[0]`](bugs/bug-111-120.md#bug-117-high-fixed-2026-12-26---translate---order-changes-a0-into-a0)                                                                                                                                                                                                                                                                   |
 | **BUG-118** | 🟡 MEDIUM   | FIXED 2026-12-26                                                                      | [a `reg` reset or `mem` initial value could read a signal](bugs/bug-111-120.md#bug-118-medium-fixed-2026-12-26---a-reg-reset-or-mem-initial-value-could-read-a-signal)                                                                                                                                                                                                                                           |
+| **BUG-119** | 🟡 MEDIUM   | FIXED 2026-12-26                                                                      | [the simulator rejects a constant concatenation or `extend` as a reset or initial value](bugs/bug-111-120.md#bug-119-medium-fixed-2026-12-26---the-simulator-rejects-a-constant-concatenation-or-extend-as-a-reset-or-initial-value)                                                                                                                                                                             |
+| **BUG-120** | 🟡 MEDIUM   | FIXED 2026-12-26                                                                      | [`extend` of a named constant inside a concatenation stops `mimz compile`](bugs/bug-111-120.md#bug-120-medium-fixed-2026-12-26---extend-of-a-named-constant-inside-a-concatenation-stops-mimz-compile)                                                                                                                                                                                                           |
 
 ## Still open
 

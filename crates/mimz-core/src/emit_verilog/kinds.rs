@@ -625,7 +625,15 @@ fn infer_call(
     match func {
         Builtin::Extend | Builtin::Trunc => {
             let n = const_fold(&args[1])?;
-            let base_signed = infer_kind(&args[0], decls, env)?.signed;
+            // A named constant has no declared `Kind`, only a value
+            // (BUG-120): all this arm needs from it is its sign.
+            let base_signed = match infer_kind(&args[0], decls, env) {
+                Some(k) => k.signed,
+                None if is_constant(&args[0], decls, env) => {
+                    consteval::eval(&args[0], env).is_ok_and(|v| v.is_negative())
+                }
+                None => return None,
+            };
             Some(Kind {
                 width: n,
                 signed: base_signed,
