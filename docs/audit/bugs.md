@@ -24,6 +24,7 @@ entries to the last range file and a row here.**
 | BUG-91–100  | [`bugs/bug-91-100.md`](bugs/bug-91-100.md)   | 10      |
 | BUG-101–110 | [`bugs/bug-101-110.md`](bugs/bug-101-110.md) | 10      |
 | BUG-111–120 | [`bugs/bug-111-120.md`](bugs/bug-111-120.md) | 10      |
+| BUG-121–130 | [`bugs/bug-121-130.md`](bugs/bug-121-130.md) | 2       |
 
 ## Every bug
 
@@ -151,6 +152,8 @@ records.
 | **BUG-118** | 🟡 MEDIUM   | FIXED 2026-12-26                                                                      | [a `reg` reset or `mem` initial value could read a signal](bugs/bug-111-120.md#bug-118-medium-fixed-2026-12-26---a-reg-reset-or-mem-initial-value-could-read-a-signal)                                                                                                                                                                                                                                           |
 | **BUG-119** | 🟡 MEDIUM   | FIXED 2026-12-26                                                                      | [the simulator rejects a constant concatenation or `extend` as a reset or initial value](bugs/bug-111-120.md#bug-119-medium-fixed-2026-12-26---the-simulator-rejects-a-constant-concatenation-or-extend-as-a-reset-or-initial-value)                                                                                                                                                                             |
 | **BUG-120** | 🟡 MEDIUM   | FIXED 2026-12-26                                                                      | [`extend` of a named constant inside a concatenation stops `mimz compile`](bugs/bug-111-120.md#bug-120-medium-fixed-2026-12-26---extend-of-a-named-constant-inside-a-concatenation-stops-mimz-compile)                                                                                                                                                                                                           |
+| **BUG-121** | 🟠 HIGH     | FIXED 2026-12-26                                                                      | [`extend` of a named constant or parameter is 32 bits wide in the emitted Verilog](bugs/bug-121-130.md#bug-121-high-fixed-2026-12-26---extend-of-a-named-constant-or-parameter-is-32-bits-wide-in-the-emitted-verilog)                                                                                                                                                                                           |
+| **BUG-122** | ⚪ LOW      | OPEN                                                                                  | [`extend` of a named constant to a parameter width gives Verilog that does not elaborate](bugs/bug-121-130.md#bug-122-low-open---extend-of-a-named-constant-to-a-parameter-width-gives-verilog-that-does-not-elaborate)                                                                                                                                                                                          |
 
 ## Still open
 
@@ -165,3 +168,4 @@ records.
 | **BUG-103** | ⚪ LOW    | [a payload argument that wraps gives invalid Verilog](bugs/bug-101-110.md#bug-103-low-open---a-payload-argument-that-wraps-gives-invalid-verilog)                                                                                                                        |
 | **BUG-109** | ⚪ LOW    | [a module parameter inside a concatenation member stops `mimz compile`](bugs/bug-101-110.md#bug-109-low-open---a-module-parameter-inside-a-concatenation-member-stops-mimz-compile)                                                                                      |
 | **BUG-113** | ⚪ LOW    | [the IR evaluator panics on a lossless subtraction of a parametric `trunc`](bugs/bug-111-120.md#bug-113-low-open---the-ir-evaluator-panics-on-a-lossless-subtraction-of-a-parametric-trunc)                                                                              |
+| **BUG-122** | ⚪ LOW    | [`extend` of a named constant to a parameter width gives Verilog that does not elaborate](bugs/bug-121-130.md#bug-122-low-open---extend-of-a-named-constant-to-a-parameter-width-gives-verilog-that-does-not-elaborate)                                                  |

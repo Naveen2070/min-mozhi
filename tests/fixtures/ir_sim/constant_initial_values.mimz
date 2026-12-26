@@ -27,6 +27,8 @@ module ConstantInitialValues {
   out payload: bits[4]
   out cell: bits[8]
   out joined: bits[5]
+  out inverted_least: bits[5]
+  out inverted_shifted: bits[5]
   out signed_cell: signed[8]
 
   reg concat_r: bits[8] = { extend(1, 4), extend(K, 4) }
@@ -83,5 +85,7 @@ module ConstantInitialValues {
   }
   cell = store[0]
   joined = { step, extend(K, 4) }
+  inverted_least = min(~extend(K, 5), extend(K, 5))
+  inverted_shifted = ~extend(K, 5) >> 1
   signed_cell = signed_store[0]
 }

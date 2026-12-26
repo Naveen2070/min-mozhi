@@ -26,6 +26,9 @@ Compiler versions follow [SemVer](https://semver.org).
 
 ### Fixed
 
+- The emitted Verilog no longer treats `extend` of a named constant or
+  parameter as 32 bits, which gave wrong values under `~` with no error
+  (BUG-121).
 - The simulator accepts any constant `reg` reset or `mem` initial value,
   including concatenations, `extend`, `fn` calls and enum payloads (BUG-119,
   BUG-39).

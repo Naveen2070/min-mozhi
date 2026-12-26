@@ -3120,6 +3120,18 @@ const HOIST_CALL_SITES: &[HoistCallSite] = &[
             operand` sites — no repro isolates an unresolvable-Kind \
             width-effect match arm specifically.",
     },
+    HoistCallSite {
+        name: "extend of a named constant",
+        via: "hoist_slice_base_if_needed",
+        coverage: "Position: `call`'s own `Builtin::Extend` arm, any \
+            position. Contexts: module body and `fn` body. Fires: \
+            `tests/fixtures/ir_sim/constant_initial_values.mimz` \
+            (`min(~extend(K, 5), extend(K, 5))`, BUG-121). Doesn't fire: a \
+            signal argument (not constant), or one already hoisted to a \
+            sized wire (`extend(1 << 3, 8)`, `examples/english/shift.mimz`). \
+            None branch: no `Kind` when the width names a parameter; the \
+            text passes through unchanged (BUG-122, open).",
+    },
 ];
 
 /// Round-6 plan Task 7 (GAP-17), widened by round-7 plan Task 7 (review
