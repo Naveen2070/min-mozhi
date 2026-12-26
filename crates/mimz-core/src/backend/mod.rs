@@ -86,7 +86,8 @@ pub(crate) fn drivers(m: &Module) -> HashMap<NetId, Source> {
     d
 }
 
-/// Every reserved word of IEEE 1364-2005 (Annex B), sorted.
+/// Every reserved word of IEEE 1364-2005 (Annex B), sorted, plus `wone`,
+/// which Icarus also reserves.
 #[rustfmt::skip]
 pub(crate) const VERILOG_KEYWORDS: &[&str] = &[
     "always", "and", "assign", "automatic", "begin", "buf", "bufif0", "bufif1",
@@ -106,8 +107,40 @@ pub(crate) const VERILOG_KEYWORDS: &[&str] = &[
     "specparam", "strong0", "strong1", "supply0", "supply1", "table", "task",
     "time", "tran", "tranif0", "tranif1", "tri", "tri0", "tri1", "triand",
     "trior", "trireg", "unsigned", "use", "uwire", "vectored", "wait", "wand",
-    "weak0", "weak1", "while", "wire", "wor", "xnor", "xor",
+    "weak0", "weak1", "while", "wire", "wone", "wor", "xnor", "xor",
 ];
+
+/// The words IEEE 1800-2023 (SystemVerilog) adds to the list above, sorted.
+/// Legal Verilog names, but a tool reading a `.v` file as SystemVerilog
+/// rejects them.
+#[rustfmt::skip]
+pub(crate) const SYSTEMVERILOG_KEYWORDS: &[&str] = &[
+    "accept_on", "alias", "always_comb", "always_ff", "always_latch", "assert",
+    "assume", "before", "bind", "bins", "binsof", "bit", "break", "byte",
+    "chandle", "checker", "class", "clocking", "const", "constraint", "context",
+    "continue", "cover", "covergroup", "coverpoint", "cross", "dist", "do",
+    "endchecker", "endclass", "endclocking", "endgroup", "endinterface",
+    "endpackage", "endprogram", "endproperty", "endsequence", "enum",
+    "eventually", "expect", "export", "extends", "extern", "final",
+    "first_match", "foreach", "forkjoin", "global", "iff", "ignore_bins",
+    "illegal_bins", "implements", "implies", "import", "inside", "int",
+    "interconnect", "interface", "intersect", "join_any", "join_none", "let",
+    "local", "logic", "longint", "matches", "modport", "nettype", "new",
+    "nexttime", "null", "package", "packed", "priority", "program", "property",
+    "protected", "pure", "rand", "randc", "randcase", "randsequence", "ref",
+    "reject_on", "restrict", "return", "s_always", "s_eventually", "s_nexttime",
+    "s_until", "s_until_with", "sequence", "shortint", "shortreal", "soft",
+    "solve", "static", "string", "strong", "struct", "super", "sync_accept_on",
+    "sync_reject_on", "tagged", "this", "throughout", "timeprecision",
+    "timeunit", "type", "typedef", "union", "unique", "unique0", "until",
+    "until_with", "untyped", "var", "virtual", "void", "wait_order", "weak",
+    "wildcard", "with", "within",
+];
+
+/// A word the emitted code must not use as a name.
+pub(crate) fn is_reserved_word(s: &str) -> bool {
+    VERILOG_KEYWORDS.contains(&s) || SYSTEMVERILOG_KEYWORDS.contains(&s)
+}
 
 /// A legal, unique Verilog identifier for `name`: Tamil romanized with the
 /// AST emitter's scheme, other illegal characters `_`, a leading digit
@@ -128,7 +161,7 @@ pub fn legal_name(name: &str, used: &mut HashSet<String>) -> String {
     if s.is_empty() || s.starts_with(|c: char| c.is_ascii_digit()) {
         s.insert(0, '_');
     }
-    if VERILOG_KEYWORDS.contains(&s.as_str()) {
+    if is_reserved_word(&s) {
         s.push('_');
     }
     let mut candidate = s.clone();
@@ -153,7 +186,7 @@ pub(crate) fn spell_port(
         let s = p.get(n);
         let plain = s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
             && !s.starts_with(|c: char| c.is_ascii_digit())
-            && !VERILOG_KEYWORDS.contains(&s.as_str());
+            && !is_reserved_word(&s);
         if plain && used.insert(s.clone()) {
             return s;
         }

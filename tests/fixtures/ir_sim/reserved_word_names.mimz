@@ -1,0 +1,56 @@
+// BUG-116: a name that is a Verilog or SystemVerilog keyword is renamed where it is written on
+// its own (`small` -> `small_`), and left alone where it is only part of a
+// longer name (`p_small`, `edge_b`).
+bundle Pair {
+  pull0: bits[4]
+  pull1: bits[4]
+}
+
+enum edge {
+  strong0,
+  weak1
+}
+
+const table: int = 4
+
+fn specify(cell: bits[4]) -> bits[4] {
+  let buf = cell +% 1
+  buf
+}
+
+module wait(medium: int = 4) {
+  in small: bits[medium]
+  out large: bits[medium]
+  large = ~small
+}
+
+module ReservedWordNames {
+  clock time
+  reset tri
+  in small: bits[table]
+  in table2: Pair
+  in go: bit
+  wire tran: bits[4] = specify(small)
+  wire task: edge = if go { edge.weak1 } else { edge.strong0 }
+  reg buf: bits[4] = 0
+  mem cmos: bits[4][4] = 0
+  let cell = wait(medium: 4) { small: tran }
+  out output2: bits[4]
+  out wand: bits[4]
+  out wor: bits[4]
+  out wone: bits[4]
+  in logic: bits[4]
+  out priority: bits[4]
+  on rise(time) {
+    buf <- cell.large
+    cmos[small[1:0]] <- tran
+  }
+  output2 = buf
+  wone = ~buf
+  priority = logic
+  wand = cmos[small[1:0]]
+  wor = match task {
+    edge.weak1 => table2.pull0
+    edge.strong0 => table2.pull1
+  }
+}

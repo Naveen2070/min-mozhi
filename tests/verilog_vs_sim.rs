@@ -8,6 +8,7 @@ mod support;
 use mimz::sim::kernel::Sim;
 use mimz_core::ast::TopItem;
 use mimz_core::bits::to_limbs;
+use mimz_core::emit_verilog::{ProjectNames, project_names};
 use mimz_core::value::Bits;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -48,6 +49,7 @@ fn compare(bin: &Path, path: &Path, rel: &str, work: &Path) -> usize {
         "{rel}: {}",
         String::from_utf8_lossy(&out.stderr)
     );
+    let names = project_names(&asts);
     let modules = asts[0].items.iter().filter_map(|i| match i {
         TopItem::Module(m) => Some(m.name.name.clone()),
         _ => None,
@@ -58,7 +60,7 @@ fn compare(bin: &Path, path: &Path, rel: &str, work: &Path) -> usize {
             let design =
                 mimz_core::elaborate::elaborate_project(&asts, Some(&name), &Default::default())
                     .unwrap_or_else(|e| panic!("{at}: {}", e.msg));
-            usize::from(one(bin, &at, &name, design, &verilog, work))
+            usize::from(one(bin, &at, &name, design, &names, &verilog, work))
         })
         .sum()
 }
@@ -68,6 +70,7 @@ fn one(
     at: &str,
     name: &str,
     design: mimz_core::elaborate::Design,
+    names: &ProjectNames,
     verilog: &Path,
     work: &Path,
 ) -> bool {
@@ -103,18 +106,27 @@ fn one(
     let mut tb = String::from("module tb;\n");
     let mut ports = Vec::new();
     for (n, w) in &inputs {
-        writeln!(tb, "  reg [{}:0] {n};", w - 1).unwrap();
+        writeln!(tb, "  reg [{}:0] {};", w - 1, names.get(n)).unwrap();
     }
     for (n, w) in &outputs {
-        writeln!(tb, "  wire [{}:0] {n};", w - 1).unwrap();
+        writeln!(tb, "  wire [{}:0] {};", w - 1, names.get(n)).unwrap();
     }
     if let Some(c) = &clock {
-        writeln!(tb, "  reg {c} = 0;").unwrap();
+        writeln!(tb, "  reg {} = 0;", names.get(c)).unwrap();
         ports.push(c.clone());
     }
     ports.extend(inputs.iter().chain(&outputs).map(|(n, _)| n.clone()));
-    let conns: Vec<String> = ports.iter().map(|p| format!(".{p}({p})")).collect();
-    writeln!(tb, "  {name} dut({});\n  initial begin", conns.join(", ")).unwrap();
+    let conns: Vec<String> = ports
+        .iter()
+        .map(|p| format!(".{0}({0})", names.get(p)))
+        .collect();
+    writeln!(
+        tb,
+        "  {} dut({});\n  initial begin",
+        names.get(name),
+        conns.join(", ")
+    )
+    .unwrap();
 
     let mut sim = Sim::new(design);
     let mut expected = Vec::new();
@@ -131,7 +143,7 @@ fn one(
                 (u128::from(next()) << 64 | u128::from(next())) & support::mask(*width)
             };
             sim.set(n, Bits::Small(raw)).unwrap();
-            writeln!(tb, "    {n} = {width}'h{raw:x};").unwrap();
+            writeln!(tb, "    {} = {width}'h{raw:x};", names.get(n)).unwrap();
         }
         // An assertion that fires on these inputs ends both runs here.
         if clock.as_ref().is_some_and(|c| sim.tick(c).is_err()) {
@@ -146,12 +158,15 @@ fn one(
         };
         expected.push(format!("V {}", line.join(" ")));
         match &clock {
-            Some(c) => writeln!(tb, "    #1; {c} = 1; #1; {c} = 0; #1;").unwrap(),
+            Some(c) => {
+                let c = names.get(c);
+                writeln!(tb, "    #1; {c} = 1; #1; {c} = 0; #1;").unwrap()
+            }
             None => tb.push_str("    #3;\n"),
         }
         let format = vec!["%b"; outputs.len()].join(" ");
-        let names: Vec<&str> = outputs.iter().map(|(n, _)| n.as_str()).collect();
-        writeln!(tb, "    $display(\"V {format}\", {});", names.join(", ")).unwrap();
+        let shown: Vec<String> = outputs.iter().map(|(n, _)| names.get(n)).collect();
+        writeln!(tb, "    $display(\"V {format}\", {});", shown.join(", ")).unwrap();
     }
     tb.push_str("    $finish;\n  end\nendmodule\n");
 
