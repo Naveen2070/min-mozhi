@@ -22,8 +22,9 @@ this page is the human ledger).
 > (2026-07-10 - 2026-07-11) after the workspace split landed; fixed by
 > adding `--workspace` to its clippy/test/doc/build steps.
 
-**1789 tests** as of 2026-12-26 (`cargo test --workspace`; the count is
+**1790 tests** as of 2026-12-26 (`cargo test --workspace`; the count is
 re-derived from source by `tests/docs_sync.rs`, so this page must track it —
++1 from closing GAP-20: `tests/differential_fuzz.rs`. Previously at 1789:
 +1 from BUG-120: `emit_verilog/tests/consts_and_translit.rs`. Previously at 1788:
 +2 from BUG-118: `checker/tests/names_and_consts.rs`. Previously at 1786:
 +3 from BUG-75 and BUG-117: `crates/mimz-core/src/pretty/tests.rs`. Previously at 1783:
@@ -471,7 +472,7 @@ against a bare bundle-typed `fn` parameter inside that fn's own body
 | `tests/cli.rs`                                      |       38 | workspace integration (runs the binary)                                                                    |
 | `tests/compile_string.rs`                           |       14 | workspace integration (in-process lib)                                                                     |
 | `tests/config.rs`                                   |        7 | workspace integration                                                                                      |
-| `tests/differential_fuzz.rs`                        |        8 | workspace integration (generative + Icarus + IR)                                                           |
+| `tests/differential_fuzz.rs`                        |        9 | workspace integration (generative + Icarus + IR)                                                           |
 | `tests/docs_sync.rs`                                |        6 | workspace integration (doc staleness guard)                                                                |
 | `tests/errors.rs`                                   |        4 | workspace integration (error fixtures)                                                                     |
 | `tests/eval.rs`                                     |       15 | workspace integration                                                                                      |
@@ -504,7 +505,7 @@ against a bare bundle-typed `fn` parameter inside that fn's own body
 | `tests/test_run.rs`                                 |        9 | workspace integration                                                                                      |
 | `tests/translate.rs`                                |       15 | workspace integration                                                                                      |
 | `tests/wasm_parity.rs`                              |        2 | workspace integration (CLI vs. WASM)                                                                       |
-| **Total**                                           | **1789** |                                                                                                            |
+| **Total**                                           | **1790** |                                                                                                            |
 
 Fixture counts (current): **121** error fixtures (`tests/fixtures/errors/*.mimz`,
 plus a `README.md` and the `e0110_support/` helper folder) · **8** grammar
