@@ -1,0 +1,87 @@
+// Reset and initial values built from constants (BUG-119, BUG-39).
+enum Packet { Idle, Data(value: bits[4]) }
+
+fn twice(x: bits[4]) -> bits[8] {
+  { x, x }
+}
+
+module ConstantInitialValues {
+  const K: int = 3
+
+  clock clk
+  reset rst
+  in step: bit
+
+  out concat: bits[8]
+  out extended: bits[8]
+  out repeated: bits[8]
+  out truncated: bits[4]
+  out negative: signed[8]
+  out called: bits[8]
+  out one_bit: bit
+  out sliced: bits[2]
+  out least: bits[4]
+  out reduced: bit
+  out inverted: bits[4]
+  out chosen: bits[8]
+  out payload: bits[4]
+  out cell: bits[8]
+  out joined: bits[5]
+  out signed_cell: signed[8]
+
+  reg concat_r: bits[8] = { extend(1, 4), extend(K, 4) }
+  reg extended_r: bits[8] = extend(K, 8)
+  reg repeated_r: bits[8] = {2{extend(K, 4)}}
+  reg truncated_r: bits[4] = trunc(extend(K + 12, 8), 4)
+  reg negative_r: signed[8] = extend(signed(extend(K + 9, 4)), 8)
+  reg called_r: bits[8] = twice(5)
+  reg one_bit_r: bit = extend(K, 4)[1]
+  reg sliced_r: bits[2] = extend(K, 4)[1:0]
+  reg least_r: bits[4] = min(extend(K, 4), 2)
+  reg reduced_r: bit = |extend(K, 4)
+  reg inverted_r: bits[4] = ~extend(K, 4)
+  reg chosen_r: bits[8] = if K == 3 { extend(K + 1, 8) } else { 0 }
+  reg tagged_r: Packet = Packet.Data(9)
+  mem store: bits[8][4] = { extend(K, 4), extend(9, 4) }
+  mem signed_store: signed[8][2] = extend(signed(extend(K + 9, 4)), 8)
+
+  on rise(clk) {
+    if step {
+      concat_r <- ~concat_r
+      extended_r <- ~extended_r
+      repeated_r <- ~repeated_r
+      truncated_r <- ~truncated_r
+      negative_r <- ~negative_r
+      called_r <- ~called_r
+      one_bit_r <- !one_bit_r
+      sliced_r <- ~sliced_r
+      least_r <- ~least_r
+      reduced_r <- !reduced_r
+      inverted_r <- ~inverted_r
+      chosen_r <- ~chosen_r
+      tagged_r <- Packet.Idle
+      store[0] <- cell
+      signed_store[0] <- signed_cell
+    }
+  }
+
+  concat = concat_r
+  extended = extended_r
+  repeated = repeated_r
+  truncated = truncated_r
+  negative = negative_r
+  called = called_r
+  one_bit = one_bit_r
+  sliced = sliced_r
+  least = least_r
+  reduced = reduced_r
+  inverted = inverted_r
+  chosen = chosen_r
+  payload = match tagged_r {
+    Packet.Data(value) => value
+    Packet.Idle => 0
+  }
+  cell = store[0]
+  joined = { step, extend(K, 4) }
+  signed_cell = signed_store[0]
+}

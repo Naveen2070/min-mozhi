@@ -3351,8 +3351,8 @@ fn bug_66_a1_repeat_unrolled_instance_port_connection_hoist_matches_icarus() {
     differential_clocked(src, Some("Fuzz"), &[("a", 0b1111), ("b", 0b1010)]);
 }
 
-/// Compiles `src` and runs it in Icarus, without `mimz-sim`: its elaborator
-/// cannot evaluate a concatenation or `extend` in a `reg` reset or `mem` init.
+/// Compiles `src` and runs it in Icarus alone, so these hoisting regressions
+/// judge the emitted Verilog without the simulator.
 fn icarus_only_clocked(
     bin: &std::path::Path,
     src: &str,

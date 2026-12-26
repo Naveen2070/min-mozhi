@@ -26,7 +26,7 @@ use crate::ast::{
     SeqStmt, UnOp,
 };
 
-use crate::value::{const_eval, const_eval_wide, pick_module, type_width};
+use crate::value::{const_eval, constant_value, pick_module, type_width};
 
 use crate::diag::Diag;
 

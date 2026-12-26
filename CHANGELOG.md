@@ -26,6 +26,9 @@ Compiler versions follow [SemVer](https://semver.org).
 
 ### Fixed
 
+- The simulator accepts any constant `reg` reset or `mem` initial value,
+  including concatenations, `extend`, `fn` calls and enum payloads (BUG-119,
+  BUG-39).
 - `mimz compile` accepts `extend` or `trunc` of a named constant inside a
   concatenation (BUG-120).
 - The simulator accepts a constant next to a `signed` value, as in `a + 5`,
