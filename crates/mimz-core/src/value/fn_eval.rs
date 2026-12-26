@@ -414,8 +414,7 @@ pub(super) fn call<R: Resolver>(r: &mut R, func: Builtin, args: &[Expr]) -> Resu
             Ok(Val { signed: false, ..v })
         }
         Builtin::Min => {
-            let a = eval(r, &args[0])?;
-            let b = eval(r, &args[1])?;
+            let (a, b) = super::operands(r, &args[0], &args[1])?;
             Ok(wider_of(
                 if cmp_lt(a.clone(), b.clone()) { &a } else { &b },
                 &a,
@@ -423,8 +422,7 @@ pub(super) fn call<R: Resolver>(r: &mut R, func: Builtin, args: &[Expr]) -> Resu
             ))
         }
         Builtin::Max => {
-            let a = eval(r, &args[0])?;
-            let b = eval(r, &args[1])?;
+            let (a, b) = super::operands(r, &args[0], &args[1])?;
             Ok(wider_of(
                 if cmp_lt(a.clone(), b.clone()) { &b } else { &a },
                 &a,
