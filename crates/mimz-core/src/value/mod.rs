@@ -340,6 +340,54 @@ fn is_constant_arithmetic<R: Resolver>(r: &R, e: &Expr) -> bool {
     }
 }
 
+/// Is `e` a compile-time integer to the checker: built from literals and named
+/// constants only?
+fn is_constant<R: Resolver>(r: &R, e: &Expr) -> bool {
+    match &e.kind {
+        ExprKind::Bool(_) => true,
+        ExprKind::Binary { op, lhs, rhs } => {
+            !matches!(
+                op,
+                BinOp::AddWrap | BinOp::SubWrap | BinOp::MulWrap | BinOp::Coalesce
+            ) && is_constant(r, lhs)
+                && is_constant(r, rhs)
+        }
+        ExprKind::Unary { expr, .. } => is_constant(r, expr),
+        ExprKind::Call {
+            func: Builtin::Clog2,
+            ..
+        } => true,
+        _ => is_constant_arithmetic(r, e),
+    }
+}
+
+/// BUG-107: next to a `bits` or `signed` operand, a constant takes that
+/// operand's signedness and at least its width, as the checker types it and
+/// Verilog computes it. `v` is what `e` evaluated to.
+fn adapt_constant<R: Resolver>(r: &R, e: &Expr, v: Val, sibling: &Val) -> Val {
+    if !is_constant(r, e) {
+        return v;
+    }
+    let signed = v.signed || sibling.signed;
+    let own = v.width + u32::from(signed && !v.signed);
+    resize_to_width(v, own.max(sibling.width), signed)
+}
+
+/// Both operands of an operator whose sides share one type, with a constant
+/// side adapted to the other.
+fn operands<R: Resolver>(r: &mut R, lhs: &Expr, rhs: &Expr) -> Result<(Val, Val), Box<Diag>> {
+    let a = eval(r, lhs)?;
+    let b = eval(r, rhs)?;
+    Ok(match (is_constant(r, lhs), is_constant(r, rhs)) {
+        (true, false) => (adapt_constant(r, lhs, a, &b), b),
+        (false, true) => {
+            let b = adapt_constant(r, rhs, b, &a);
+            (a, b)
+        }
+        _ => (a, b),
+    })
+}
+
 /// The value of [`is_constant_arithmetic`] `e`, computed exactly (a negative
 /// result is signed, so it sign-extends into a wider slot). `None` leaves `e`
 /// to the ordinary evaluator, which reports the error.
@@ -373,13 +421,14 @@ fn widen_to_siblings<'e, R: Resolver>(
         return taken;
     }
     let mut width = taken.width;
+    let mut signed = taken.signed;
     for sibling in siblings {
         if let Ok(v) = eval(r, sibling) {
             width = width.max(v.width);
+            signed |= v.signed;
         }
     }
-    if width > taken.width {
-        let signed = taken.signed;
+    if width > taken.width || signed != taken.signed {
         resize_to_width(taken, width, signed)
     } else {
         taken
@@ -481,8 +530,11 @@ pub fn eval<R: Resolver>(r: &mut R, e: &Expr) -> Result<Val, Box<Diag>> {
             ..
         } => binary::eval_shift_chain(r, e),
         ExprKind::Binary { op, lhs, rhs } => {
-            let l = eval(r, lhs)?;
-            let rr = eval(r, rhs)?;
+            let (l, rr) = if matches!(op, BinOp::LogicAnd | BinOp::LogicOr) {
+                (eval(r, lhs)?, eval(r, rhs)?)
+            } else {
+                operands(r, lhs, rhs)?
+            };
             binary_ctx(*op, l, rr, None, e.span)
         }
         ExprKind::IfExpr { cond, then, els } => {

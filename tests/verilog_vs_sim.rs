@@ -149,13 +149,15 @@ fn one(
         if clock.as_ref().is_some_and(|c| sim.tick(c).is_err()) {
             break;
         }
-        let Ok(line) = outputs
+        // A value the simulator cannot compute fails here: it used to end the
+        // run early, which hid BUG-107.
+        let line: Vec<String> = outputs
             .iter()
-            .map(|(n, w)| sim.peek(n).map(|v| binary(&v, *w)))
-            .collect::<Result<Vec<_>, _>>()
-        else {
-            break;
-        };
+            .map(|(n, w)| match sim.peek(n) {
+                Ok(v) => binary(&v, *w),
+                Err(e) => panic!("{at}: simulator: {e:?}"),
+            })
+            .collect();
         expected.push(format!("V {}", line.join(" ")));
         match &clock {
             Some(c) => {

@@ -31,7 +31,7 @@ impl Pretty {
             }
             SeqStmt::If { cond, then, els } => {
                 let if_kw = self.kw(Kw::If);
-                let cond = self.operand(cond, ind);
+                let cond = self.head(cond, ind);
                 let head = match self.order {
                     Order::Code => format!("{if_kw} {cond} {{"),
                     Order::Thamizh => format!("{cond} {if_kw} {{"),
@@ -166,7 +166,7 @@ impl Pretty {
             }
             TestStmt::If { cond, then, els } => {
                 // Always code-order — the parser only flips `on`-block `if`.
-                let head = format!("{} {} {{", self.kw(Kw::If), self.operand(cond, ind));
+                let head = format!("{} {} {{", self.kw(Kw::If), self.head(cond, ind));
                 self.line(&head);
                 self.indent += 1;
                 for s in then {

@@ -478,7 +478,7 @@ whatever comes back and sets the exit code.
 
 ## How the tests keep this picture true
 
-`cargo test --workspace` runs several layers (**1783 tests** today -
+`cargo test --workspace` runs several layers (**1786 tests** today -
 run `cargo test-summary --workspace` for the exact per-binary count; the
 full ledger and "what a failure means" notes are in
 [`docs/code/10-test-map.md`](code/10-test-map.md)):

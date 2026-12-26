@@ -23,6 +23,13 @@ Compiler versions follow [SemVer](https://semver.org).
 
 ### Fixed
 
+- The simulator accepts a constant next to a `signed` value, as in `a + 5`,
+  and no longer misplaces bits when a constant is used in `*` inside a
+  concatenation (BUG-107).
+- `mimz translate --order` no longer turns `(~a)[0]` into `~a[0]`, a different
+  circuit, or `& &a` into `&&a` (BUG-117).
+- `mimz translate --order` output no longer fails to parse on long operator
+  chains (BUG-75).
 - `mimz compile`: a name that is a Verilog keyword, such as `in small: bit`, no
   longer gives Verilog that does not compile. It is written as `small_`, so use
   that name when you connect to it from your own Verilog (BUG-116).

@@ -40,17 +40,59 @@ impl Pretty {
         }
     }
 
-    /// An operand in a precedence-sensitive position (binary/unary operand,
-    /// `if` condition, `match` scrutinee). Parenthesize anything that is not
-    /// atomic so the tree re-parses identically; atoms/postfix bind tightest
-    /// and need no parens.
-    pub(super) fn operand(&self, e: &Expr, ind: usize) -> String {
+    // The parentheses below are only the ones the tree needs: each extra pair
+    // is one more level against the parser's nesting limit (BUG-75).
+
+    /// The operand of a prefix operator. Binary, `if` and `match` bind looser.
+    fn operand(&self, e: &Expr, ind: usize) -> String {
         match e.kind {
             ExprKind::Binary { .. } | ExprKind::IfExpr { .. } | ExprKind::Match { .. } => {
-                format!("({})", self.expr(e, ind))
+                self.grouped(e, ind)
             }
             _ => self.expr(e, ind),
         }
+    }
+
+    /// What is indexed, sliced or field-accessed. A prefix operator binds
+    /// looser too: `~a[0]` is `~(a[0])`.
+    fn base(&self, e: &Expr, ind: usize) -> String {
+        match e.kind {
+            ExprKind::Unary { .. } => self.grouped(e, ind),
+            _ => self.operand(e, ind),
+        }
+    }
+
+    /// One side of a binary operator of precedence `parent`. Levels are
+    /// left-associative, so an equal level needs parentheses on the right, and
+    /// on either side of a comparison, which would otherwise chain.
+    fn side(&self, e: &Expr, parent: u8, right: bool, ind: usize) -> String {
+        let needs = match &e.kind {
+            ExprKind::Binary { op, .. } => {
+                let child = op.precedence();
+                let comparisons = child == parent && parent == BinOp::Eq.precedence();
+                child < parent || (child == parent && right) || comparisons
+            }
+            ExprKind::IfExpr { .. } | ExprKind::Match { .. } => true,
+            _ => false,
+        };
+        if needs {
+            self.grouped(e, ind)
+        } else {
+            self.expr(e, ind)
+        }
+    }
+
+    /// An `if` condition or `match` scrutinee: it ends at the `{` or keyword
+    /// that follows, so only another `if`/`match` needs parentheses.
+    pub(super) fn head(&self, e: &Expr, ind: usize) -> String {
+        match e.kind {
+            ExprKind::IfExpr { .. } | ExprKind::Match { .. } => self.grouped(e, ind),
+            _ => self.expr(e, ind),
+        }
+    }
+
+    fn grouped(&self, e: &Expr, ind: usize) -> String {
+        format!("({})", self.expr(e, ind))
     }
 
     /// Emit an expression. `ind` is the column level for any block this
@@ -62,21 +104,31 @@ impl Pretty {
             ExprKind::Bool(b) => self.kw(if *b { Kw::True } else { Kw::False }).to_string(),
             ExprKind::Ident(name) => name.clone(),
             ExprKind::Field { base, field } => {
-                format!("{}.{}", self.operand(base, ind), field.name)
+                format!("{}.{}", self.base(base, ind), field.name)
             }
-            ExprKind::Unary { op, expr } => format!("{}{}", un_op(*op), self.operand(expr, ind)),
+            ExprKind::Unary { op, expr } => {
+                let op = un_op(*op);
+                let inner = self.operand(expr, ind);
+                // `& &a` and `| |a`: written together they lex as `&&`, `||`.
+                let gap = if matches!(op, "&" | "|") && inner.starts_with(op) {
+                    " "
+                } else {
+                    ""
+                };
+                format!("{op}{gap}{inner}")
+            }
             ExprKind::Binary { op, lhs, rhs } => {
                 format!(
                     "{} {} {}",
-                    self.operand(lhs, ind),
+                    self.side(lhs, op.precedence(), false, ind),
                     bin_op(*op),
-                    self.operand(rhs, ind)
+                    self.side(rhs, op.precedence(), true, ind)
                 )
             }
             ExprKind::IfExpr { cond, then, els } => {
                 let if_kw = self.kw(Kw::If);
                 let else_kw = self.kw(Kw::Else);
-                let cond = self.operand(cond, ind);
+                let cond = self.head(cond, ind);
                 let then = self.expr(then, ind);
                 let els = self.expr(els, ind);
                 match self.order {
@@ -88,7 +140,7 @@ impl Pretty {
             }
             ExprKind::Match { scrutinee, arms } => {
                 let match_kw = self.kw(Kw::Match);
-                let scrut = self.operand(scrutinee, ind);
+                let scrut = self.head(scrutinee, ind);
                 // One arm per line (the parser separates arms by newlines, not
                 // commas), indented one level deeper than the opening line.
                 let inner = pad(ind + 1);
@@ -120,12 +172,12 @@ impl Pretty {
                 format!("{{{}{{{p}}}}}", self.expr(count, ind))
             }
             ExprKind::Index { base, index } => {
-                format!("{}[{}]", self.operand(base, ind), self.expr(index, ind))
+                format!("{}[{}]", self.base(base, ind), self.expr(index, ind))
             }
             ExprKind::Slice { base, hi, lo } => {
                 format!(
                     "{}[{}:{}]",
-                    self.operand(base, ind),
+                    self.base(base, ind),
                     self.expr(hi, ind),
                     self.expr(lo, ind)
                 )
