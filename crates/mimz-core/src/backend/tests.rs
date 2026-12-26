@@ -358,6 +358,7 @@ fn legal_name_escapes_keywords_digits_and_duplicates() {
     assert_eq!(legal_name("table", &mut used), "table_");
     assert_eq!(legal_name("event", &mut used), "event_");
     assert_eq!(legal_name("module", &mut used), "module_");
+    assert_eq!(legal_name("logic", &mut used), "logic_");
     assert_eq!(legal_name("3x", &mut used), "_3x");
     assert_eq!(legal_name("a.b", &mut used), "a_b");
     assert_eq!(legal_name("a", &mut used), "a");

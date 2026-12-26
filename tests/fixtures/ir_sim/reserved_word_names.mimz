@@ -1,4 +1,4 @@
-// BUG-116: a name that is a Verilog keyword is renamed where it is written on
+// BUG-116: a name that is a Verilog or SystemVerilog keyword is renamed where it is written on
 // its own (`small` -> `small_`), and left alone where it is only part of a
 // longer name (`p_small`, `edge_b`).
 bundle Pair {
@@ -39,12 +39,15 @@ module ReservedWordNames {
   out wand: bits[4]
   out wor: bits[4]
   out wone: bits[4]
+  in logic: bits[4]
+  out priority: bits[4]
   on rise(time) {
     buf <- cell.large
     cmos[small[1:0]] <- tran
   }
   output2 = buf
   wone = ~buf
+  priority = logic
   wand = cmos[small[1:0]]
   wor = match task {
     edge.weak1 => table2.pull0

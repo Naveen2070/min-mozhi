@@ -5,7 +5,7 @@
 //! the backstop for direct API users who skip the pre-pass).
 //!
 //! Scheme (decision 2026-06-12, spec/02 section 2 note):
-//! - ASCII names pass through untouched, except a Verilog keyword that would
+//! - ASCII names pass through untouched, except a (System)Verilog keyword that would
 //!   be written on its own (`in small: bit`), which gets a `_` suffix. A
 //!   name only ever written as part of another (a bundle field `p_small`, an
 //!   enum variant `E_edge`) is left alone.
@@ -23,7 +23,7 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::ast::*;
-use crate::backend::VERILOG_KEYWORDS;
+use crate::backend::{SYSTEMVERILOG_KEYWORDS, VERILOG_KEYWORDS, is_reserved_word};
 
 /// Rewrite every identifier in `files` to ASCII, in place. Call after the
 /// checker (names are validated against the ORIGINAL spelling) and before
@@ -37,7 +37,19 @@ pub fn transliterate(files: &mut [File]) {
 /// `rewrite` writes each allocated name back into the AST.
 fn name_passes(files: &mut [File], rewrite: bool) -> NameAllocator {
     let mut names = NameAllocator::new();
-    names.escape = files.iter().flat_map(standalone_keywords).collect();
+    let bundles: HashSet<String> = files.iter().flat_map(bundle_names).collect();
+    names.escape = files
+        .iter()
+        .flat_map(|f| standalone_keywords(f, &bundles))
+        .collect();
+    // An extern's names must match the real module's, which may be Verilog
+    // that uses a SystemVerilog word such as `logic`.
+    for name in files.iter().flat_map(extern_names) {
+        if SYSTEMVERILOG_KEYWORDS.contains(&name.as_str()) {
+            names.escape.remove(&name);
+        }
+    }
+    names.escape.extend(joined_keyword_heads(files, &bundles));
     // Pass 1: every ASCII name claims its spelling, so a romanization can
     // never collide with a name the user already wrote.
     for f in files.iter_mut() {
@@ -56,13 +68,13 @@ fn name_passes(files: &mut [File], rewrite: bool) -> NameAllocator {
     names
 }
 
-/// The Verilog keywords this file declares as a name that is written on its
-/// own. Bundle and array signals, instances and enum names are only ever part
-/// of a longer name, so they are not collected.
-fn standalone_keywords(f: &File) -> HashSet<String> {
+/// The reserved words this file declares as a name that is written on its
+/// own. Bundle and array signals and enum names are only ever part of a longer
+/// name, so they are not collected.
+fn standalone_keywords(f: &File, bundles: &HashSet<String>) -> HashSet<String> {
     let mut out = HashSet::new();
     let mut add = |name: &str| {
-        if VERILOG_KEYWORDS.contains(&name) {
+        if is_reserved_word(name) {
             out.insert(name.to_string());
         }
     };
@@ -72,12 +84,7 @@ fn standalone_keywords(f: &File) -> HashSet<String> {
             TopItem::Module(m) => {
                 add(&m.name.name);
                 m.params.iter().for_each(|p| add(&p.name.name));
-                declared(&m.items, &mut add);
-            }
-            TopItem::ExternModule(m) => {
-                add(&m.name.name);
-                m.params.iter().for_each(|p| add(&p.name.name));
-                declared(&m.items, &mut add);
+                declared(&m.items, bundles, &mut add);
             }
             TopItem::Func(f) => {
                 add(&f.name.name);
@@ -85,35 +92,139 @@ fn standalone_keywords(f: &File) -> HashSet<String> {
                 fn_locals(&f.stmts, &mut add);
             }
             TopItem::Enum(_) | TopItem::Bundle(_) | TopItem::Test(_) | TopItem::Error(_) => {}
+            TopItem::ExternModule(_) => {}
         }
     }
     out
 }
 
-fn declared(items: &[ModuleItem], add: &mut dyn FnMut(&str)) {
-    let whole = |ty: &Type| !matches!(ty, Type::Bundle { .. } | Type::Array { .. });
+/// The names an `extern module` shares with the real Verilog module.
+fn extern_names(f: &File) -> Vec<String> {
+    let mut out = Vec::new();
+    for item in &f.items {
+        if let TopItem::ExternModule(m) = item {
+            out.push(m.name.name.clone());
+            out.extend(m.params.iter().map(|p| p.name.name.clone()));
+            declared(&m.items, &HashSet::new(), &mut |name| {
+                out.push(name.to_string())
+            });
+        }
+    }
+    out
+}
+
+/// A signal of this type keeps its name as written. A bundle is split into
+/// `name_field` parts and an array into `name_0`, ...
+fn is_whole(ty: &Type, bundles: &HashSet<String>) -> bool {
+    match ty {
+        Type::Bundle { .. } | Type::Array { .. } => false,
+        // A bundle without parameters is written like an enum type.
+        Type::Named(q) => !bundles.contains(&q.name.name),
+        _ => true,
+    }
+}
+
+fn declared(items: &[ModuleItem], bundles: &HashSet<String>, add: &mut dyn FnMut(&str)) {
     for item in items {
         match item {
             ModuleItem::Port { name, ty, .. }
             | ModuleItem::Wire { name, ty, .. }
             | ModuleItem::Reg { name, ty, .. }
-                if whole(ty) =>
+                if is_whole(ty, bundles) =>
             {
                 add(&name.name)
             }
             ModuleItem::Clock(n) | ModuleItem::Reset { name: n, .. } => add(&n.name),
+            // An element of an instance array is written `name_0`, never bare.
+            ModuleItem::Inst(i) if i.index.is_none() => add(&i.name.name),
             ModuleItem::Mem { name, .. } => add(&name.name),
             ModuleItem::Const(c) => add(&c.name.name),
             ModuleItem::SyncLoop(l) => add(&l.result_name.name),
             ModuleItem::BundleDestructure { bindings, .. } => {
                 bindings.iter().for_each(|b| add(&b.name))
             }
-            ModuleItem::Repeat(r) => declared(&r.items, add),
-            ModuleItem::ForEach(f) => declared(&f.items, add),
+            ModuleItem::Repeat(r) => declared(&r.items, bundles, add),
+            ModuleItem::ForEach(f) => declared(&f.items, bundles, add),
             ModuleItem::ConstIf { then, els, .. } => {
-                declared(then, add);
+                declared(then, bundles, add);
                 if let Some(els) = els {
-                    declared(els, add);
+                    declared(els, bundles, add);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+fn bundle_names(f: &File) -> Vec<String> {
+    f.items
+        .iter()
+        .filter_map(|item| match item {
+            TopItem::Bundle(b) => Some(b.name.name.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Two harmless names can join into a keyword: field `eventually` of a bundle
+/// signal `s` is written `s_eventually`. Returns the first halves to rename.
+fn joined_keyword_heads(files: &[File], bundles: &HashSet<String>) -> Vec<String> {
+    // Names that get something appended, and names that get appended.
+    let (mut heads, mut tails) = (HashSet::new(), HashSet::new());
+    for item in files.iter().flat_map(|f| &f.items) {
+        match item {
+            TopItem::Bundle(b) => tails.extend(b.fields.iter().map(|f| f.name.name.as_str())),
+            TopItem::Module(m) => joined_parts(&m.items, bundles, &mut heads, &mut tails),
+            TopItem::ExternModule(m) => joined_parts(&m.items, bundles, &mut heads, &mut tails),
+            TopItem::Func(f) => heads.extend(
+                f.params
+                    .iter()
+                    .filter(|p| !is_whole(&p.ty, bundles))
+                    .map(|p| p.name.name.as_str()),
+            ),
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    for word in VERILOG_KEYWORDS.iter().chain(SYSTEMVERILOG_KEYWORDS) {
+        for (i, _) in word.match_indices('_') {
+            let (head, tail) = (&word[..i], &word[i + 1..]);
+            if heads.contains(head) && tails.contains(tail) {
+                out.push(head.to_string());
+            }
+        }
+    }
+    out
+}
+
+fn joined_parts<'a>(
+    items: &'a [ModuleItem],
+    bundles: &HashSet<String>,
+    heads: &mut HashSet<&'a str>,
+    tails: &mut HashSet<&'a str>,
+) {
+    for item in items {
+        match item {
+            ModuleItem::Port { name, ty, .. } => {
+                tails.insert(&name.name);
+                if !is_whole(ty, bundles) {
+                    heads.insert(&name.name);
+                }
+            }
+            ModuleItem::Wire { name, ty, .. } | ModuleItem::Reg { name, ty, .. }
+                if !is_whole(ty, bundles) =>
+            {
+                heads.insert(&name.name);
+            }
+            ModuleItem::Inst(i) => {
+                heads.insert(&i.name.name);
+            }
+            ModuleItem::Repeat(r) => joined_parts(&r.items, bundles, heads, tails),
+            ModuleItem::ForEach(f) => joined_parts(&f.items, bundles, heads, tails),
+            ModuleItem::ConstIf { then, els, .. } => {
+                joined_parts(then, bundles, heads, tails);
+                if let Some(els) = els {
+                    joined_parts(els, bundles, heads, tails);
                 }
             }
             _ => {}
@@ -175,7 +286,11 @@ impl NameAllocator {
     /// An allocator that already treats the reserved Verilog words as taken.
     pub(crate) fn new() -> Self {
         Self {
-            used: VERILOG_KEYWORDS.iter().map(|s| s.to_string()).collect(),
+            used: VERILOG_KEYWORDS
+                .iter()
+                .chain(SYSTEMVERILOG_KEYWORDS)
+                .map(|s| s.to_string())
+                .collect(),
             map: HashMap::new(),
             escape: HashSet::new(),
         }

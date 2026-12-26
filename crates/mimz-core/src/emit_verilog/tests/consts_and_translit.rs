@@ -52,3 +52,51 @@ fn colliding_romanizations_get_suffixes_and_ascii_names_are_safe() {
     assert!(v.contains("nii_2"), "first Tamil clash gets _2:\n{v}");
     assert!(v.contains("nii_3"), "second Tamil clash gets _3:\n{v}");
 }
+
+#[test]
+fn every_reserved_word_is_renamed_when_used_as_a_port_name() {
+    use crate::backend::{SYSTEMVERILOG_KEYWORDS, VERILOG_KEYWORDS};
+    let mut checked = 0;
+    for word in VERILOG_KEYWORDS.iter().chain(SYSTEMVERILOG_KEYWORDS) {
+        let src = format!("module M {{\n  in {word}: bit\n  out y: bit\n  y = {word}\n}}\n");
+        // Words Min-Mozhi keeps for itself never reach the emitter.
+        if lexer::lex(&src)
+            .ok()
+            .and_then(|t| parser::parse(t).ok())
+            .is_none()
+        {
+            continue;
+        }
+        let v = emit_src_translit(&src);
+        assert!(v.contains(&format!("input wire {word}_")), "{word}:\n{v}");
+        checked += 1;
+    }
+    assert!(checked > 200, "only {checked} words reached the emitter");
+}
+
+#[test]
+fn two_names_that_join_into_a_keyword_are_kept_apart() {
+    let v = emit_src_translit(
+        "bundle B {\n  eventually: bit\n}\n\
+         module M {\n  in s: B\n  out y: bit\n  y = s.eventually\n}\n",
+    );
+    assert!(v.contains("input wire s__eventually"), "{v}");
+}
+
+#[test]
+fn a_bundle_signal_named_like_a_keyword_keeps_its_port_names() {
+    let v = emit_src_translit(
+        "bundle B {\n  z: bit\n}\n\
+         module M {\n  in table: B\n  out y: bit\n  y = table.z\n}\n",
+    );
+    assert!(v.contains("input wire table_z"), "{v}");
+}
+
+#[test]
+fn an_instance_named_like_a_keyword_is_renamed() {
+    let v = emit_src_translit(
+        "module S {\n  in a: bit\n  out z: bit\n  z = a\n}\n\
+         module M {\n  in a: bit\n  out y: bit\n  let always = S() { a: a }\n  y = always.z\n}\n",
+    );
+    assert!(v.contains("S always_ ("), "{v}");
+}
