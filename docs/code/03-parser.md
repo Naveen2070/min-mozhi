@@ -150,11 +150,12 @@ expr]`: `expr ".." expr` is the **range** form (identical shape to
 
 ## Expression parsing (`expr.rs`)
 
-Precedence climbing in `binary(min_prec)`, with the table in `bin_op`:
+Precedence climbing in `binary(min_prec)`. The levels are
+`BinOp::precedence` in `ast/expr.rs`, which the pretty-printer reads too:
 
 ```text
-unary(9) → * (8) → + - (7) → << >> (6) → & (5) → ^ (4) → | (3)
-        → comparisons (2, NON-associative) → && (1) → || (0)
+unary(10) → * (9) → + - (8) → << >> (7) → & (6) → ^ (5) → | (4)
+        → comparisons (3) → && (2) → || (1) → ?? (0)
 ```
 
 Two deliberate deviations from C, both Rust-inspired (decision in the
@@ -162,8 +163,8 @@ Two deliberate deviations from C, both Rust-inspired (decision in the
 
 - **Bitwise binds tighter than comparison** - `x & 1 == 0` means
   `(x & 1) == 0`, killing C's classic footgun.
-- **Comparisons don't chain** - `a < b < c` is a hard error with a help
-  message, not a silently-boolean comparison.
+- **Comparisons chain in one direction only** - `0 <= x < 10` means both
+  comparisons hold; `a < b > c` or a chain with `==`/`!=` is E1109.
 
 Other notable spots:
 

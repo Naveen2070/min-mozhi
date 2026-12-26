@@ -104,10 +104,10 @@ output gets a leading `syntax thamizh` directive so it re-parses.
   and **comments are dropped** - it is NOT byte-identical to the input. The
   contract is semantic: the output compiles to byte-identical Verilog and
   re-parses to the same AST. So `--to` alone stays lossless; `--order` re-emits.
-- Precedence-sensitive operands (binary/unary operands, `if` conditions, `match`
-  scrutinees) are parenthesized when non-atomic so the tree re-parses
-  identically; `match` arms print one per line (the parser separates arms by
-  newlines, not commas).
+- Parentheses are printed only where the tree needs them (`BinOp::precedence`),
+  so the output re-parses identically and nests no deeper than the input;
+  `match` arms print one per line (the parser separates arms by newlines, not
+  commas).
 - Oracle (`tests/translate.rs`): for every example × flavor × order, the printed
   source compiles to the same Verilog as the original, and the printer is
   idempotent (a stable canonical form). The committed
@@ -174,6 +174,10 @@ runner. The `crates/mimz-sim/src/sim/` directory:
 | `trace.rs`   | the console trace table (`--trace` / `--trace=changes`)                                                                                                                                                                                                                                                                                                 |
 | `harness/`   | the `test`-block runner (`drive`/`tick`/`expect`/`if`) behind `mimz test`; `mod.rs` (the runner) + `tests.rs`                                                                                                                                                                                                                                           |
 | `host.rs`    | `EmulationHost` trait - the abstract seam to `src/emulate/`'s peripherals (see [`14-hardware-emulation.md`](14-hardware-emulation.md))                                                                                                                                                                                                                  |
+
+A constant operand has no type of its own. The evaluator gives it its sibling's
+signedness and at least its width, as the checker does (`value/mod.rs`:
+`operands`, BUG-107).
 
 - **`mimz eval` (`comb`).** `sim::comb::eval_outputs` interprets a single
   **combinational** module: given a value per input, it computes the outputs by
