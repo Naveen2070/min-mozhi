@@ -14,6 +14,12 @@ Compiler versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
+### Fixed
+
+- `mimz compile`: a name that is a Verilog keyword, such as `in small: bit`, no
+  longer gives Verilog that does not compile. It is written as `small_`, so use
+  that name when you connect to it from your own Verilog (BUG-116).
+
 ---
 
 ## [0.3.2] - 2026-12-25 · Language edition: Wingless Butterfly `wingless-butterfly-2026-1`
