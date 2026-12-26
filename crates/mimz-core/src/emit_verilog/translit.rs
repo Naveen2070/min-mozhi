@@ -5,7 +5,10 @@
 //! the backstop for direct API users who skip the pre-pass).
 //!
 //! Scheme (decision 2026-06-12, spec/02 section 2 note):
-//! - ASCII names pass through untouched.
+//! - ASCII names pass through untouched, except a Verilog keyword that would
+//!   be written on its own (`in small: bit`), which gets a `_` suffix. A
+//!   name only ever written as part of another (a bundle field `p_small`, an
+//!   enum variant `E_edge`) is left alone.
 //! - Tamil block (U+0B80–U+0BFF) romanizes via a pragmatic ASCII table
 //!   (ISO-15919-flavored, diacritics folded): consonants carry the
 //!   inherent `a` unless a vowel sign or virama follows — விளக்கு →
@@ -20,35 +23,7 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::ast::*;
-
-/// Verilog words a romanized name must never land on. (ASCII user names
-/// pass through unchecked — same behavior as before this pass existed.)
-const VERILOG_RESERVED: &[&str] = &[
-    "always",
-    "assign",
-    "begin",
-    "case",
-    "default",
-    "else",
-    "end",
-    "endcase",
-    "endmodule",
-    "for",
-    "if",
-    "initial",
-    "inout",
-    "input",
-    "integer",
-    "localparam",
-    "module",
-    "negedge",
-    "output",
-    "parameter",
-    "posedge",
-    "reg",
-    "signed",
-    "wire",
-];
+use crate::backend::VERILOG_KEYWORDS;
 
 /// Rewrite every identifier in `files` to ASCII, in place. Call after the
 /// checker (names are validated against the ORIGINAL spelling) and before
@@ -62,6 +37,7 @@ pub fn transliterate(files: &mut [File]) {
 /// `rewrite` writes each allocated name back into the AST.
 fn name_passes(files: &mut [File], rewrite: bool) -> NameAllocator {
     let mut names = NameAllocator::new();
+    names.escape = files.iter().flat_map(standalone_keywords).collect();
     // Pass 1: every ASCII name claims its spelling, so a romanization can
     // never collide with a name the user already wrote.
     for f in files.iter_mut() {
@@ -78,6 +54,87 @@ fn name_passes(files: &mut [File], rewrite: bool) -> NameAllocator {
         });
     }
     names
+}
+
+/// The Verilog keywords this file declares as a name that is written on its
+/// own. Bundle and array signals, instances and enum names are only ever part
+/// of a longer name, so they are not collected.
+fn standalone_keywords(f: &File) -> HashSet<String> {
+    let mut out = HashSet::new();
+    let mut add = |name: &str| {
+        if VERILOG_KEYWORDS.contains(&name) {
+            out.insert(name.to_string());
+        }
+    };
+    for item in &f.items {
+        match item {
+            TopItem::Const(c) => add(&c.name.name),
+            TopItem::Module(m) => {
+                add(&m.name.name);
+                m.params.iter().for_each(|p| add(&p.name.name));
+                declared(&m.items, &mut add);
+            }
+            TopItem::ExternModule(m) => {
+                add(&m.name.name);
+                m.params.iter().for_each(|p| add(&p.name.name));
+                declared(&m.items, &mut add);
+            }
+            TopItem::Func(f) => {
+                add(&f.name.name);
+                f.params.iter().for_each(|p| add(&p.name.name));
+                fn_locals(&f.stmts, &mut add);
+            }
+            TopItem::Enum(_) | TopItem::Bundle(_) | TopItem::Test(_) | TopItem::Error(_) => {}
+        }
+    }
+    out
+}
+
+fn declared(items: &[ModuleItem], add: &mut dyn FnMut(&str)) {
+    let whole = |ty: &Type| !matches!(ty, Type::Bundle { .. } | Type::Array { .. });
+    for item in items {
+        match item {
+            ModuleItem::Port { name, ty, .. }
+            | ModuleItem::Wire { name, ty, .. }
+            | ModuleItem::Reg { name, ty, .. }
+                if whole(ty) =>
+            {
+                add(&name.name)
+            }
+            ModuleItem::Clock(n) | ModuleItem::Reset { name: n, .. } => add(&n.name),
+            ModuleItem::Mem { name, .. } => add(&name.name),
+            ModuleItem::Const(c) => add(&c.name.name),
+            ModuleItem::SyncLoop(l) => add(&l.result_name.name),
+            ModuleItem::BundleDestructure { bindings, .. } => {
+                bindings.iter().for_each(|b| add(&b.name))
+            }
+            ModuleItem::Repeat(r) => declared(&r.items, add),
+            ModuleItem::ForEach(f) => declared(&f.items, add),
+            ModuleItem::ConstIf { then, els, .. } => {
+                declared(then, add);
+                if let Some(els) = els {
+                    declared(els, add);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+fn fn_locals(stmts: &[FnStmt], add: &mut dyn FnMut(&str)) {
+    for stmt in stmts {
+        match stmt {
+            FnStmt::Let(l) => add(&l.name.name),
+            FnStmt::If { then, els, .. } => {
+                fn_locals(then, add);
+                if let Some(els) = els {
+                    fn_locals(els, add);
+                }
+            }
+            FnStmt::Loop { body, .. } | FnStmt::ForEach { body, .. } => fn_locals(body, add),
+            FnStmt::Return(_) | FnStmt::Error(_) => {}
+        }
+    }
 }
 
 /// What [`transliterate`] would rename every non-ASCII name of a project to.
@@ -110,14 +167,17 @@ pub fn project_names(files: &[File]) -> ProjectNames {
 pub(crate) struct NameAllocator {
     used: HashSet<String>,
     map: HashMap<String, String>,
+    /// ASCII keywords that must be renamed.
+    escape: HashSet<String>,
 }
 
 impl NameAllocator {
     /// An allocator that already treats the reserved Verilog words as taken.
     pub(crate) fn new() -> Self {
         Self {
-            used: VERILOG_RESERVED.iter().map(|s| s.to_string()).collect(),
+            used: VERILOG_KEYWORDS.iter().map(|s| s.to_string()).collect(),
             map: HashMap::new(),
+            escape: HashSet::new(),
         }
     }
 
@@ -128,17 +188,22 @@ impl NameAllocator {
         }
     }
 
-    /// Pass 2: `name` as it is emitted. ASCII passes through; a non-ASCII name
-    /// is romanized, `_2`, `_3`, ... on a collision, and the same source
+    /// Pass 2: `name` as it is emitted. ASCII passes through unless it is in
+    /// `escape`; a non-ASCII name is romanized, `_2`, `_3`, ... on a collision, and the same source
     /// spelling always maps to the same result.
     pub(crate) fn allocate(&mut self, name: &str) -> String {
-        if name.is_ascii() {
+        let keyword = self.escape.contains(name);
+        if name.is_ascii() && !keyword {
             return name.to_string();
         }
         if let Some(out) = self.map.get(name) {
             return out.clone();
         }
-        let base = romanize(name);
+        let base = if keyword {
+            format!("{name}_")
+        } else {
+            romanize(name)
+        };
         let mut candidate = base.clone();
         let mut n = 2;
         while self.used.contains(&candidate) {

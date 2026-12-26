@@ -86,7 +86,8 @@ pub(crate) fn drivers(m: &Module) -> HashMap<NetId, Source> {
     d
 }
 
-/// Every reserved word of IEEE 1364-2005 (Annex B), sorted.
+/// Every reserved word of IEEE 1364-2005 (Annex B), sorted, plus `wone`,
+/// which Icarus also reserves.
 #[rustfmt::skip]
 pub(crate) const VERILOG_KEYWORDS: &[&str] = &[
     "always", "and", "assign", "automatic", "begin", "buf", "bufif0", "bufif1",
@@ -106,7 +107,7 @@ pub(crate) const VERILOG_KEYWORDS: &[&str] = &[
     "specparam", "strong0", "strong1", "supply0", "supply1", "table", "task",
     "time", "tran", "tranif0", "tranif1", "tri", "tri0", "tri1", "triand",
     "trior", "trireg", "unsigned", "use", "uwire", "vectored", "wait", "wand",
-    "weak0", "weak1", "while", "wire", "wor", "xnor", "xor",
+    "weak0", "weak1", "while", "wire", "wone", "wor", "xnor", "xor",
 ];
 
 /// A legal, unique Verilog identifier for `name`: Tamil romanized with the
