@@ -16,6 +16,9 @@ Compiler versions follow [SemVer](https://semver.org).
 
 ### Changed
 
+- May break: a `reg` reset or `mem` initial value that reads a signal is now
+  E0201. It never simulated, and the Verilog it produced had no fixed value
+  (BUG-118).
 - **May break existing code:** `mimz compile` adds a `_` to a name that
   SystemVerilog reserves, such as `logic`, `bit`, `byte` or `priority`. Such a
   port used to work in a Verilog-only tool; connect to it as `logic_` now. Pins

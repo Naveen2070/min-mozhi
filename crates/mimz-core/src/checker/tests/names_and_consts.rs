@@ -355,3 +355,38 @@ fn a_module_const_may_refine_a_file_const() {
     let src = "const K: int = 3\nmodule M {\n  const K: int = 4\n  out y: bits[K]\n  y = 0\n}\n";
     assert!(check_one(src).is_ok());
 }
+
+/// BUG-118: a reset or initial value cannot read a signal.
+#[test]
+fn reset_and_init_values_cannot_read_a_signal() {
+    for decl in [
+        "reg r: bits[8] = extend(a, 8)",
+        "reg r: bits[8] = if a == 0 { 1 } else { 2 }",
+        "mem r: bits[8][4] = extend(a, 8)",
+    ] {
+        let src = format!(
+            "module M {{\n  clock clk\n  reset rst\n  in a: bits[4]\n  out y: bit\n  {decl}\n  y = a[0]\n}}\n"
+        );
+        let diags =
+            crate::checker::check(&[
+                crate::parser::parse(crate::lexer::lex(&src).unwrap()).unwrap()
+            ])
+            .expect_err(decl);
+        assert!(
+            diags.iter().any(|d| d.code == Some("E0201")),
+            "{decl}: {diags:?}"
+        );
+    }
+}
+
+#[test]
+fn reset_and_init_values_may_be_built_from_constants() {
+    let src = "enum S { A, B }\n\
+        fn two(x: bits[4]) -> bits[8] {\n  extend(x, 8)\n}\n\
+        module M {\n  clock clk\n  reset rst\n  const K: int = 3\n  out y: bit\n\
+        reg s: S = S.B\n  reg r: bits[8] = { extend(1, 4), extend(K, 4) }\n\
+        reg t: bits[8] = two(2)\n  mem m: bits[8][4] = extend(K, 8)\n  \
+        on rise(clk) {\n    s <- s\n    r <- r\n    t <- t\n  }\n  y = r[0]\n}\n";
+    let file = crate::parser::parse(crate::lexer::lex(src).unwrap()).unwrap();
+    assert!(crate::checker::check(&[file]).is_ok());
+}

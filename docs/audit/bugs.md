@@ -23,7 +23,7 @@ entries to the last range file and a row here.**
 | BUG-81–90   | [`bugs/bug-81-90.md`](bugs/bug-81-90.md)     | 10      |
 | BUG-91–100  | [`bugs/bug-91-100.md`](bugs/bug-91-100.md)   | 10      |
 | BUG-101–110 | [`bugs/bug-101-110.md`](bugs/bug-101-110.md) | 10      |
-| BUG-111–120 | [`bugs/bug-111-120.md`](bugs/bug-111-120.md) | 7       |
+| BUG-111–120 | [`bugs/bug-111-120.md`](bugs/bug-111-120.md) | 8       |
 
 ## Every bug
 
@@ -148,6 +148,7 @@ records.
 | **BUG-115** | 🟠 HIGH     | FIXED 2026-12-25                                                                      | [a negation loses its extra bit in the compiled Verilog](bugs/bug-111-120.md#bug-115-high-fixed-2026-12-25---a-negation-loses-its-extra-bit-in-the-compiled-verilog)                                                                                                                                                                                                                                             |
 | **BUG-116** | ⚪ LOW      | FIXED 2026-12-26                                                                      | [a signal named like a Verilog reserved word gives invalid Verilog](bugs/bug-111-120.md#bug-116-low-fixed-2026-12-26---a-signal-named-like-a-verilog-reserved-word-gives-invalid-verilog)                                                                                                                                                                                                                        |
 | **BUG-117** | 🟠 HIGH     | FIXED 2026-12-26                                                                      | [`translate --order` changes `(~a)[0]` into `~a[0]`](bugs/bug-111-120.md#bug-117-high-fixed-2026-12-26---translate---order-changes-a0-into-a0)                                                                                                                                                                                                                                                                   |
+| **BUG-118** | 🟡 MEDIUM   | FIXED 2026-12-26                                                                      | [a `reg` reset or `mem` initial value could read a signal](bugs/bug-111-120.md#bug-118-medium-fixed-2026-12-26---a-reg-reset-or-mem-initial-value-could-read-a-signal)                                                                                                                                                                                                                                           |
 
 ## Still open
 
