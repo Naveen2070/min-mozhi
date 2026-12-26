@@ -14,6 +14,13 @@ Compiler versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
+### Changed
+
+- **May break existing code:** `mimz compile` adds a `_` to a name that
+  SystemVerilog reserves, such as `logic`, `bit`, `byte` or `priority`. Such a
+  port used to work in a Verilog-only tool; connect to it as `logic_` now. Pins
+  of an `extern module` are unchanged.
+
 ### Fixed
 
 - `mimz compile`: a name that is a Verilog keyword, such as `in small: bit`, no
