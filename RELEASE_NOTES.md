@@ -1,4 +1,4 @@
-# mimz v0.3.2 - Wingless Butterfly
+# mimz v0.4.0 - Wingless Butterfly
 
 <!--
   RELEASE NOTES - the release pipeline reads this file:
@@ -10,40 +10,43 @@
   The longer human history lives in CHANGELOG.md; this is the per-release blurb.
 -->
 
-A patch release for **Min-Mozhi (மின்மொழி)**. It fixes cases where
-`mimz compile` gave Verilog that behaved differently from `mimz sim`, with no
-warning. **If you use 0.3.0 or earlier, upgrade and recompile.**
-
-This replaces v0.3.1, which has the same fixes but no downloads.
+A release of **Min-Mozhi (மின்மொழி)**. It fixes a case where `mimz compile`
+gave Verilog that behaved differently from `mimz sim`, with no warning.
+**Upgrade and recompile.** Read "May break existing code" first.
 
 **Language edition:** Wingless Butterfly (`wingless-butterfly-2026-1`),
 unchanged.
 
-## Fixed
-
-- `match` on a computed value, such as `match (b +% 1)`, could miss an arm.
-- A sign-extended value connected to a wider instance port lost its sign.
-- A wrapping result kept its carry when its width came from a module parameter,
-  such as `extend(b[K:0] +% 1, 8)`.
-- A negation lost its extra bit inside a cast, shift, concatenation or `match`,
-  such as `unsigned(-a)`.
-
 ## May break existing code
 
-- A port, signal, module parameter or `fn` binding may no longer share the name
-  of a file `const`. It is now error `E0005`; rename one of the two. The
-  compiled Verilog used the constant in its place.
+- `mimz compile` adds a `_` to a name that Verilog or SystemVerilog reserves:
+  `small` becomes `small_`, and `logic` becomes `logic_`. Connect to the new
+  name from your own Verilog. Pins of an `extern module` are unchanged.
+- A `reg` reset or `mem` initial value may no longer read a signal. It is now
+  error `E0201`. Such a design never simulated, and its Verilog had no fixed
+  power-on value.
+
+## Fixed
+
+- **Wrong hardware:** `extend` of a named constant or module parameter was 32
+  bits wide in the Verilog, so `~` and `>>` around it gave wrong values.
+- A signal named like a reserved word gave Verilog that did not compile.
+- `mimz compile` accepts `{ a, extend(K, 4) }` with a named constant.
+- `mimz sim` accepts any constant reset or initial value, including
+  concatenations, `extend`, `fn` calls and enum payloads.
+- `mimz sim` accepts a constant next to a `signed` value, as in `a + 5`.
+- `mimz translate --order` no longer changes the circuit of `(~a)[0]`, or gives
+  output that does not parse.
 
 ## Known issues
 
-- A signal named like a Verilog reserved word, such as `small`, gives Verilog
-  that does not compile (BUG-116). Rename it.
-- `mimz sim` rejects a signed value plus a positive literal (BUG-107), and
-  cannot read a bit with a runtime index, `b[k]` (BUG-100).
+- `mimz sim` cannot read a bit with a runtime index, `b[k]` (BUG-100).
 - `mimz compile` stops on a module parameter inside `{..}`, such as
-  `{x, min(b, K)}` (BUG-109), on a payload argument that wraps,
-  `Pk.Rd(a +% 1)` (BUG-103), and on a signal named like an enum constant
+  `{x, min(b, K)}` (BUG-109), and on a signal named like an enum constant
   (BUG-101).
+- Verilog that does not compile: a payload argument that wraps,
+  `Pk.Rd(a +% 1)` (BUG-103), and `extend` of a named constant to a parameter
+  width (BUG-122).
 - **`mimz build` is beta and has not yet run on a real board.** It targets iCE40
   only, allows one write per memory per clock edge, has `--freq` as its only
   timing control and does not flash the board. If you have an iCEBreaker, a
@@ -52,9 +55,9 @@ unchanged.
 - `mimz sim` is two-state: no X/Z, no tri-state.
 - No division operator, attributes or type generics.
 - `mem` lowers to an `initial` block: FPGA-only and not resettable (BUG-32).
-- Open compile-time limits: BUG-10 (bundle-typed `fn` returns), BUG-12,
-  BUG-38, BUG-39, BUG-74 and BUG-75. See
-  [the bug index](https://github.com/Naveen2070/min-mozhi/blob/v0.3.2/docs/audit/bugs.md).
+- Open limits: BUG-10 (bundle-typed `fn` returns), BUG-12, BUG-38, BUG-74 and
+  BUG-113. See
+  [the bug index](https://github.com/Naveen2070/min-mozhi/blob/v0.4.0/docs/audit/bugs.md).
 - The Linux (musl) binary ships without `mimz test --emulate`; build from
   source for that.
 
@@ -64,4 +67,4 @@ Download the archive for your platform below, verify it against `SHA256SUMS`,
 and put `mimz` on your `PATH`. Binaries are **unsigned** - see `UNSIGNED.txt`
 in the archive. Or build from source with `cargo build --release` (Rust 1.93).
 
-See [CHANGELOG.md](https://github.com/Naveen2070/min-mozhi/blob/v0.3.2/CHANGELOG.md) for the complete change list.
+See [CHANGELOG.md](https://github.com/Naveen2070/min-mozhi/blob/v0.4.0/CHANGELOG.md) for the complete change list.

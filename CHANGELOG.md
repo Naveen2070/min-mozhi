@@ -14,6 +14,14 @@ Compiler versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
+---
+
+## [0.4.0] - 2026-12-27 · Language edition: Wingless Butterfly `wingless-butterfly-2026-1`
+
+Fixes a case where `mimz compile` gave wrong hardware with no warning, and
+keeps generated names clear of Verilog and SystemVerilog reserved words. Two
+changes may break existing designs.
+
 ### Changed
 
 - May break: a `reg` reset or `mem` initial value that reads a signal is now
