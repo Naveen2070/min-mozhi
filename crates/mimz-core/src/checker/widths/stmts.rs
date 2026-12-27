@@ -1,6 +1,23 @@
 use super::*;
+use crate::checker::names::Bind;
 
 impl<'a> Checker<'a> {
+    /// BUG-118: a reset or initial value is fixed before any hardware runs, so
+    /// it cannot read a signal (spec/02 section 6, rule 7). Constant enum
+    /// variants, `extend`, concatenations and `fn` calls are all fine.
+    fn require_no_signal(&mut self, cx: &Wcx<'a>, e: &Expr, what: &str) {
+        if let Some((name, span, kind)) = first_signal(cx, e) {
+            self.err(
+                cx.file,
+                span,
+                "E0201",
+                format!("`{name}` is {kind}, so {what} cannot read it"),
+                "use literals, `const`s and parameters; to load a runtime value, \
+                 assign it in an `on` block",
+            );
+        }
+    }
+
     /// Walk a module body, checking every width-bearing position.
     pub(super) fn walk_width_items(
         &mut self,
@@ -17,6 +34,7 @@ impl<'a> Checker<'a> {
                 ModuleItem::Reg { name, reset, .. } => {
                     let expected = cx.sigs.get(&name.name).cloned().unwrap_or(Ty::Unknown);
                     self.check_expr(cx, reset, expected);
+                    self.require_no_signal(cx, reset, "a register's reset value");
                 }
                 ModuleItem::SyncLoop(sl) => {
                     let result_t = cx
@@ -25,6 +43,7 @@ impl<'a> Checker<'a> {
                         .cloned()
                         .unwrap_or(Ty::Unknown);
                     self.check_expr(cx, &sl.result_init, result_t.clone());
+                    self.require_no_signal(cx, &sl.result_init, "a loop's starting value");
                     // Bounds that do not const-eval were already reported by
                     // pass 6 (names.rs) — nothing more to check here. `lo`
                     // isn't used in the width formula below (see the comment
@@ -86,6 +105,7 @@ impl<'a> Checker<'a> {
                         _ => Ty::Unknown,
                     };
                     self.check_expr(cx, init, expected);
+                    self.require_no_signal(cx, init, "a memory's initial value");
                 }
                 ModuleItem::Drive { lhs, rhs } => {
                     // `lhs.index` on a bundle port is invalid and caught by
@@ -514,5 +534,39 @@ impl<'a> Checker<'a> {
             .max()
             .unwrap_or(0);
         (tag_w, max_payload)
+    }
+}
+
+/// The first signal or instance `e` names, with what it is.
+fn first_signal<'e>(cx: &Wcx<'_>, e: &'e Expr) -> Option<(&'e str, Span, &'static str)> {
+    let find = |e: &'e Expr| first_signal(cx, e);
+    match &e.kind {
+        ExprKind::Ident(name) => {
+            if cx.loop_vars.contains(name) {
+                return None;
+            }
+            match cx.sc.names.get(name) {
+                Some(Bind::Param | Bind::Const | Bind::Enum(_) | Bind::Bundle(_)) | None => None,
+                Some(bind) => Some((name, e.span, bind.what())),
+            }
+        }
+        ExprKind::Int { .. } | ExprKind::Bool(_) => None,
+        ExprKind::Unary { expr, .. } => find(expr),
+        ExprKind::Binary { lhs, rhs, .. } => find(lhs).or_else(|| find(rhs)),
+        ExprKind::IfExpr { cond, then, els } => {
+            find(cond).or_else(|| find(then)).or_else(|| find(els))
+        }
+        ExprKind::Match { scrutinee, arms } => {
+            find(scrutinee).or_else(|| arms.iter().find_map(|a| find(&a.value)))
+        }
+        ExprKind::Concat(parts) => parts.iter().find_map(find),
+        ExprKind::Replicate { count, parts } => find(count).or_else(|| parts.iter().find_map(find)),
+        ExprKind::Index { base, index } => find(base).or_else(|| find(index)),
+        ExprKind::Slice { base, hi, lo } => find(base).or_else(|| find(hi)).or_else(|| find(lo)),
+        ExprKind::Field { base, .. } => find(base),
+        ExprKind::Call { args, .. } | ExprKind::FnCall { args, .. } => args.iter().find_map(find),
+        ExprKind::EnumConstruct { args, .. } => args.iter().find_map(find),
+        ExprKind::BundleLit(inits) => inits.iter().find_map(|i| find(&i.value)),
+        ExprKind::ArrayLit(elems) => elems.iter().find_map(find),
     }
 }

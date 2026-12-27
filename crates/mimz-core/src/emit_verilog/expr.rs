@@ -1447,7 +1447,30 @@ impl Emitter<'_> {
                             // into that branch with the same self-determined
                             // treatment, not just this direct-child check.
                             let text = self.render_shift_ctx_operand(&args[0], subst, arrays, true);
-                            format!("({text})")
+                            // Already a sized wire: nothing to add.
+                            let sized = text.starts_with("__mimz_");
+                            let text = format!("({text})");
+                            // BUG-121: a named constant or parameter prints as
+                            // a 32-bit integer, so `~` and `>>` around it see
+                            // 32 bits. A wire gives it the target width.
+                            let decls = Rc::clone(&self.cur_decls);
+                            let whole = Expr {
+                                kind: ExprKind::Call {
+                                    func: Builtin::Extend,
+                                    args: args.to_vec(),
+                                },
+                                span: args[0].span,
+                            };
+                            let constant = crate::emit_verilog::kinds::is_constant(
+                                &args[0], &decls, &self.env,
+                            );
+                            match crate::emit_verilog::kinds::infer_kind(&whole, &decls, &self.env)
+                            {
+                                Some(k) if constant && !sized => {
+                                    self.hoist_slice_base_if_needed(text, k.width, k.signed, &whole)
+                                }
+                                _ => text,
+                            }
                         }
                     }
                 }

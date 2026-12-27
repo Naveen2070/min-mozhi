@@ -340,6 +340,54 @@ fn is_constant_arithmetic<R: Resolver>(r: &R, e: &Expr) -> bool {
     }
 }
 
+/// Is `e` a compile-time integer to the checker: built from literals and named
+/// constants only?
+fn is_constant<R: Resolver>(r: &R, e: &Expr) -> bool {
+    match &e.kind {
+        ExprKind::Bool(_) => true,
+        ExprKind::Binary { op, lhs, rhs } => {
+            !matches!(
+                op,
+                BinOp::AddWrap | BinOp::SubWrap | BinOp::MulWrap | BinOp::Coalesce
+            ) && is_constant(r, lhs)
+                && is_constant(r, rhs)
+        }
+        ExprKind::Unary { expr, .. } => is_constant(r, expr),
+        ExprKind::Call {
+            func: Builtin::Clog2,
+            ..
+        } => true,
+        _ => is_constant_arithmetic(r, e),
+    }
+}
+
+/// BUG-107: next to a `bits` or `signed` operand, a constant takes that
+/// operand's signedness and at least its width, as the checker types it and
+/// Verilog computes it. `v` is what `e` evaluated to.
+fn adapt_constant<R: Resolver>(r: &R, e: &Expr, v: Val, sibling: &Val) -> Val {
+    if !is_constant(r, e) {
+        return v;
+    }
+    let signed = v.signed || sibling.signed;
+    let own = v.width + u32::from(signed && !v.signed);
+    resize_to_width(v, own.max(sibling.width), signed)
+}
+
+/// Both operands of an operator whose sides share one type, with a constant
+/// side adapted to the other.
+fn operands<R: Resolver>(r: &mut R, lhs: &Expr, rhs: &Expr) -> Result<(Val, Val), Box<Diag>> {
+    let a = eval(r, lhs)?;
+    let b = eval(r, rhs)?;
+    Ok(match (is_constant(r, lhs), is_constant(r, rhs)) {
+        (true, false) => (adapt_constant(r, lhs, a, &b), b),
+        (false, true) => {
+            let b = adapt_constant(r, rhs, b, &a);
+            (a, b)
+        }
+        _ => (a, b),
+    })
+}
+
 /// The value of [`is_constant_arithmetic`] `e`, computed exactly (a negative
 /// result is signed, so it sign-extends into a wider slot). `None` leaves `e`
 /// to the ordinary evaluator, which reports the error.
@@ -373,13 +421,14 @@ fn widen_to_siblings<'e, R: Resolver>(
         return taken;
     }
     let mut width = taken.width;
+    let mut signed = taken.signed;
     for sibling in siblings {
         if let Ok(v) = eval(r, sibling) {
             width = width.max(v.width);
+            signed |= v.signed;
         }
     }
-    if width > taken.width {
-        let signed = taken.signed;
+    if width > taken.width || signed != taken.signed {
         resize_to_width(taken, width, signed)
     } else {
         taken
@@ -481,8 +530,11 @@ pub fn eval<R: Resolver>(r: &mut R, e: &Expr) -> Result<Val, Box<Diag>> {
             ..
         } => binary::eval_shift_chain(r, e),
         ExprKind::Binary { op, lhs, rhs } => {
-            let l = eval(r, lhs)?;
-            let rr = eval(r, rhs)?;
+            let (l, rr) = if matches!(op, BinOp::LogicAnd | BinOp::LogicOr) {
+                (eval(r, lhs)?, eval(r, rhs)?)
+            } else {
+                operands(r, lhs, rhs)?
+            };
             binary_ctx(*op, l, rr, None, e.span)
         }
         ExprKind::IfExpr { cond, then, els } => {
@@ -880,6 +932,50 @@ pub fn const_eval_wide(
     ints: &BTreeMap<String, i128>,
 ) -> Result<crate::checker::consteval::ConstVal, Box<Diag>> {
     crate::checker::consteval::eval(e, &build_env(ints)).map_err(Box::new)
+}
+
+/// The value of a `reg` reset or `mem` init, which the checker has already
+/// limited to constants (BUG-118). [`const_eval_wide`] folds plain arithmetic;
+/// a concatenation, `extend`, a `fn` call or an enum payload needs the value
+/// evaluator (BUG-119).
+pub fn constant_value(
+    e: &Expr,
+    ints: &BTreeMap<String, i128>,
+    funcs: &HashMap<String, FuncDecl>,
+) -> Result<crate::checker::consteval::ConstVal, Box<Diag>> {
+    const_eval_wide(e, ints).or_else(|folding_error| {
+        let mut r = Constants { ints, funcs };
+        let v = eval(&mut r, e).map_err(|_| folding_error)?;
+        let bits = crate::bits::from_limbs(v.to_limbs(), v.width);
+        let negative = v.signed && crate::bits::top_bit_set(&bits, v.width);
+        let (bits, width, signed) = crate::bits::shrink(&bits, v.width, negative);
+        Ok(crate::checker::consteval::ConstVal {
+            bits,
+            width,
+            signed,
+        })
+    })
+}
+
+/// A [`Resolver`] that knows only compile-time constants and functions.
+struct Constants<'a> {
+    ints: &'a BTreeMap<String, i128>,
+    funcs: &'a HashMap<String, FuncDecl>,
+}
+
+impl Resolver for Constants<'_> {
+    fn signal(&mut self, name: &str) -> Result<Val, String> {
+        match self.ints.get(name) {
+            Some(v) => Ok(Val::from_int(*v)),
+            None => Err(format!("`{name}` is not a constant")),
+        }
+    }
+    fn ints(&self) -> &BTreeMap<String, i128> {
+        self.ints
+    }
+    fn funcs(&self) -> Option<&HashMap<String, FuncDecl>> {
+        Some(self.funcs)
+    }
 }
 
 /// A bit index or slice bound must be a non-negative integer inside the value's

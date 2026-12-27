@@ -52,3 +52,14 @@ fn zero_length_array_param_runtime_index_is_a_clean_diag_not_a_panic() {
         "got: {diags:?}"
     );
 }
+
+#[test]
+fn an_extern_pin_named_like_a_systemverilog_word_is_not_renamed() {
+    let v = emit_src_translit(
+        "extern module Pad {\n  in logic: bit\n  out q: bit\n}\n\
+         module M {\n  in new: bit\n  out y: bit\n  \
+         let p = Pad() { logic: new }\n  y = p.q\n}\n",
+    );
+    assert!(v.contains(".logic("), "the real module's pin:\n{v}");
+    assert!(v.contains("input wire new_"), "our own port:\n{v}");
+}

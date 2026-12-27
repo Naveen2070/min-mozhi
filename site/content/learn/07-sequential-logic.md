@@ -37,7 +37,8 @@ assignment overrides it. That is the clean way to write a one-cycle strobe.
 **Reset is not optional.** A module with registers needs a reset port (`E0301`)
 and each register needs a reset value (`E1104`). There is no uninitialized state
 — which is the difference between a design that starts predictably and one that
-starts as whatever the silicon felt like.
+starts as whatever the silicon felt like. The value is fixed before the hardware
+runs, so it cannot read a signal (`E0201`).
 
 **`mem` is a register array.** Same rules, plus an init value.
 

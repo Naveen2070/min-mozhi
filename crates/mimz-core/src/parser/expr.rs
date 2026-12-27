@@ -5,36 +5,35 @@
 
 use super::*;
 
-/// Binary operator precedence, Rust-style. Higher binds tighter.
-/// unary(10) → mul(9) → add(8) → shift(7) → & (6) → ^ (5) → | (4)
-/// → comparison(3, chain via `comparison_chain`) → && (2) → || (1) → ?? (0)
+/// The binary operator a token spells, with its [`BinOp::precedence`].
 fn bin_op(kind: &TokKind) -> Option<(BinOp, u8)> {
     use TokKind::*;
-    Some(match kind {
-        Star => (BinOp::Mul, 9),
-        StarPct => (BinOp::MulWrap, 9),
-        Plus => (BinOp::Add, 8),
-        Minus => (BinOp::Sub, 8),
-        PlusPct => (BinOp::AddWrap, 8),
-        MinusPct => (BinOp::SubWrap, 8),
-        Shl => (BinOp::Shl, 7),
-        Shr => (BinOp::Shr, 7),
-        Amp => (BinOp::BitAnd, 6),
-        Caret => (BinOp::BitXor, 5),
-        Pipe => (BinOp::BitOr, 4),
-        EqEq => (BinOp::Eq, 3),
-        Ne => (BinOp::Ne, 3),
-        Lt => (BinOp::Lt, 3),
-        Le => (BinOp::Le, 3),
-        Gt => (BinOp::Gt, 3),
-        Ge => (BinOp::Ge, 3),
-        AmpAmp => (BinOp::LogicAnd, 2),
-        Kw(super::Kw::And) => (BinOp::LogicAnd, 2),
-        PipePipe => (BinOp::LogicOr, 1),
-        Kw(super::Kw::Or) => (BinOp::LogicOr, 1),
-        QQ => (BinOp::Coalesce, 0),
+    let op = match kind {
+        Star => BinOp::Mul,
+        StarPct => BinOp::MulWrap,
+        Plus => BinOp::Add,
+        Minus => BinOp::Sub,
+        PlusPct => BinOp::AddWrap,
+        MinusPct => BinOp::SubWrap,
+        Shl => BinOp::Shl,
+        Shr => BinOp::Shr,
+        Amp => BinOp::BitAnd,
+        Caret => BinOp::BitXor,
+        Pipe => BinOp::BitOr,
+        EqEq => BinOp::Eq,
+        Ne => BinOp::Ne,
+        Lt => BinOp::Lt,
+        Le => BinOp::Le,
+        Gt => BinOp::Gt,
+        Ge => BinOp::Ge,
+        AmpAmp => BinOp::LogicAnd,
+        Kw(super::Kw::And) => BinOp::LogicAnd,
+        PipePipe => BinOp::LogicOr,
+        Kw(super::Kw::Or) => BinOp::LogicOr,
+        QQ => BinOp::Coalesce,
         _ => return None,
-    })
+    };
+    Some((op, op.precedence()))
 }
 
 impl Parser {

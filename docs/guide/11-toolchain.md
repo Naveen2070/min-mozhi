@@ -12,7 +12,7 @@ with the edition's codename on top:
 
 ```text
 Wingless Butterfly
-mimz    0.3.2                       (compiler)
+mimz    0.4.0                       (compiler)
 edition wingless-butterfly-2026-1   (language)
 ```
 
@@ -72,6 +72,11 @@ The command prints its output paths to `stdout`:
 `--emit-testbench` writes `<output>_tb.v` alongside the Verilog. If the source
 has no `test` blocks it prints a note on `stderr` and writes only the `.v`; the testbench is
 built before either file is written, so an emission error leaves no stray output.
+
+**Names that Verilog reserves.** A signal may be called `small` or `logic`, but
+Verilog or SystemVerilog keeps those words for itself, so the compiler writes
+them as `small_` and `logic_`. Use the new name when you connect to the module
+from your own Verilog. Pins of an `extern module` are never renamed.
 
 ## `mimz eval` - run combinational logic
 

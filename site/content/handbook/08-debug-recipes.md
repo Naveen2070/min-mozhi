@@ -62,6 +62,11 @@ power-on state.
 **Fix:** give it one in the declaration — `reg count = 0`. Same for `mem`, which
 needs an init value.
 
+## `E0201` — a reset or init value reads a signal
+
+**Fix:** use literals, `const`s or parameters there. To load a value that arrives
+while the circuit runs, assign it in an `on` block.
+
 ## `E0505` / `E1105` / `E1106` — wrong assignment kind
 
 | Code    | Situation                    | Fix                       |

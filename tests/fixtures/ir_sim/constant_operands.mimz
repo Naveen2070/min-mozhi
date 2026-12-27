@@ -1,0 +1,52 @@
+// A constant takes its sibling's signedness and width (BUG-107).
+fn plus(x: signed[4], y: signed[4]) -> signed[5] {
+  x + y
+}
+
+module ConstantOperands {
+  const K: int = 3
+
+  in a: signed[4]
+  in u: bits[4]
+  in c: bit
+
+  out add: signed[5]
+  out add_left: signed[5]
+  out sub: signed[5]
+  out sub_from: signed[5]
+  out mul: signed[8]
+  out mul_const: signed[8]
+  out below: bit
+  out sum_of_constants: signed[5]
+  out shifted: signed[6]
+  out wrap: signed[4]
+  out wrap_left: signed[4]
+  out mask: signed[4]
+  out either: signed[5]
+  out least: signed[5]
+  out most: signed[5]
+  out product_below: bits[9]
+  out wrap_below: bits[5]
+  out branch_below: bits[5]
+  out passed: signed[5]
+
+  add = a + 5
+  add_left = 1 + a
+  sub = a - 1
+  sub_from = 2 - a
+  mul = a * 3
+  mul_const = K * a
+  below = (a + 1) < 0
+  sum_of_constants = a + (1 + 1)
+  shifted = (a << 1) + 1
+  wrap = a +% 1
+  wrap_left = 1 +% a
+  mask = 5 & a
+  either = (if c { 1 } else { a }) + a
+  least = min(1, a) + a
+  most = max(a, 1) + a
+  product_below = { c, u * 3 }
+  wrap_below = { c, 1 +% u }
+  branch_below = { c, if c { 1 } else { u } }
+  passed = plus(a, 3)
+}

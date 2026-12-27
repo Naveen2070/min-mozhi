@@ -163,7 +163,8 @@ const EXPLANATIONS: &[(&str, &str)] = &[
         "E0201",
         "E0201 — expression is not a compile-time constant\n\n\
          A position that the compiler must know before any hardware exists — a\n\
-         width `bits[N]`, a `repeat` bound, a parameter default — used something\n\
+         width `bits[N]`, a `repeat` bound, a parameter default, a `reg` reset or\n\
+         `mem` initial value — used something\n\
          that only has a value at runtime (a signal), or an operator with no\n\
          compile-time meaning (`+%` needs a bit width; `match`, concat, index,\n\
          slice, and builtins are runtime).\n\n\

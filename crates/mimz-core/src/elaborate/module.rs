@@ -537,7 +537,7 @@ impl<'a> Elaboration<'a> {
                 ModuleItem::Reg { name, ty, reset } => {
                     let width = self.width_of(ty, &self.consts, name.span)?;
                     let reset_expr = self.rw0().expr(reset)?;
-                    let reset = const_eval_wide(&reset_expr, &self.consts)?;
+                    let reset = constant_value(&reset_expr, &self.consts, &self.funcs)?;
                     self.regs.push(Reg {
                         name: name.name.clone(),
                         width,
@@ -567,7 +567,7 @@ impl<'a> Elaboration<'a> {
                         )
                     })?;
                     let init_expr = self.rw0().expr(init)?;
-                    let init = const_eval_wide(&init_expr, &self.consts)?;
+                    let init = constant_value(&init_expr, &self.consts, &self.funcs)?;
                     self.mems.push(Mem {
                         name: name.name.clone(),
                         width,

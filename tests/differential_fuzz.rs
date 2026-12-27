@@ -240,6 +240,49 @@ impl Rng {
     }
 }
 
+/// A constant expression of exactly `bits[w]`, for a `reg` reset or `mem`
+/// init (GAP-20): the sites the emitter renders before its declarations.
+/// `ONE` is a named constant every fuzz module declares (BUG-120's shape).
+fn gen_constant(rng: &mut Rng, w: u32, depth: u32) -> String {
+    let value = rng.next_u64() & support::mask(w.min(16)) as u64;
+    if depth == 0 {
+        return if rng.next_range(4) == 0 {
+            format!("extend(ONE, {w})")
+        } else {
+            format!("extend({value}, {w})")
+        };
+    }
+    let d = depth - 1;
+    match rng.next_range(7) {
+        0 if w >= 2 => {
+            let high = (rng.next_range(u64::from(w) - 1) + 1) as u32;
+            let top = gen_constant(rng, high, d);
+            format!("{{ {top}, {} }}", gen_constant(rng, w - high, d))
+        }
+        1 if w >= 2 && w.is_multiple_of(2) => format!("{{2{{{}}}}}", gen_constant(rng, w / 2, d)),
+        2 => format!("trunc({}, {w})", gen_constant(rng, w + 3, d)),
+        3 => format!("~{}", gen_constant(rng, w, d)),
+        4 => {
+            let then = gen_constant(rng, w, d);
+            format!(
+                "if ONE == 1 {{ {then} }} else {{ {} }}",
+                gen_constant(rng, w, d)
+            )
+        }
+        5 => {
+            let a = gen_constant(rng, w, d);
+            format!("min({a}, {})", gen_constant(rng, w, d))
+        }
+        _ => gen_constant(rng, w, 0),
+    }
+}
+
+/// A side stream for [`gen_constant`], so adding constants did not reshuffle
+/// what every existing seed generates.
+fn constant_rng(rng: &Rng) -> Rng {
+    Rng::new(rng.0 ^ 0x6A20_C057)
+}
+
 /// A generated expression fragment, alongside its own known width and kind
 /// (signed vs. unsigned) — the generator's core invariant: every
 /// fragment's width AND kind are known by construction, never inferred
@@ -1241,7 +1284,8 @@ fn gen_special_leaves(
         // isn't trivially always the reset value.
         let mw = (rng.next_range(8) + 1) as u32;
         let init = rng.next_u64() & support::mask(mw) as u64;
-        body += &format!("  mem m: bits[{mw}][4] = 0\n");
+        let seed_value = gen_constant(&mut constant_rng(rng), mw, 2);
+        body += &format!("  mem m: bits[{mw}][4] = {seed_value}\n");
         mem_writes.push(format!("    m[0] <- {init}\n"));
         leaves.push(Frag {
             text: format!("m[{}]", rng.next_range(4)),
@@ -1437,12 +1481,17 @@ fn gen_clocked_module(
     let (prelude, body_prelude, mem_writes, special) = gen_special_leaves(&mut rng, &leaves, true);
 
     let mut src = prelude;
-    src += "module Fuzz {\n  clock clk\n  reset rst\n";
+    src += "module Fuzz {\n  clock clk\n  reset rst\n  const ONE: int = 1\n";
     for (name, w, signed) in &ports {
         src += &format!("  in {name}: {}\n", ty_str(*w, *signed));
     }
+    let mut constants = constant_rng(&rng);
     for (name, w, signed) in &regs {
-        src += &format!("  reg {name}: {} = 0\n", ty_str(*w, *signed));
+        let mut reset = gen_constant(&mut constants, *w, 2);
+        if *signed {
+            reset = format!("signed({reset})");
+        }
+        src += &format!("  reg {name}: {} = {reset}\n", ty_str(*w, *signed));
     }
     src += &body_prelude;
 
@@ -1778,6 +1827,21 @@ fn task9_instance_port_connection_reaches_a_hoisting_expression_within_400_seeds
          extend(s.q, ...)}}`) — Task 9's own generator extension in `gen_special_leaves` \
          regressed"
     );
+}
+
+/// GAP-20: the generator reaches `reg` resets and `mem` inits that are built
+/// expressions, including a concatenation at each.
+#[test]
+fn gap20_constant_expressions_reach_resets_and_inits_within_400_seeds() {
+    let concat_at = |decl: &str| {
+        (0..400u64).any(|i| {
+            let (src, ..) = gen_clocked_module(CLOCKED_SEED_BASE.wrapping_add(i));
+            src.lines()
+                .any(|l| l.trim_start().starts_with(decl) && l.contains("= { "))
+        })
+    };
+    assert!(concat_at("reg "), "no concatenated `reg` reset");
+    assert!(concat_at("mem "), "no concatenated `mem` init");
 }
 
 /// v3's real differential, clocked counterpart to

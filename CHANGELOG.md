@@ -16,6 +16,45 @@ Compiler versions follow [SemVer](https://semver.org).
 
 ---
 
+## [0.4.0] - 2026-12-27 · Language edition: Wingless Butterfly `wingless-butterfly-2026-1`
+
+Fixes a case where `mimz compile` gave wrong hardware with no warning, and
+keeps generated names clear of Verilog and SystemVerilog reserved words. Two
+changes may break existing designs.
+
+### Changed
+
+- May break: a `reg` reset or `mem` initial value that reads a signal is now
+  E0201. It never simulated, and the Verilog it produced had no fixed value
+  (BUG-118).
+- **May break existing code:** `mimz compile` adds a `_` to a name that
+  SystemVerilog reserves, such as `logic`, `bit`, `byte` or `priority`. Such a
+  port used to work in a Verilog-only tool; connect to it as `logic_` now. Pins
+  of an `extern module` are unchanged.
+
+### Fixed
+
+- The emitted Verilog no longer treats `extend` of a named constant or
+  parameter as 32 bits, which gave wrong values under `~` with no error
+  (BUG-121).
+- The simulator accepts any constant `reg` reset or `mem` initial value,
+  including concatenations, `extend`, `fn` calls and enum payloads (BUG-119,
+  BUG-39).
+- `mimz compile` accepts `extend` or `trunc` of a named constant inside a
+  concatenation (BUG-120).
+- The simulator accepts a constant next to a `signed` value, as in `a + 5`,
+  and no longer misplaces bits when a constant is used in `*` inside a
+  concatenation (BUG-107).
+- `mimz translate --order` no longer turns `(~a)[0]` into `~a[0]`, a different
+  circuit, or `& &a` into `&&a` (BUG-117).
+- `mimz translate --order` output no longer fails to parse on long operator
+  chains (BUG-75).
+- `mimz compile`: a name that is a Verilog keyword, such as `in small: bit`, no
+  longer gives Verilog that does not compile. It is written as `small_`, so use
+  that name when you connect to it from your own Verilog (BUG-116).
+
+---
+
 ## [0.3.2] - 2026-12-25 · Language edition: Wingless Butterfly `wingless-butterfly-2026-1`
 
 The same compiler as 0.3.1, released again so that it has downloads. 0.3.1

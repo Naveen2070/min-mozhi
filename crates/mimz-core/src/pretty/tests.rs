@@ -329,3 +329,76 @@ fn sync_double_flop_call_round_trips_through_pretty_print() {
     assert_eq!(*func, crate::ast::Builtin::SyncDoubleFlop);
     assert_eq!(args.len(), 3);
 }
+
+/// The syntax tree of `body` in a module, without source positions.
+fn tree(src: &str) -> Option<String> {
+    let file = crate::parser::parse(crate::lexer::lex(src).ok()?).ok()?;
+    let debug = format!("{file:?}");
+    let mut parts = debug.split("Span {");
+    let mut out = parts.next().unwrap_or_default().to_string();
+    for part in parts {
+        out.push_str(part.split_once('}').map_or(part, |(_, rest)| rest));
+    }
+    Some(out)
+}
+
+/// Formats `expr` and requires the same tree back. `false` if `expr` itself
+/// does not parse.
+fn keeps_its_tree(expr: &str) -> bool {
+    let src = format!("module M {{\n  out y: bit\n  y = {expr}\n}}\n");
+    let Some(want) = tree(&src) else { return false };
+    let file = crate::parser::parse(crate::lexer::lex(&src).unwrap()).unwrap();
+    for order in [crate::pretty::Order::Code, crate::pretty::Order::Thamizh] {
+        let printed =
+            crate::pretty::pretty_print(&file, crate::lexer::token::Flavor::English, order);
+        assert_eq!(
+            tree(&printed),
+            Some(want.clone()),
+            "`{expr}` printed as:\n{printed}"
+        );
+    }
+    true
+}
+
+#[test]
+fn every_pair_of_operators_keeps_its_grouping() {
+    let ops = [
+        "*", "*%", "+", "-", "+%", "-%", "<<", ">>", "&", "^", "|", "==", "!=", "<", "<=", ">",
+        ">=", "&&", "||", "??",
+    ];
+    for one in ops {
+        for two in ops {
+            assert!(keeps_its_tree(&format!("(a {one} b) {two} c")));
+            assert!(keeps_its_tree(&format!("a {one} (b {two} c)")));
+        }
+    }
+}
+
+#[test]
+fn prefix_operators_keep_their_meaning() {
+    for expr in [
+        "(~a)[0]",
+        "~a[0]",
+        "(-a)[3:0]",
+        "& &a",
+        "| |a",
+        "- -a",
+        "~(a & b)",
+        "a & &b",
+        "if a == b { a } else if c { b } else { a }",
+        "(if c { a } else { b }) + a",
+    ] {
+        assert!(keeps_its_tree(expr), "{expr} does not parse");
+    }
+}
+
+/// BUG-75: an expression at the parser's nesting limit, or far longer than it,
+/// still parses after formatting.
+#[test]
+fn formatting_never_adds_nesting() {
+    let long = ["a"; 200].join(" ^ ");
+    assert!(keeps_its_tree(&long));
+    let chain = "if a == b { a } else ".repeat(62) + "{ b }";
+    assert!(keeps_its_tree(&chain));
+    assert!(keeps_its_tree(&format!("{}a ^ b | c", "^".repeat(63))));
+}
