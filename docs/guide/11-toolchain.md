@@ -73,6 +73,11 @@ The command prints its output paths to `stdout`:
 has no `test` blocks it prints a note on `stderr` and writes only the `.v`; the testbench is
 built before either file is written, so an emission error leaves no stray output.
 
+**Names that Verilog reserves.** A signal may be called `small` or `logic`, but
+Verilog or SystemVerilog keeps those words for itself, so the compiler writes
+them as `small_` and `logic_`. Use the new name when you connect to the module
+from your own Verilog. Pins of an `extern module` are never renamed.
+
 ## `mimz eval` - run combinational logic
 
 Evaluate a purely combinational module's outputs for a set of inputs, without
