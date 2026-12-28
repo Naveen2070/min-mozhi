@@ -28,6 +28,9 @@ Compiler versions follow [SemVer](https://semver.org).
 - A module parameter next to a narrower signal, as in `P + c`, is no longer cut
   to the signal's width in the emitted Verilog, and `a << P` compiles (BUG-128).
 - `mimz build` keeps the sign of a `signed` value shifted left (BUG-129).
+- `mimz build` computes arithmetic on negative `const`s correctly (BUG-130).
+- `mimz compile` no longer writes `--3` for `-M` when `M` is negative
+  (BUG-131).
 
 ---
 
