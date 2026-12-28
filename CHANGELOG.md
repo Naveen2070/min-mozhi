@@ -33,6 +33,12 @@ Compiler versions follow [SemVer](https://semver.org).
   (BUG-131).
 - A bit index on an expression, such as `(a + b)[1]`, compiles inside a
   concatenation (BUG-132).
+- A runtime index past the end is defined: a bit read gives 0, a memory read its
+  init value, a write does nothing. `sim` accepts a runtime bit index (BUG-133,
+  BUG-135).
+- The emitted Verilog keeps the width of a computed index (BUG-134, BUG-136).
+- A memory write past the end no longer lands on another word after synthesis
+  (BUG-137).
 
 ---
 
