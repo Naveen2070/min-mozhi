@@ -135,6 +135,19 @@ impl<'a> Emitter<'a> {
             }
         }
         self.cur_decls = Rc::new(self.build_decls(&flat));
+        self.mem_fallbacks.clear();
+        self.mems = flat
+            .iter()
+            .filter_map(|item| match item {
+                ModuleItem::Mem {
+                    name,
+                    ty,
+                    depth,
+                    init,
+                } => Some((name.name.clone(), (ty.clone(), depth.clone(), init.clone()))),
+                _ => None,
+            })
+            .collect();
         let defaults = std::mem::replace(&mut self.env, params_env);
         // A parameter may be overridden, so its name resolves to no value here;
         // its default is kept aside for sizing.

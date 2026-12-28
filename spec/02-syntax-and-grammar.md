@@ -1,6 +1,6 @@
 # Min-Mozhi - Syntax & Grammar
 
-> **Spec v0.2.38.** English flavor shown; see `03-keywords-trilingual.md` for
+> **Spec v0.2.39.** English flavor shown; see `03-keywords-trilingual.md` for
 > Tanglish/Tamil keyword equivalents. The grammar is identical across all
 > three flavors. File extension: **`.mimz`** · CLI: **`mimz`**.
 
@@ -499,6 +499,9 @@ wire k3: bits[8] = 161                // decimal - must fit the target width
   times, msb-first, where `N` is a compile-time constant: `{4{hi}}` is
   `{hi, hi, hi, hi}`. Like Verilog's `{N{...}}`; the result width is `N *` the
   inner width (E0410 if that is not a valid width, E0201 if `N` is not constant).
+- A bit index `x[i]` may be a signal. It keeps its own width, so `i + i` does
+  not lose its carry, and a read past the top bit gives **0**. A write past the
+  end of a register or a memory changes nothing.
 - There is **no implicit** widening or truncation anywhere. `extend(x, N)`
   widens; slicing narrows. Both are visible at the call site.
 - `extend(x, N)` requires `N >=` the current width; `trunc(x, N)` requires
@@ -1666,6 +1669,8 @@ because the `_` alternative provides no binding for `x`.
 
 ## Changelog
 
+- **v0.2.39 (2026-12-28):** section 1.8: what a runtime index past the end does
+  (BUG-133).
 - **v0.2.38 (2026-12-26):** section 6 rule 7: a `mem` initial value is constant
   like a `reg` reset value, and reading a signal or instance in either is E0201
   (BUG-118).

@@ -535,9 +535,8 @@ pub fn eval<R: Resolver>(r: &mut R, e: &Expr) -> Result<Val, Box<Diag>> {
         }
         ExprKind::Concat(parts) => {
             let vals: Vec<Val> = parts.iter().map(|p| eval(r, p)).collect::<Result<_, _>>()?;
-            // Sum in u64 so many parts cannot wrap a u32 below the guard.
-            let total64: u64 = vals.iter().map(|v| v.width as u64).sum();
-            if total64 > crate::width_rules::MAX_WIDTH as u64 {
+            let total = crate::width_rules::concat_width(vals.iter().map(|v| u128::from(v.width)));
+            if total > crate::width_rules::MAX_WIDTH as u128 {
                 return Err(Box::new(
                     Diag::new(
                         e.span,
@@ -549,7 +548,7 @@ pub fn eval<R: Resolver>(r: &mut R, e: &Expr) -> Result<Val, Box<Diag>> {
                     .with_code("S0203"),
                 ));
             }
-            let total = total64 as u32;
+            let total = total as u32;
             if vals.iter().any(|v| v.unknown) {
                 return Ok(Val::unknown(total, false));
             }
@@ -575,26 +574,20 @@ pub fn eval<R: Resolver>(r: &mut R, e: &Expr) -> Result<Val, Box<Diag>> {
                 ));
             }
             let vals: Vec<Val> = parts.iter().map(|p| eval(r, p)).collect::<Result<_, _>>()?;
-            // Inner group width, then the replicated total — both in u64 so the
-            // product cannot wrap a u32 below the width guard.
-            let inner64: u64 = vals.iter().map(|v| v.width as u64).sum();
-            let total64 = inner64
-                .checked_mul(n as u64)
-                .filter(|t| *t <= crate::width_rules::MAX_WIDTH as u64)
-                .ok_or_else(|| {
-                    Box::new(
-                        Diag::new(
-                            e.span,
-                            format!("replication exceeds {} bits", crate::width_rules::MAX_WIDTH),
-                        )
-                        .with_code("S0203"),
+            let inner = crate::width_rules::concat_width(vals.iter().map(|v| u128::from(v.width)));
+            let total = crate::width_rules::replicate_width(inner, n).ok_or_else(|| {
+                Box::new(
+                    Diag::new(
+                        e.span,
+                        format!("replication exceeds {} bits", crate::width_rules::MAX_WIDTH),
                     )
-                })?;
+                    .with_code("S0203"),
+                )
+            })?;
             if vals.iter().any(|v| v.unknown) {
-                return Ok(Val::unknown(total64 as u32, false));
+                return Ok(Val::unknown(total, false));
             }
-            let total = total64 as u32;
-            let inner = inner64 as u32;
+            let inner = inner as u32;
             // Assemble the inner group once (widest part first), then repeat it.
             let mut chunk = wide::zeros(inner);
             let mut shift = inner;
@@ -659,12 +652,21 @@ pub fn eval<R: Resolver>(r: &mut R, e: &Expr) -> Result<Val, Box<Diag>> {
             if b.unknown {
                 return Ok(Val::unknown(1, false));
             }
-            let i = checked_index(
-                const_eval(index, r.ints())?,
-                b.width,
-                "bit index",
-                index.span,
-            )?;
+            let i = match const_eval(index, r.ints()) {
+                Ok(n) => checked_index(n, b.width, "bit index", index.span)?,
+                // A runtime index past the top bit reads 0 (spec/02 section 1.8).
+                Err(_) => {
+                    let n = eval(r, index)?;
+                    if n.unknown {
+                        return Ok(Val::unknown(1, false));
+                    }
+                    let n = n.bits_small_or_zero();
+                    if n >= u128::from(b.width) {
+                        return Ok(Val::new(0, 1, false));
+                    }
+                    n as u32
+                }
+            };
             let bit = if b.is_wide() {
                 wide::bit_at(&b.to_limbs(), i) as u128
             } else {

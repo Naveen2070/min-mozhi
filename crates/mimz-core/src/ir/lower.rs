@@ -585,6 +585,19 @@ impl<'a> LowerCtx<'a> {
                 };
                 self.lower_const(module, &const_val, e.span)
             }
+            // An expression made only of constants is one value, folded the way
+            // `check` and the simulator fold it. Cells would read a negative
+            // operand without its sign (BUG-130).
+            ExprKind::Binary { .. } | ExprKind::Unary { .. }
+                if self.is_const_foldable(e, locals) =>
+            {
+                let consts = self.visible_consts(locals);
+                let value = crate::value::const_eval_wide(e, &consts)
+                    .expect("is_const_foldable evaluated it");
+                let mut bits = self.lower_const(module, &value, e.span);
+                bits.signed = value.signed;
+                bits
+            }
             ExprKind::Binary { op, lhs, rhs } => {
                 let (c_lhs, c_rhs) = (
                     self.is_const_foldable(lhs, locals),

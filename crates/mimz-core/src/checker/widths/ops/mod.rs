@@ -662,13 +662,13 @@ impl<'a> Checker<'a> {
 
     /// `{a, b, c}` — every part sized `bits` (or `bit`); result is the sum.
     pub(super) fn concat_ty(&mut self, cx: &mut Wcx<'a>, parts: &'a [Expr]) -> Ty<'a> {
-        let mut sum: u128 = 0;
+        let mut widths = Vec::with_capacity(parts.len());
         let mut ok = true;
         for p in parts {
             let t = self.infer_ty(cx, p);
             match t {
-                Ty::Bit => sum += 1,
-                Ty::Bits(n) => sum += n,
+                Ty::Bit => widths.push(1),
+                Ty::Bits(n) => widths.push(n),
                 Ty::Unknown => ok = false,
                 Ty::Signed(_) => {
                     self.err(
@@ -698,7 +698,11 @@ impl<'a> Checker<'a> {
                 }
             }
         }
-        if ok { bits(sum) } else { Ty::Unknown }
+        if ok {
+            bits(crate::width_rules::concat_width(widths))
+        } else {
+            Ty::Unknown
+        }
     }
 
     /// `{N{a, b}}` — replication: the inner concat repeated `count` times.
@@ -724,12 +728,13 @@ impl<'a> Checker<'a> {
                 return Ty::Unknown;
             }
         };
-        let total = i128::try_from(inner)
-            .ok()
-            .and_then(|n| c.to_i128_saturating().checked_mul(n));
-        match total {
-            Some(t) if (1..=MAX_WIDTH).contains(&t) => bits(t as u128),
-            _ => {
+        let count_value = c.to_i128_saturating();
+        match crate::width_rules::replicate_width(inner, count_value) {
+            Some(t) => bits(u128::from(t)),
+            None => {
+                let total = i128::try_from(inner)
+                    .ok()
+                    .and_then(|n| count_value.checked_mul(n));
                 self.err(
                     cx.file,
                     count.span,

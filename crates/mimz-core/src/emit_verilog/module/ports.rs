@@ -1,6 +1,22 @@
 use super::*;
 
 impl<'a> Emitter<'a> {
+    /// A wire holding memory `name`'s init value at its element type.
+    pub(in crate::emit_verilog) fn mem_fallback(
+        &mut self,
+        name: &str,
+        ty: &Type,
+        init: &Expr,
+    ) -> String {
+        let wire = format!("__mimz_{name}_oob");
+        if self.mem_fallbacks.insert(name.to_string()) {
+            let width = self.width(ty);
+            let value = self.expr(init);
+            self.push_hoisted_decl(width.trim_end(), &wire, &value);
+        }
+        wire
+    }
+
     /// Render an assignment target: `name`, `name[i]`, or `name[hi:lo]`.
     /// Indices fold at compile time, so a `repeat`-driven `sum[i]` lands as
     /// `sum[2]`.
@@ -15,7 +31,7 @@ impl<'a> Emitter<'a> {
                     self.index_expr(first, &empty, &no_arrays),
                     self.index_expr(lo, &empty, &no_arrays)
                 )),
-                None => s.push_str(&format!("[{}]", self.index_expr(first, &empty, &no_arrays))),
+                None => s.push_str(&format!("[{}]", self.full_index(first, &empty, &no_arrays))),
             }
         }
         s

@@ -93,6 +93,27 @@ pub fn unary_result(op: UnOp, operand: Kind) -> Kind {
     }
 }
 
+/// `x[i]`: one unsigned bit, whatever `x` is.
+pub const BIT_SELECT: Kind = Kind {
+    width: 1,
+    signed: false,
+};
+
+/// `{a, b}`: the parts' widths added. Saturates; a caller bounds it by
+/// [`MAX_WIDTH`].
+pub fn concat_width(parts: impl IntoIterator<Item = u128>) -> u128 {
+    parts.into_iter().fold(0, u128::saturating_add)
+}
+
+/// `{N{a, b}}`: `count` copies of an `inner`-bit group, or `None` when that is
+/// not a width from 1 to [`MAX_WIDTH`].
+pub fn replicate_width(inner: u128, count: i128) -> Option<u32> {
+    let total = u128::try_from(count).ok()?.checked_mul(inner)?;
+    (1..=MAX_WIDTH as u128)
+        .contains(&total)
+        .then_some(total as u32)
+}
+
 /// Why a rule function rejected its inputs. No message text — each
 /// caller (the checker's diagnostics, the simulator's plain `String`
 /// errors) renders its own wording from these structured fields, so

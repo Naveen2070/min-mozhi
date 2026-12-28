@@ -36,6 +36,8 @@ fn test_emitter<'a>(project: &'a Project<'a>) -> Emitter<'a> {
         pre_decl_hoisted_decls: String::new(),
         in_pre_decl_render: false,
         cur_decls: Default::default(),
+        mems: Default::default(),
+        mem_fallbacks: Default::default(),
         param_widths: Default::default(),
         in_fn_body: false,
         fn_hoist_counter: 0,

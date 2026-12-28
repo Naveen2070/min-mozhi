@@ -33,7 +33,9 @@ module varisai #(
     initial mun = 0;
     initial pin = 0;
     initial thokai = 0;
-    assign vellitharavu = kallam[mun];
+    wire [(akalam)-1:0] __mimz_kallam_oob;
+    assign __mimz_kallam_oob = 0;
+    assign vellitharavu = (((mun) < (aazham)) ? kallam[mun] : __mimz_kallam_oob);
     assign nirraivu = (thokai == aazham);
     assign kaali = (thokai == 0);
     always @(posedge katikai) begin
@@ -43,7 +45,7 @@ module varisai #(
             thokai <= 0;
         end else begin
             if ((nuzhai && (thokai != aazham))) begin
-                kallam[pin] <= tharavu;
+                if ((pin) < (aazham)) kallam[pin] <= tharavu;
                 if ((pin == (aazham - 1))) begin
                     pin <= 0;
                 end else begin

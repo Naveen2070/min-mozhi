@@ -1,0 +1,55 @@
+// A runtime index past the end (BUG-133, BUG-134, BUG-135).
+fn pick(v: bits[4][5], i: bits[3]) -> bits[4] {
+  v[i +% i]
+}
+
+fn bit_at(x: bits[3], i: bits[2]) -> bit {
+  x[i +% i]
+}
+
+fn past(x: bits[3], i: bits[2]) -> bit {
+  x[i + i]
+}
+
+module RuntimeIndexOutOfRange {
+  clock clk
+  reset rst
+
+  in a: bits[3]
+  in b: bits[5]
+  in c: bits[3]
+  in d: bit
+
+  out bit_read: bit
+  out carried: bit
+  out of_sum: bit
+  out joined: bits[3]
+  out written: bits[5]
+  out word: bits[4]
+  out signed_word: signed[4]
+  out plain_word: bits[4]
+  out wrapped: bit
+  out element: bits[4]
+  out in_fn: bits[2]
+
+  reg r: bits[5] = 0
+  mem m: bits[4][6] = 9
+  mem n: signed[4][3] = -2
+
+  on rise(clk) {
+    r[c + c] <- d
+    m[c + c] <- 5
+  }
+
+  bit_read = a[c]
+  carried = b[c + c]
+  of_sum = (a + a)[c]
+  joined = {a[c], b[c], d}
+  written = r
+  word = m[c + c]
+  signed_word = n[c]
+  plain_word = m[c]
+  wrapped = b[c +% c]
+  element = pick([1, 2, 3, 4, 5], c)
+  in_fn = {bit_at(a, trunc(c, 2)), past(a, trunc(c, 2))}
+}

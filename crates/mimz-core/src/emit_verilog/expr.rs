@@ -717,6 +717,92 @@ impl Emitter<'_> {
         self.expr_subst(e, subst, arrays)
     }
 
+    /// An index at its whole width. Verilog self-determines an index, so
+    /// `c + c` written in place would lose its carry (BUG-134).
+    pub(super) fn full_index(
+        &mut self,
+        index: &Expr,
+        subst: &HashMap<&str, &Expr>,
+        arrays: &ArrayScope,
+    ) -> String {
+        let text = self.index_expr(index, subst, arrays);
+        if consteval::eval(index, &self.env).is_ok() {
+            return text;
+        }
+        let decls = Rc::clone(&self.cur_decls);
+        match crate::emit_verilog::kinds::infer_kind(index, &decls, &self.env) {
+            Some(k) => self.hoist_if_needed(index, text, k, &decls),
+            None => text,
+        }
+    }
+
+    /// `read`, or its defined value when `index` can point past the end: 0 for
+    /// a bit, the init value for a memory. Verilog gives `x` there, which
+    /// synthesis may turn into anything (BUG-133, BUG-135).
+    fn guard_read(&mut self, base: &Expr, index: &Expr, b: &str, i: String) -> String {
+        let Some((i, in_range)) = self.past_end(base, index, &i) else {
+            return format!("{b}[{i}]");
+        };
+        let mem = match &base.kind {
+            ExprKind::Ident(n) => self.mems.get(n).cloned().map(|m| (n.clone(), m)),
+            _ => None,
+        };
+        let other = match mem {
+            Some((name, (ty, _, init))) => self.mem_fallback(&name, &ty, &init),
+            None => "1'b0".to_string(),
+        };
+        format!("(({in_range}) ? {b}[{i}] : {other})")
+    }
+
+    /// For an index that can point past the end of `base`: the index at its
+    /// own width, and the condition that it is inside.
+    pub(in crate::emit_verilog) fn past_end(
+        &mut self,
+        base: &Expr,
+        index: &Expr,
+        i: &str,
+    ) -> Option<(String, String)> {
+        use crate::emit_verilog::kinds::{infer_kind, names_a_parameter};
+        if consteval::eval(index, &self.env).is_ok() {
+            return None;
+        }
+        let decls = Rc::clone(&self.cur_decls);
+        let index_kind = infer_kind(index, &decls, &self.env)?;
+        let depth = match &base.kind {
+            ExprKind::Ident(n) => self.mems.get(n).map(|(_, depth, _)| depth.clone()),
+            _ => None,
+        };
+        // The number of positions, at the defaults and as Verilog text.
+        let (len, len_text, parametric) = match depth {
+            Some(depth) => {
+                let parametric = names_a_parameter(&depth, &self.env);
+                let len = consteval::eval(&depth, &self.env)
+                    .ok()
+                    .map(|v| v.to_i128_saturating());
+                (len, self.expr(&depth), parametric)
+            }
+            None => {
+                let len = infer_kind(base, &decls, &self.env).map(|k| i128::from(k.width));
+                match self.param_width(base) {
+                    Some(text) => (len, text, true),
+                    None => (len, len?.to_string(), false),
+                }
+            }
+        };
+        let covered = !parametric
+            && self.param_width(index).is_none()
+            && index_kind.width < 127
+            && len.is_some_and(|n| n >= 1 << index_kind.width);
+        if covered {
+            return None;
+        }
+        // A comparison is wider than the index, and would give `i +% i` its
+        // carry back, so compare a wire of the index's own width.
+        let i = self.hoist_slice_base_if_needed(i.to_string(), index_kind.width, false, index);
+        let in_range = format!("({i}) < ({len_text})");
+        Some((i, in_range))
+    }
+
     /// Render an expression to Verilog text. Compound results are wrapped
     /// in parentheses unconditionally — correctness over prettiness; a
     /// future emitter can use real precedence (architecture invariant #6).
@@ -856,6 +942,13 @@ impl Emitter<'_> {
                     UnOp::RedAnd => "&",
                     UnOp::RedOr => "|",
                     UnOp::RedXor => "^",
+                };
+                // A negative `const` renders as `-3`, and `--3` is not
+                // Verilog (BUG-131).
+                let x = if x.starts_with('-') {
+                    format!("({x})")
+                } else {
+                    x
                 };
                 let text = format!("({sym}{x})");
                 // A negation is one bit wider than its operand, and Verilog
@@ -1104,7 +1197,15 @@ impl Emitter<'_> {
                     if let Ok(idx) = consteval::eval(index, &self.env) {
                         return format!("{n}_{idx}");
                     }
-                    let idx = self.expr_subst(index, subst, arrays);
+                    let mut idx = self.full_index(index, subst, arrays);
+                    // `== 1` below is as wide as an integer, which would give
+                    // `i +% i` its carry back (BUG-136).
+                    let decls = Rc::clone(&self.cur_decls);
+                    if let Some(k) =
+                        crate::emit_verilog::kinds::infer_kind(index, &decls, &self.env)
+                    {
+                        idx = self.hoist_slice_base_if_needed(idx, k.width, false, index);
+                    }
                     // A zero-length array is rejected by the checker (E0412)
                     // in the normal `mimz compile` pipeline, but this emitter
                     // is also exercised directly on unchecked ASTs (fuzzing)
@@ -1138,8 +1239,8 @@ impl Emitter<'_> {
                     Some(k) => self.hoist_slice_base_if_needed(b, k.width, false, base),
                     None => self.hoist_unresolved(base, "bit-select base", b, true),
                 };
-                let i = self.index_expr(index, subst, arrays);
-                format!("{b}[{i}]")
+                let i = self.full_index(index, subst, arrays);
+                self.guard_read(base, index, &b, i)
             }
             ExprKind::Slice { base, hi, lo } => {
                 // BUG-20: Verilog's part-select (`x[hi:lo]`) grammar only

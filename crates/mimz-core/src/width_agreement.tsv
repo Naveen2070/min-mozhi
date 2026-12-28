@@ -1,32 +1,6 @@
-emit	((0 *% b))[1]	u1 none
-emit	((0 - t))[1]	u1 none
-emit	((1 & b))[1]	u1 none
-emit	((5 *% s))[1]	u1 none
-emit	((5 *% t))[1]	u1 none
-emit	((5 + b))[1]	u1 none
-emit	((5 + s))[1]	u1 none
-emit	((K +% s))[1]	u1 none
-emit	((P * b))[1]	u1 none
-emit	((a + c))[1]	u1 none
-emit	((a +% a))[1]	u1 none
-emit	((a - c))[1]	u1 none
-emit	((a ^ 5))[1]	u1 none
-emit	((b << 0))[1]	u1 none
-emit	((b >> f))[1]	u1 none
-emit	((b | P))[1]	u1 none
-emit	((c - 1))[1]	u1 none
-emit	((if f {s} else {5}))[1]	u1 none
-emit	((s + P))[1]	u1 none
-emit	((s -% K))[1]	u1 none
-emit	((s << K))[1]	u1 none
-emit	((t ^ P))[1]	u1 none
 emit	if f {(if f {0} else {1})} else {b}	u4 u1
 emit	if f {(if f {P} else {0})} else {a}	u4 u1
 emit	match c {;    0 => (if f {0} else {K});    _ => a;  }	u4 u1
 emit	match c {;    0 => (match c {;    0 => 0;    _ => 1;  });    _ => t;  }	s6 u1
-ir	b << (5 << 5)	panic
-ir	b << (a * b)	panic
-ir	b >> (M + P)	value
-ir	s << (a * b)	panic
 sim	if f {(if f {0} else {1})} else {b}	u4 u1
 sim	if f {(if f {P} else {0})} else {a}	u4 u3

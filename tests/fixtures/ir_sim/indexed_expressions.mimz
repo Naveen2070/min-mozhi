@@ -1,0 +1,14 @@
+// A bit index on an expression, inside a concatenation (BUG-132, GAP-1 stage 2).
+module IndexedExpressions {
+  in a: bits[4]
+  in b: bits[4]
+  in c: bits[2]
+
+  out joined: bits[3]
+  out repeated: bits[2]
+  out of_sum: bit
+
+  joined = {(a + b)[1], c}
+  repeated = {2{(a + b)[0]}}
+  of_sum = (a * b)[6]
+}

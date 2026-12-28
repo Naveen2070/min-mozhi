@@ -26,7 +26,10 @@ impl Emitter<'_> {
                 SeqStmt::Assign { lhs, rhs } => {
                     let l = self.lvalue(lhs);
                     let r = self.expr(rhs);
-                    self.out.push_str(&format!("{pad}{l} <= {r};\n"));
+                    match self.write_guard(lhs, &l) {
+                        Some(c) => self.out.push_str(&format!("{pad}if ({c}) {l} <= {r};\n")),
+                        None => self.out.push_str(&format!("{pad}{l} <= {r};\n")),
+                    }
                 }
                 SeqStmt::If { cond, then, els } => {
                     let c = self.expr(cond);
@@ -125,5 +128,25 @@ impl Emitter<'_> {
                 SeqStmt::Error(_) => {}
             }
         }
+    }
+
+    /// The condition under which a memory write lands inside the memory.
+    /// Synthesis cuts a wider address down to the memory's own, so a write
+    /// past the end would otherwise land on a real word (BUG-137).
+    fn write_guard(&mut self, lhs: &LValue, rendered: &str) -> Option<String> {
+        let (index, None) = lhs.index.as_ref()? else {
+            return None;
+        };
+        if !self.mems.contains_key(&lhs.base.name) {
+            return None;
+        }
+        let i = rendered
+            .strip_prefix(&format!("{}[", lhs.base.name))?
+            .strip_suffix(']')?;
+        let base = Expr {
+            kind: ExprKind::Ident(lhs.base.name.clone()),
+            span: lhs.base.span,
+        };
+        self.past_end(&base, index, i).map(|(_, in_range)| in_range)
     }
 }
