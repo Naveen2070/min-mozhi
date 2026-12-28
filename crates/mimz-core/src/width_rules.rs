@@ -93,6 +93,27 @@ pub fn unary_result(op: UnOp, operand: Kind) -> Kind {
     }
 }
 
+/// The result of a built-in that takes one value: `x` is that value's type and
+/// `target` the width written in `extend`/`trunc`. `None` for `min`/`max`,
+/// which follow [`matched_result`], and for the built-ins with no value of
+/// their own.
+pub fn builtin_result(func: Builtin, x: Kind, target: Option<u32>) -> Option<Kind> {
+    let kind = |width, signed| Some(Kind { width, signed });
+    match func {
+        Builtin::Extend | Builtin::Trunc => kind(target?, x.signed),
+        Builtin::SignedCast => kind(x.width, true),
+        Builtin::UnsignedCast | Builtin::Encoding => kind(x.width, false),
+        // The extra bit holds `abs(MIN)`.
+        Builtin::Abs => kind(x.width + 1, true),
+        Builtin::Nand | Builtin::Nor | Builtin::Xnor => kind(1, false),
+        Builtin::Min
+        | Builtin::Max
+        | Builtin::Clog2
+        | Builtin::SyncDoubleFlop
+        | Builtin::SyncPulse => None,
+    }
+}
+
 /// `x[i]`: one unsigned bit, whatever `x` is.
 pub const BIT_SELECT: Kind = Kind {
     width: 1,

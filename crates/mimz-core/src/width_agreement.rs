@@ -31,6 +31,7 @@ const BINARY: &[&str] = &[
 const TWO: &[&str] = &[
     "min({x}, {y})",
     "max({x}, {y})",
+    "extend(min({x}, {y}), 8)",
     "{{x}, {y}}",
     "if f {{x}} else {{y}}",
     "match c {\n    0 => {x}\n    _ => {y}\n  }",
@@ -43,6 +44,10 @@ const ONE: &[&str] = &[
     "|{x}",
     "^{x}",
     "extend({x}, 8)",
+    "extend({x}, 4)",
+    "trunc({x}, 1)",
+    "abs(signed({x}))",
+    "extend(abs({x}), 8)",
     "trunc({x}, 2)",
     "signed({x})",
     "unsigned({x})",
