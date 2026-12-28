@@ -17,7 +17,7 @@ use super::ir_pipeline::{PipelineOpts, lower_project, report};
 use mimz::build::boards::{self, Board};
 use mimz::build::flow::{self, FlowError, FlowInput, Netlist};
 use mimz::build::pins::{self, PinError};
-use mimz::build::toolchain::Toolchain;
+use mimz::build::toolchain::{Toolchain, is_old_yosys};
 
 /// Everything `mimz build` resolved from flags and `[build]` config
 /// (flags already won).
@@ -303,6 +303,18 @@ pub(crate) fn build_file(o: BuildOpts) -> ExitCode {
                 &tool_missing_help(&tc, tool),
             );
         }
+    }
+
+    let yosys_version = tc.command("yosys").arg("-V").output();
+    if let Ok(out) = yosys_version
+        && let version = String::from_utf8_lossy(&out.stdout)
+        && is_old_yosys(&version)
+    {
+        eprintln!(
+            "warning: {} is older than 0.69, which can synthesize a signed comparison \
+             of 4 bits or fewer against a negative value wrongly; see docs/BUILD.md",
+            version.split(" (").next().unwrap_or("this Yosys").trim()
+        );
     }
 
     let dir = match o.path.parent() {
