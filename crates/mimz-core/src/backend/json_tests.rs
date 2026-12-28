@@ -118,14 +118,21 @@ fn unsigned_arithmetic_zero_extends_both_operands() {
 }
 
 #[test]
-fn a_left_shift_zero_extends_to_its_output_width() {
-    let v = json_of_ir(
-        "module m\nport in a[0:8]\nport in b[0:3]\nport out o[0:16]\n\ncell $shl :0 a=a[0:8]s b=b[0:3] out=o[0:16]\n",
-    );
-    let c = only(&v, "$shl");
-    assert_eq!(conn(c, "A").as_array().unwrap().len(), 16);
-    assert_eq!(conn(c, "A")[15], "0", "the operand is read unsigned");
-    assert_eq!(param(c, "B_WIDTH"), format!("{:032b}", 3));
+fn a_left_shift_extends_its_operand_by_its_signedness() {
+    for (sign, msb_is_operand) in [("s", true), ("", false)] {
+        let v = json_of_ir(&format!(
+            "module m\nport in a[0:8]\nport in b[0:3]\nport out o[0:16]\n\ncell $shl :0 a=a[0:8]{sign} b=b[0:3] out=o[0:16]\n"
+        ));
+        let c = only(&v, "$shl");
+        let a = conn(c, "A").as_array().unwrap();
+        assert_eq!(a.len(), 16);
+        if msb_is_operand {
+            assert_eq!(a[15], a[7], "a signed operand sign-extends");
+        } else {
+            assert_eq!(a[15], "0", "an unsigned operand zero-extends");
+        }
+        assert_eq!(param(c, "B_WIDTH"), format!("{:032b}", 3));
+    }
 }
 
 #[test]

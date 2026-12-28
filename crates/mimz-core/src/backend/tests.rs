@@ -49,11 +49,13 @@ fn unsigned_arithmetic_zero_extends_both_operands() {
 }
 
 #[test]
-fn a_left_shift_zero_extends_to_its_output_width() {
-    let v = from_ir(
-        "module m\nport in a[0:4]\nport in b[0:2]\nport out o[0:7]\n\ncell $shl :0 a=a[0:4]s b=b[0:2] out=o[0:7]\n",
-    );
-    assert!(v.contains("{3'b0, a} << b"), "{v}");
+fn a_left_shift_extends_its_operand_by_its_signedness() {
+    for (sign, extended) in [("s", "{{3{a[3]}}, a} << b"), ("", "{3'b0, a} << b")] {
+        let v = from_ir(&format!(
+            "module m\nport in a[0:4]\nport in b[0:2]\nport out o[0:7]\n\ncell $shl :0 a=a[0:4]{sign} b=b[0:2] out=o[0:7]\n"
+        ));
+        assert!(v.contains(extended), "{v}");
+    }
 }
 
 #[test]

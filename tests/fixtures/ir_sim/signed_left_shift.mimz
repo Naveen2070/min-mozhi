@@ -1,0 +1,14 @@
+// A `signed` value keeps its sign through `<<` (BUG-129).
+module SignedLeftShift {
+  in s: signed[4]
+  in t: signed[6]
+  in a: bits[2]
+
+  out by_signal: signed[7]
+  out by_constant: signed[7]
+  out of_result: signed[9]
+
+  by_signal = s << a
+  by_constant = s << 3
+  of_result = (t -% 1) << a
+}

@@ -224,7 +224,7 @@ impl<'a> Executor<'a> {
             CellKind::AddWrap => self.arith(cell, BinOp::AddWrap),
             CellKind::SubWrap => self.arith(cell, BinOp::SubWrap),
             CellKind::MulWrap => self.arith(cell, BinOp::MulWrap),
-            CellKind::Shl => self.binop(cell, BinOp::Shl),
+            CellKind::Shl => self.shl(cell),
             CellKind::Shr => self.binop(cell, BinOp::Shr),
             CellKind::And => self.binop(cell, BinOp::BitAnd),
             CellKind::Or => self.binop(cell, BinOp::BitOr),
@@ -375,6 +375,20 @@ impl<'a> Executor<'a> {
         let v = crate::value::binary_ctx(op, a, b, None, cell.span).unwrap_or_else(|e| {
             panic!(
                 "ir::exec: {op:?} cell rejected its own operands ({}) — malformed IR",
+                e.msg
+            )
+        });
+        self.set_bits(&cell.pins["out"], &v);
+    }
+
+    /// A left shift extends `a` by its own signedness; the amount has none.
+    fn shl(&mut self, cell: &Cell) {
+        let mut a = self.get_bits(&cell.pins["a"]);
+        let b = self.get_bits(&cell.pins["b"]);
+        a.signed = cell.pins["a"].signed;
+        let v = crate::value::binary_ctx(BinOp::Shl, a, b, None, cell.span).unwrap_or_else(|e| {
+            panic!(
+                "ir::exec: Shl cell rejected its own operands ({}) — malformed IR",
                 e.msg
             )
         });

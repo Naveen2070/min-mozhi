@@ -24,27 +24,9 @@ emit	if f {(if f {0} else {1})} else {b}	u4 u1
 emit	if f {(if f {P} else {0})} else {a}	u4 u1
 emit	match c {;    0 => (if f {0} else {K});    _ => a;  }	u4 u1
 emit	match c {;    0 => (match c {;    0 => 0;    _ => 1;  });    _ => t;  }	s6 u1
-ir	(-t) << c	value
-ir	(M -% s) << a	value
-ir	(s << a) - 0	value
-ir	(s << c) | P	value
-ir	(t << b) + 0	value
-ir	1 +% (t << a)	value
-ir	5 - (t << c)	value
 ir	b << (5 << 5)	panic
 ir	b << (a * b)	panic
 ir	b >> (M + P)	value
-ir	s << (P - c)	value
 ir	s << (a * b)	panic
-ir	s << a	value
-ir	s << b	value
-ir	s << c	value
-ir	t << (5 == t)	value
-ir	t << (b * c)	value
-ir	t << (c + P)	value
-ir	t << a	value
-ir	t << b	value
-ir	t << c	value
-ir	~(t << b)	value
 sim	if f {(if f {0} else {1})} else {b}	u4 u1
 sim	if f {(if f {P} else {0})} else {a}	u4 u3
