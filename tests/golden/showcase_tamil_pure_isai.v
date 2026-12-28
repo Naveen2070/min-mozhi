@@ -22,7 +22,7 @@ module isai #(
     initial maarrrru = 0;
     initial seyalil = 0;
     initial ilakku = 0;
-    wire [63:0] __mimz_sub_1;
+    wire [((32) + (((32) > ($clog2((TICK) + 1)) ? (32) : ($clog2((TICK) + 1)))))-1:0] __mimz_sub_1;
     assign __mimz_sub_1 = ((kaalam) * TICK);
     assign suruthi = (((mukavari == 0)) ? (75758) : (((mukavari == 1)) ? (75758) : (((mukavari == 2)) ? (71633) : (((mukavari == 3)) ? (63776) : (((mukavari == 4)) ? (63776) : (((mukavari == 5)) ? (71633) : (((mukavari == 6)) ? (75758) : (((mukavari == 7)) ? (85034) : (((mukavari == 8)) ? (95420) : (((mukavari == 9)) ? (95420) : (((mukavari == 10)) ? (85034) : (((mukavari == 11)) ? (75758) : (((mukavari == 12)) ? (85034) : (((mukavari == 13)) ? (85034) : (((mukavari == 14)) ? (95420) : (0))))))))))))))));
     assign kaalam = (((mukavari == 0)) ? (10) : (((mukavari == 1)) ? (10) : (((mukavari == 2)) ? (10) : (((mukavari == 3)) ? (15) : (((mukavari == 4)) ? (10) : (((mukavari == 5)) ? (10) : (((mukavari == 6)) ? (15) : (((mukavari == 7)) ? (10) : (((mukavari == 8)) ? (15) : (((mukavari == 9)) ? (10) : (((mukavari == 10)) ? (10) : (((mukavari == 11)) ? (10) : (((mukavari == 12)) ? (5) : (((mukavari == 13)) ? (5) : (((mukavari == 14)) ? (20) : (1))))))))))))))));

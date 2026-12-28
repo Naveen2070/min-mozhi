@@ -285,7 +285,7 @@ impl Emitter<'_> {
             // `ir::exec` shifts the operand read unsigned (zero-extended).
             CellKind::Shl => format!(
                 "{} << {}",
-                self.widen(&p["a"], p["out"].width(), false),
+                self.widen(&p["a"], p["out"].width(), p["a"].signed),
                 rd(self, "b")
             ),
             CellKind::Shr => format!("{} >> {}", rd(self, "a"), rd(self, "b")),

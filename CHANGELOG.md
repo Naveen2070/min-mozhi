@@ -14,6 +14,21 @@ Compiler versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
+### Fixed
+
+- The emitted Verilog no longer cuts `5 + c` or `K * c` to the signal's width
+  when the constant is wider (BUG-123), or treats `&a`, `|a`, `^a` and `!a` as
+  wide as `a` (BUG-124). Both gave wrong values with no error.
+- The simulator types constant `&`, `|`, `^`, `<<` and `>>` as `check` does
+  (BUG-125).
+- `mimz compile` accepts a constant shift or constant operand inside a
+  concatenation, such as `{a >> K, b}` (BUG-126).
+- `mimz ir` and `mimz build` accept a constant wider than the signal next to it
+  (BUG-127).
+- A module parameter next to a narrower signal, as in `P + c`, is no longer cut
+  to the signal's width in the emitted Verilog, and `a << P` compiles (BUG-128).
+- `mimz build` keeps the sign of a `signed` value shifted left (BUG-129).
+
 ---
 
 ## [0.4.0] - 2026-12-27 · Language edition: Wingless Butterfly `wingless-butterfly-2026-1`

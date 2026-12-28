@@ -322,43 +322,9 @@ pub fn resize_to_width(v: Val, w: u32, signed: bool) -> Val {
     Val::new_wide(wide::extend(&v.to_limbs(), v.width, w, v.signed), w, signed)
 }
 
-/// Is `e` built from literals, named constants, `+`, `-`, `*` and negation?
-fn is_constant_arithmetic<R: Resolver>(r: &R, e: &Expr) -> bool {
-    match &e.kind {
-        ExprKind::Int { .. } => true,
-        ExprKind::Ident(name) => r.is_constant(name),
-        ExprKind::Unary {
-            op: UnOp::Neg,
-            expr,
-        } => is_constant_arithmetic(r, expr),
-        ExprKind::Binary {
-            op: BinOp::Add | BinOp::Sub | BinOp::Mul,
-            lhs,
-            rhs,
-        } => is_constant_arithmetic(r, lhs) && is_constant_arithmetic(r, rhs),
-        _ => false,
-    }
-}
-
-/// Is `e` a compile-time integer to the checker: built from literals and named
-/// constants only?
+/// [`crate::width_rules::is_constant`] with this resolver's constants.
 fn is_constant<R: Resolver>(r: &R, e: &Expr) -> bool {
-    match &e.kind {
-        ExprKind::Bool(_) => true,
-        ExprKind::Binary { op, lhs, rhs } => {
-            !matches!(
-                op,
-                BinOp::AddWrap | BinOp::SubWrap | BinOp::MulWrap | BinOp::Coalesce
-            ) && is_constant(r, lhs)
-                && is_constant(r, rhs)
-        }
-        ExprKind::Unary { expr, .. } => is_constant(r, expr),
-        ExprKind::Call {
-            func: Builtin::Clog2,
-            ..
-        } => true,
-        _ => is_constant_arithmetic(r, e),
-    }
+    crate::width_rules::is_constant(e, &|name| r.is_constant(name))
 }
 
 /// BUG-107: next to a `bits` or `signed` operand, a constant takes that
@@ -368,9 +334,12 @@ fn adapt_constant<R: Resolver>(r: &R, e: &Expr, v: Val, sibling: &Val) -> Val {
     if !is_constant(r, e) {
         return v;
     }
-    let signed = v.signed || sibling.signed;
-    let own = v.width + u32::from(signed && !v.signed);
-    resize_to_width(v, own.max(sibling.width), signed)
+    let sibling = crate::width_rules::Kind {
+        width: sibling.width,
+        signed: sibling.signed,
+    };
+    let k = crate::width_rules::constant_beside(v.width, v.signed, sibling);
+    resize_to_width(v, k.width, k.signed)
 }
 
 /// Both operands of an operator whose sides share one type, with a constant
@@ -388,11 +357,11 @@ fn operands<R: Resolver>(r: &mut R, lhs: &Expr, rhs: &Expr) -> Result<(Val, Val)
     })
 }
 
-/// The value of [`is_constant_arithmetic`] `e`, computed exactly (a negative
-/// result is signed, so it sign-extends into a wider slot). `None` leaves `e`
-/// to the ordinary evaluator, which reports the error.
-fn fold_constant_arithmetic<R: Resolver>(r: &R, e: &Expr) -> Option<Val> {
-    if !is_constant_arithmetic(r, e) {
+/// The value of a constant `e`, computed exactly (a negative result is signed,
+/// so it sign-extends into a wider slot). `None` leaves `e` to the ordinary
+/// evaluator, which reports the error.
+fn fold_constant<R: Resolver>(r: &R, e: &Expr) -> Option<Val> {
+    if !is_constant(r, e) {
         return None;
     }
     let cv = crate::checker::consteval::eval(e, &build_env(r.ints())).ok()?;
@@ -417,7 +386,7 @@ fn widen_to_siblings<'e, R: Resolver>(
     taken_expr: &Expr,
     siblings: impl Iterator<Item = &'e Expr>,
 ) -> Val {
-    if !is_constant_arithmetic(r, taken_expr) {
+    if !is_constant(r, taken_expr) {
         return taken;
     }
     let mut width = taken.width;
@@ -511,12 +480,8 @@ pub fn eval<R: Resolver>(r: &mut R, e: &Expr) -> Result<Val, Box<Diag>> {
         // `0 - 1` is the constant -1, as the emitted Verilog and the IR
         // compute it: evaluated bit by bit at the literals' own widths it
         // wrapped to 3.
-        ExprKind::Unary { op: UnOp::Neg, .. }
-        | ExprKind::Binary {
-            op: BinOp::Add | BinOp::Sub | BinOp::Mul,
-            ..
-        } if fold_constant_arithmetic(r, e).is_some() => {
-            Ok(fold_constant_arithmetic(r, e).expect("just checked"))
+        ExprKind::Unary { .. } | ExprKind::Binary { .. } if fold_constant(r, e).is_some() => {
+            Ok(fold_constant(r, e).expect("just checked"))
         }
         ExprKind::Unary { op, expr } => Ok(unary(*op, eval(r, expr)?)),
         // BUG-34 (docs/audit/bugs.md): a fused `Shl`/`Shr` chain must be

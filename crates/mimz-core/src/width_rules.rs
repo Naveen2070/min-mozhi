@@ -17,6 +17,8 @@
 //! remains local to `checker/widths/ops/mod.rs`, as explicit follow-up
 //! work — not an oversight, a scoping decision.
 
+use crate::ast::{BinOp, Builtin, Expr, ExprKind, UnOp};
+
 /// Widths above this are rejected (checker's E0410) — keeps `2^n`
 /// arithmetic trivially safe, and no real design comes close. The ONE
 /// definition both the checker and `mimz-sim`'s `value::checked_width`
@@ -36,6 +38,59 @@ pub const MAX_WIDTH: i128 = 1_000_000;
 pub struct Kind {
     pub width: u32,
     pub signed: bool,
+}
+
+/// Is `e` a compile-time value, one that takes its type from what is next to
+/// it? Literals, names `named` calls constant, `clog2`, and any operator over
+/// those except the wrapping ones, which have no width to wrap at.
+pub fn is_constant(e: &Expr, named: &dyn Fn(&str) -> bool) -> bool {
+    match &e.kind {
+        ExprKind::Int { .. } | ExprKind::Bool(_) => true,
+        ExprKind::Ident(name) => named(name),
+        ExprKind::Unary { expr, .. } => is_constant(expr, named),
+        ExprKind::Binary { op, lhs, rhs } => {
+            !matches!(
+                op,
+                BinOp::AddWrap | BinOp::SubWrap | BinOp::MulWrap | BinOp::Coalesce
+            ) && is_constant(lhs, named)
+                && is_constant(rhs, named)
+        }
+        ExprKind::Call {
+            func: Builtin::Clog2,
+            ..
+        } => true,
+        _ => false,
+    }
+}
+
+/// The type a compile-time value takes next to a sized operand: the sibling's
+/// signedness, and its width unless the value needs more. `natural` is the
+/// value's own minimal width, `negative` whether that already holds a sign.
+/// A matching operator also requires the value to fit, so it gets the
+/// sibling's type exactly.
+pub fn constant_beside(natural: u32, negative: bool, sibling: Kind) -> Kind {
+    let signed = sibling.signed || negative;
+    let own = natural + u32::from(signed && !negative);
+    Kind {
+        width: sibling.width.max(own),
+        signed,
+    }
+}
+
+/// The type of a unary operator's result: `-` gains the carry bit and `~`
+/// keeps the operand's type; `!` and the reductions give one bit.
+pub fn unary_result(op: UnOp, operand: Kind) -> Kind {
+    match op {
+        UnOp::Neg => Kind {
+            width: operand.width + 1,
+            signed: true,
+        },
+        UnOp::BitNot => operand,
+        UnOp::LogicNot | UnOp::RedAnd | UnOp::RedOr | UnOp::RedXor => Kind {
+            width: 1,
+            signed: false,
+        },
+    }
 }
 
 /// Why a rule function rejected its inputs. No message text — each

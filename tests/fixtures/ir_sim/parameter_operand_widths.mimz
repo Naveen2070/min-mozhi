@@ -1,0 +1,20 @@
+// A module parameter beside a narrower signal (BUG-128).
+module ParameterOperandWidths(P: int = 6) {
+  in c: bits[2]
+  in a: bits[4]
+  in s: signed[3]
+
+  out sum: bits[8]
+  out difference: bits[8]
+  out product: bits[8]
+  out signed_sum: signed[8]
+  out joined: bits[8]
+  out shifted_down: bits[8]
+
+  sum = extend(P + c, 8)
+  difference = extend(P - c, 8)
+  product = extend(P * c, 8)
+  signed_sum = extend(P + s, 8)
+  joined = {P + c, a}
+  shifted_down = {a >> P, c, c}
+}

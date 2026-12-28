@@ -6,7 +6,9 @@
 //! expression in the parameters instead.
 
 use super::*;
-use crate::emit_verilog::kinds::{fn_ret_decl_key, infer_kind, is_constant, mem_elem_decl_key};
+use crate::emit_verilog::kinds::{
+    fn_ret_decl_key, infer_kind, is_constant, mem_elem_decl_key, names_a_parameter,
+};
 use crate::width_rules::Kind;
 
 /// A width, and whether it names a parameter.
@@ -128,8 +130,69 @@ impl Emitter<'_> {
         decls.get(key).map(|k| Sym::number(k.width))
     }
 
+    /// `+ - *` of a signal and a value over parameters, or `<<` by such a
+    /// value: the parameter is in the width itself, not only in the signals'.
+    fn parameter_operand_width(
+        &mut self,
+        op: BinOp,
+        lhs: &Expr,
+        rhs: &Expr,
+        decls: &HashMap<String, Kind>,
+    ) -> Option<Sym> {
+        let over_parameters =
+            |e: &Expr, env: &Env| is_constant(e, decls, env) && names_a_parameter(e, env);
+        if op == BinOp::Shl {
+            if !over_parameters(rhs, &self.env) {
+                return None;
+            }
+            let value = self.sym_width(lhs, decls)?;
+            return Some(Sym {
+                text: format!("({}) + ({})", value.text, self.expr(rhs)),
+                depends: true,
+            });
+        }
+        if !matches!(op, BinOp::Add | BinOp::Sub | BinOp::Mul) {
+            return None;
+        }
+        let (constant, signal) = match (
+            over_parameters(lhs, &self.env),
+            over_parameters(rhs, &self.env),
+        ) {
+            (true, false) if !is_constant(rhs, decls, &self.env) => (lhs, rhs),
+            (false, true) if !is_constant(lhs, decls, &self.env) => (rhs, lhs),
+            _ => return None,
+        };
+        let signed = self.symbolic_signed(signal);
+        let other = self.sym_width(signal, decls)?;
+        let x = self.expr(constant);
+        // `width_rules::constant_beside`, written over the parameter.
+        let natural = Sym {
+            text: if signed {
+                format!("(({x}) < 0 ? $clog2(-({x})) + 1 : $clog2(({x}) + 1) + 1)")
+            } else {
+                format!("$clog2(({x}) + 1)")
+            },
+            depends: true,
+        };
+        let sibling = other.text.clone();
+        let beside = widest(vec![other, natural])?.text;
+        Some(Sym {
+            text: if op == BinOp::Mul {
+                format!("({sibling}) + ({beside})")
+            } else {
+                format!("({beside}) + 1")
+            },
+            depends: true,
+        })
+    }
+
     fn sym_width(&mut self, expr: &Expr, decls: &HashMap<String, Kind>) -> Option<Sym> {
         let known = infer_kind(expr, decls, &self.env).map(|k| k.width);
+        if let ExprKind::Binary { op, lhs, rhs } = &expr.kind
+            && let Some(sym) = self.parameter_operand_width(*op, lhs, rhs, decls)
+        {
+            return Some(sym);
+        }
         // The operands that decide this width, and whether they add up.
         let (operands, add): (Vec<&Expr>, bool) = match &expr.kind {
             ExprKind::Ident(name) => return self.named_width(name, decls),

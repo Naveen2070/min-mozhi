@@ -480,9 +480,9 @@ impl JsonEmitter<'_> {
                 let a = self.widen(&p["a"], w, true);
                 unary(self, "$neg", a, true);
             }
-            // `ir::exec` shifts the operand read unsigned (zero-extended).
+            // A `signed` operand keeps its sign as the result grows.
             CellKind::Shl => {
-                let a = self.widen(&p["a"], w, false);
+                let a = self.widen(&p["a"], w, p["a"].signed);
                 let b = self.bits(&p["b"]);
                 binary(self, "$shl", a, b, false);
             }
