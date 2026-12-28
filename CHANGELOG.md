@@ -31,6 +31,8 @@ Compiler versions follow [SemVer](https://semver.org).
 - `mimz build` computes arithmetic on negative `const`s correctly (BUG-130).
 - `mimz compile` no longer writes `--3` for `-M` when `M` is negative
   (BUG-131).
+- A bit index on an expression, such as `(a + b)[1]`, compiles inside a
+  concatenation (BUG-132).
 
 ---
 

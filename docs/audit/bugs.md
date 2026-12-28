@@ -25,7 +25,7 @@ entries to the last range file and a row here.**
 | BUG-101–110 | [`bugs/bug-101-110.md`](bugs/bug-101-110.md) | 10      |
 | BUG-111–120 | [`bugs/bug-111-120.md`](bugs/bug-111-120.md) | 10      |
 | BUG-121–130 | [`bugs/bug-121-130.md`](bugs/bug-121-130.md) | 10      |
-| BUG-131–140 | [`bugs/bug-131-140.md`](bugs/bug-131-140.md) | 1       |
+| BUG-131–140 | [`bugs/bug-131-140.md`](bugs/bug-131-140.md) | 3       |
 
 ## Every bug
 
@@ -164,6 +164,8 @@ records.
 | **BUG-129** | 🟠 HIGH     | FIXED 2026-12-28                                                                      | [`mimz build` shifts a `signed` value left without its sign](bugs/bug-121-130.md#bug-129-high-fixed-2026-12-28---mimz-build-shifts-a-signed-value-left-without-its-sign)                                                                                                                                                                                                                                         |
 | **BUG-130** | 🟠 HIGH     | FIXED 2026-12-28                                                                      | [`mimz build` computes constant arithmetic with a negative `const` wrongly](bugs/bug-121-130.md#bug-130-high-fixed-2026-12-28---mimz-build-computes-constant-arithmetic-with-a-negative-const-wrongly)                                                                                                                                                                                                           |
 | **BUG-131** | 🟡 MEDIUM   | FIXED 2026-12-28                                                                      | [`mimz compile` writes `--3` for the negation of a negative `const`](bugs/bug-131-140.md#bug-131-medium-fixed-2026-12-28---mimz-compile-writes---3-for-the-negation-of-a-negative-const)                                                                                                                                                                                                                         |
+| **BUG-132** | 🟡 MEDIUM   | FIXED 2026-12-28                                                                      | [`compile` rejects a bit index on an expression inside `{...}`](bugs/bug-131-140.md#bug-132-medium-fixed-2026-12-28---compile-rejects-a-bit-index-on-an-expression-inside-)                                                                                                                                                                                                                                      |
+| **BUG-133** | 🟡 MEDIUM   | OPEN                                                                                  | [`sim` and `eval` reject a bit index that is a signal](bugs/bug-131-140.md#bug-133-medium-open---sim-and-eval-reject-a-bit-index-that-is-a-signal)                                                                                                                                                                                                                                                               |
 
 ## Still open
 
@@ -179,3 +181,4 @@ records.
 | **BUG-109** | ⚪ LOW    | [a module parameter inside a concatenation member stops `mimz compile`](bugs/bug-101-110.md#bug-109-low-open---a-module-parameter-inside-a-concatenation-member-stops-mimz-compile)                                                                                      |
 | **BUG-113** | ⚪ LOW    | [the IR evaluator panics on a lossless subtraction of a parametric `trunc`](bugs/bug-111-120.md#bug-113-low-open---the-ir-evaluator-panics-on-a-lossless-subtraction-of-a-parametric-trunc)                                                                              |
 | **BUG-122** | ⚪ LOW    | [`extend` of a named constant to a parameter width gives Verilog that does not elaborate](bugs/bug-121-130.md#bug-122-low-open---extend-of-a-named-constant-to-a-parameter-width-gives-verilog-that-does-not-elaborate)                                                  |
+| **BUG-133** | 🟡 MEDIUM | [`sim` and `eval` reject a bit index that is a signal](bugs/bug-131-140.md#bug-133-medium-open---sim-and-eval-reject-a-bit-index-that-is-a-signal)                                                                                                                       |
