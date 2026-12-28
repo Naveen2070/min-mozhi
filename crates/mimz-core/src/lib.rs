@@ -43,6 +43,8 @@ pub mod translate;
 pub mod value;
 pub mod version;
 pub mod wide;
+#[cfg(test)]
+mod width_agreement;
 pub mod width_rules;
 
 #[cfg(test)]
