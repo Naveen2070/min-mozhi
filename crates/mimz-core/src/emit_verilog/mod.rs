@@ -33,6 +33,8 @@
 
 mod expr;
 mod kinds;
+#[cfg(test)]
+pub(crate) use kinds::infer_kind as infer_kind_for_agreement;
 mod module;
 mod self_determined;
 mod symbolic;
