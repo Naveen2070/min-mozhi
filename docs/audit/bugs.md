@@ -25,7 +25,7 @@ entries to the last range file and a row here.**
 | BUG-101–110 | [`bugs/bug-101-110.md`](bugs/bug-101-110.md) | 10      |
 | BUG-111–120 | [`bugs/bug-111-120.md`](bugs/bug-111-120.md) | 10      |
 | BUG-121–130 | [`bugs/bug-121-130.md`](bugs/bug-121-130.md) | 10      |
-| BUG-131–140 | [`bugs/bug-131-140.md`](bugs/bug-131-140.md) | 7       |
+| BUG-131–140 | [`bugs/bug-131-140.md`](bugs/bug-131-140.md) | 8       |
 
 ## Every bug
 
@@ -170,6 +170,7 @@ records.
 | **BUG-135** | 🟠 HIGH     | FIXED 2026-12-28                                                                      | [`compile` gives `x` for a memory read past the end](bugs/bug-131-140.md#bug-135-high-fixed-2026-12-28---compile-gives-x-for-a-memory-read-past-the-end)                                                                                                                                                                                                                                                         |
 | **BUG-136** | 🟠 HIGH     | FIXED 2026-12-28                                                                      | [an array parameter indexed by a wrapping operator does not wrap in `compile`](bugs/bug-131-140.md#bug-136-high-fixed-2026-12-28---an-array-parameter-indexed-by-a-wrapping-operator-does-not-wrap-in-compile)                                                                                                                                                                                                   |
 | **BUG-137** | 🟠 HIGH     | FIXED 2026-12-28                                                                      | [a memory write past the end lands on a real word after synthesis](bugs/bug-131-140.md#bug-137-high-fixed-2026-12-28---a-memory-write-past-the-end-lands-on-a-real-word-after-synthesis)                                                                                                                                                                                                                         |
+| **BUG-138** | 🟠 HIGH     | FIXED 2026-12-28                                                                      | [Yosys before 0.69 miscompiles narrow signed comparisons with a negative value](bugs/bug-131-140.md#bug-138-high-fixed-2026-12-28---yosys-before-069-miscompiles-narrow-signed-comparisons-with-a-negative-value)                                                                                                                                                                                                |
 
 ## Still open
 

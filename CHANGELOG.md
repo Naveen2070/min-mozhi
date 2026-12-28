@@ -39,6 +39,8 @@ Compiler versions follow [SemVer](https://semver.org).
 - The emitted Verilog keeps the width of a computed index (BUG-134, BUG-136).
 - A memory write past the end no longer lands on another word after synthesis
   (BUG-137).
+- `mimz build` warns about Yosys releases before 0.69, which synthesize narrow
+  signed comparisons with a negative value wrongly (BUG-138).
 
 ---
 
