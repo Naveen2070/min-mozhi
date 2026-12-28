@@ -33,7 +33,9 @@ module Fifo #(
     initial head = 0;
     initial tail = 0;
     initial count = 0;
-    assign dout = data[head];
+    wire [(WIDTH)-1:0] __mimz_data_oob;
+    assign __mimz_data_oob = 0;
+    assign dout = (((head) < (DEPTH)) ? data[head] : __mimz_data_oob);
     assign full = (count == DEPTH);
     assign empty = (count == 0);
     always @(posedge clk) begin
@@ -43,7 +45,7 @@ module Fifo #(
             count <= 0;
         end else begin
             if ((push && (count != DEPTH))) begin
-                data[tail] <= din;
+                if ((tail) < (DEPTH)) data[tail] <= din;
                 if ((tail == (DEPTH - 1))) begin
                     tail <= 0;
                 end else begin

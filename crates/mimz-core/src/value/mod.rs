@@ -652,12 +652,21 @@ pub fn eval<R: Resolver>(r: &mut R, e: &Expr) -> Result<Val, Box<Diag>> {
             if b.unknown {
                 return Ok(Val::unknown(1, false));
             }
-            let i = checked_index(
-                const_eval(index, r.ints())?,
-                b.width,
-                "bit index",
-                index.span,
-            )?;
+            let i = match const_eval(index, r.ints()) {
+                Ok(n) => checked_index(n, b.width, "bit index", index.span)?,
+                // A runtime index past the top bit reads 0 (spec/02 section 1.8).
+                Err(_) => {
+                    let n = eval(r, index)?;
+                    if n.unknown {
+                        return Ok(Val::unknown(1, false));
+                    }
+                    let n = n.bits_small_or_zero();
+                    if n >= u128::from(b.width) {
+                        return Ok(Val::new(0, 1, false));
+                    }
+                    n as u32
+                }
+            };
             let bit = if b.is_wide() {
                 wide::bit_at(&b.to_limbs(), i) as u128
             } else {

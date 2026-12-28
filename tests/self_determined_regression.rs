@@ -2614,6 +2614,27 @@ const HOIST_CALL_SITES: &[HoistCallSite] = &[
             left as written.",
     },
     HoistCallSite {
+        name: "Runtime index",
+        via: "hoist_if_needed",
+        coverage: "Position: an index or write address that is not a constant (`full_index`), so it keeps its carry. Contexts: module and fn bodies. Fires: \
+            tests/fixtures/ir_sim/runtime_index_out_of_range.mimz, run against \
+            Icarus by tests/verilog_vs_sim.rs.",
+    },
+    HoistCallSite {
+        name: "Guarded index",
+        via: "hoist_slice_base_if_needed",
+        coverage: "Position: the same index where it can point past the end, compared and used at its own width (`guard_read`). Contexts: module and fn bodies. Fires: \
+            tests/fixtures/ir_sim/runtime_index_out_of_range.mimz, run against \
+            Icarus by tests/verilog_vs_sim.rs.",
+    },
+    HoistCallSite {
+        name: "Array element index",
+        via: "hoist_slice_base_if_needed",
+        coverage: "Position: a runtime index into an array parameter, compared against each element. Contexts: fn bodies. Fires: \
+            tests/fixtures/ir_sim/runtime_index_out_of_range.mimz, run against \
+            Icarus by tests/verilog_vs_sim.rs.",
+    },
+    HoistCallSite {
         name: "Negation",
         via: "hoist_slice_base_if_needed",
         coverage: "Position: every unary `-` of something that is not a \

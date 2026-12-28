@@ -49,6 +49,7 @@ pub(crate) use translit::romanize;
 pub use translit::{ProjectNames, project_names, transliterate};
 
 use std::collections::HashMap;
+use std::collections::HashSet;
 use std::rc::Rc;
 
 use crate::ast::*;
@@ -452,6 +453,8 @@ pub fn emit<'a>(project: &'a Project<'a>, files: &'a [File]) -> Result<String, V
         pre_decl_hoisted_decls: String::new(),
         in_pre_decl_render: false,
         cur_decls: Rc::default(),
+        mems: HashMap::new(),
+        mem_fallbacks: HashSet::new(),
         param_widths: HashMap::new(),
         in_fn_body: false,
         fn_hoist_counter: 0,
@@ -927,6 +930,11 @@ struct Emitter<'a> {
     /// mutated in place, so a snapshot could never observe a later write
     /// either way.
     cur_decls: Rc<HashMap<String, crate::width_rules::Kind>>,
+    /// The current module's memories: element type, depth and init, for a
+    /// read whose address can be past the end.
+    mems: HashMap<String, (Type, Expr, Expr)>,
+    /// Memories whose out-of-range value already has its wire.
+    mem_fallbacks: HashSet<String>,
     /// Signals whose width names a module parameter, as Verilog text
     /// (`symbolic.rs`). Reset per module.
     param_widths: HashMap<String, String>,
