@@ -25,6 +25,9 @@ Compiler versions follow [SemVer](https://semver.org).
   concatenation, such as `{a >> K, b}` (BUG-126).
 - `mimz ir` and `mimz build` accept a constant wider than the signal next to it
   (BUG-127).
+- A module parameter next to a narrower signal, as in `P + c`, is no longer cut
+  to the signal's width in the emitted Verilog, and `a << P` compiles (BUG-128).
+- `mimz build` keeps the sign of a `signed` value shifted left (BUG-129).
 
 ---
 
