@@ -172,6 +172,11 @@ fn ir_differs(file: &File, out: Kind, e: &Expr) -> Result<(), String> {
     if let Some(err) = ir::validate::validate(&module).first() {
         return Err(format!("ir::validate: {err:?}"));
     }
+    // `ir::exec` holds a net in 128 bits, so a wider one is only validated.
+    let mut pins = module.cells.iter().flat_map(|c| c.pins.values());
+    if pins.any(|p| p.width() > 128) {
+        return Ok(());
+    }
     for seed in [0, 1, 7, 11, 29] {
         let mut sim = inputs(seed);
         let want = value::eval(&mut sim, e).map_err(|d| d.msg.clone())?;

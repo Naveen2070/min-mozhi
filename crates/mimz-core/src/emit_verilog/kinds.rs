@@ -151,15 +151,10 @@ pub(crate) fn infer_kind(expr: &Expr, decls: &HashMap<String, Kind>, env: &Env) 
             _ => infer_kind(inner, decls, env).map(|k| crate::width_rules::unary_result(*op, k)),
         },
         ExprKind::Binary { op, lhs, rhs } => infer_binary(*op, lhs, rhs, decls, env),
-        ExprKind::Concat(parts) => {
-            let width = parts
-                .iter()
-                .try_fold(0u32, |acc, p| Some(acc + infer_kind(p, decls, env)?.width))?;
-            Some(Kind {
-                width,
-                signed: false,
-            })
-        }
+        ExprKind::Concat(parts) => Some(Kind {
+            width: u32::try_from(parts_width(parts, decls, env)?).ok()?,
+            signed: false,
+        }),
         ExprKind::Replicate { count, parts } => {
             // GAP-13 (`docs/audit/gaps.md`) axis exercise found this arm
             // used to return the inner concat's PER-ITERATION width
@@ -181,12 +176,10 @@ pub(crate) fn infer_kind(expr: &Expr, decls: &HashMap<String, Kind>, env: &Env) 
             // `replicate_ty` — fold it the same way `Slice`'s bounds do
             // and multiply, matching what every other `infer_kind` arm
             // means by "this expression's own `Kind`": its real width.
-            let per_iter = parts
-                .iter()
-                .try_fold(0u32, |acc, p| Some(acc + infer_kind(p, decls, env)?.width))?;
+            let per_iter = parts_width(parts, decls, env)?;
             let n = slice_bound_fold(count, env)?;
             Some(Kind {
-                width: per_iter * n,
+                width: crate::width_rules::replicate_width(per_iter, i128::from(n))?,
                 signed: false,
             })
         }
@@ -222,16 +215,15 @@ pub(crate) fn infer_kind(expr: &Expr, decls: &HashMap<String, Kind>, env: &Env) 
             // (a module-level array is rejected by the checker outside a
             // `fn` parameter, and a `fn` parameter's own array is never in
             // `decls` either way, so that shape never reaches here).
+            // Only a name can be a memory or an array; an index on anything
+            // else is a bit-select.
             let ExprKind::Ident(name) = &base.kind else {
-                return None;
+                return Some(crate::width_rules::BIT_SELECT);
             };
             if let Some(k) = decls.get(&mem_elem_decl_key(name)) {
                 Some(*k)
             } else if decls.contains_key(name) {
-                Some(Kind {
-                    width: 1,
-                    signed: false,
-                })
+                Some(crate::width_rules::BIT_SELECT)
             } else {
                 None
             }
@@ -331,6 +323,15 @@ pub(crate) fn infer_kind(expr: &Expr, decls: &HashMap<String, Kind>, env: &Env) 
 /// two copies of `128 - value.leading_zeros()`).
 fn min_width_for(value: &crate::bits::Bits) -> u32 {
     crate::bits::natural_width(value)
+}
+
+/// The width of `{parts}`, when every part has a known one.
+fn parts_width(parts: &[Expr], decls: &HashMap<String, Kind>, env: &Env) -> Option<u128> {
+    let widths: Option<Vec<u128>> = parts
+        .iter()
+        .map(|p| Some(u128::from(infer_kind(p, decls, env)?.width)))
+        .collect();
+    Some(crate::width_rules::concat_width(widths?))
 }
 
 /// The `Env` entry that marks a module parameter; no identifier has a `:`.
