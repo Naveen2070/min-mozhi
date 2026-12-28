@@ -26,7 +26,6 @@ emit	match c {;    0 => (if f {0} else {K});    _ => a;  }	u4 u1
 emit	match c {;    0 => (match c {;    0 => 0;    _ => 1;  });    _ => t;  }	s6 u1
 ir	b << (5 << 5)	panic
 ir	b << (a * b)	panic
-ir	b >> (M + P)	value
 ir	s << (a * b)	panic
 sim	if f {(if f {0} else {1})} else {b}	u4 u1
 sim	if f {(if f {P} else {0})} else {a}	u4 u3

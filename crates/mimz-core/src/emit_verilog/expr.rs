@@ -857,6 +857,13 @@ impl Emitter<'_> {
                     UnOp::RedOr => "|",
                     UnOp::RedXor => "^",
                 };
+                // A negative `const` renders as `-3`, and `--3` is not
+                // Verilog (BUG-131).
+                let x = if x.starts_with('-') {
+                    format!("({x})")
+                } else {
+                    x
+                };
                 let text = format!("({sym}{x})");
                 // A negation is one bit wider than its operand, and Verilog
                 // gives it that bit only where the context is already wide,

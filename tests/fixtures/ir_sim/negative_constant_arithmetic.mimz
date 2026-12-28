@@ -1,0 +1,20 @@
+// Arithmetic made only of constants, with a negative one (BUG-130).
+module NegativeConstantArithmetic {
+  const M: int = -3
+  const P: int = 6
+
+  in b: bits[4]
+  in s: signed[6]
+
+  out sum: bits[8]
+  out negated: bits[8]
+  out shift_amount: bits[4]
+  out product: bits[8]
+  out joined: bits[8]
+
+  sum = extend(M + P, 8)
+  negated = extend(-M, 8)
+  shift_amount = b >> (M + P)
+  product = extend(P * P + M, 8)
+  joined = {b, b >> (P + M)}
+}
