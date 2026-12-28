@@ -178,8 +178,8 @@ from the IR. It closes when all of these hold:
    emitter 374, IR 222, simulator 18).
 
 Stages: 0, the agreement test (done 2026-12-28; BUG-123 to BUG-127);
-1, constant typing (done 2026-12-28: the list is 52 lines, emitter 26,
-IR 24, simulator 2); 2, unary, concatenation and replication; 3, builtins;
+1, constant typing (done 2026-12-28: the list is 50 lines, emitter 26,
+IR 22, simulator 2); 2, unary, concatenation and replication; 3, builtins;
 4, `if` and `match`; 5, close.
 
 Out of scope: widths written over module parameters (GAP-26), the IR's own
