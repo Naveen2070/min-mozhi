@@ -373,17 +373,27 @@ impl<'a> LowerCtx<'a> {
     /// regardless), so "re-lower whichever side is narrower" is the wrong
     /// test in general; "re-lower whichever side is const-foldable" is not.
     fn is_const_foldable(&self, e: &Expr, locals: Option<&HashMap<String, Bits>>) -> bool {
-        match &e.kind {
-            ExprKind::Int { .. } => true,
-            ExprKind::Ident(name) if locals.is_none_or(|l| !l.contains_key(name)) => {
-                self.design.consts.contains_key(name)
-            }
-            // Matches `lower_expr_sized`'s own fallback arm exactly —
-            // `const_eval_wide`, not `const_eval`, and the same
-            // `visible_consts` shadowing, so this predicate and the resize it
-            // gates never disagree on what folds.
-            _ => crate::value::const_eval_wide(e, &self.visible_consts(locals)).is_ok(),
-        }
+        // `visible_consts` is the shadowing `lower_expr_sized` folds with.
+        let consts = self.visible_consts(locals);
+        crate::width_rules::is_constant(e, &|name| consts.contains_key(name))
+            && crate::value::const_eval_wide(e, &consts).is_ok()
+    }
+
+    /// The width constant `e` is lowered at next to `sibling`.
+    fn constant_width(
+        &self,
+        e: &Expr,
+        locals: Option<&HashMap<String, Bits>>,
+        sibling: &Bits,
+    ) -> u32 {
+        let sibling_kind = crate::width_rules::Kind {
+            width: sibling.width(),
+            signed: sibling.signed,
+        };
+        crate::value::const_eval_wide(e, &self.visible_consts(locals))
+            .map_or(sibling.width(), |v| {
+                crate::width_rules::constant_beside(v.width, v.signed, sibling_kind).width
+            })
     }
 
     /// Whether every name `e` reads exists, so lowering it cannot panic in
@@ -610,12 +620,14 @@ impl<'a> LowerCtx<'a> {
                 let adapts = adapts_const_operand(*op);
                 let (mut a, b) = if adapts && c_lhs && !c_rhs {
                     let b = self.lower_expr(module, rhs, locals, arrays);
-                    let mut a = self.lower_expr_sized(module, lhs, locals, arrays, b.width());
+                    let width = self.constant_width(lhs, locals, &b);
+                    let mut a = self.lower_expr_sized(module, lhs, locals, arrays, width);
                     a.signed = b.signed;
                     (a, b)
                 } else if adapts && c_rhs && !c_lhs {
                     let a = self.lower_expr(module, lhs, locals, arrays);
-                    let mut b = self.lower_expr_sized(module, rhs, locals, arrays, a.width());
+                    let width = self.constant_width(rhs, locals, &a);
+                    let mut b = self.lower_expr_sized(module, rhs, locals, arrays, width);
                     b.signed = a.signed;
                     (a, b)
                 } else {
@@ -1889,7 +1901,32 @@ impl<'a> LowerCtx<'a> {
             BinOp::Shl | BinOp::Shr => a.signed,
             _ => false,
         };
-        let mut out = module.alloc_bits(out_width, None);
+        // An arithmetic cell takes both operands at one width; the result was
+        // sized from their own widths above.
+        let arithmetic = matches!(
+            kind,
+            CellKind::Add
+                | CellKind::Sub
+                | CellKind::Mul
+                | CellKind::AddWrap
+                | CellKind::SubWrap
+                | CellKind::MulWrap
+        );
+        let (a, b) = if arithmetic {
+            (
+                self.widen_to(module, a, in_width, span),
+                self.widen_to(module, b, in_width, span),
+            )
+        } else {
+            (a, b)
+        };
+        // A multiply cell's output is twice its operand width; the source type
+        // is its low bits.
+        let cell_width = match kind {
+            CellKind::Mul => a.width() + b.width(),
+            _ => out_width,
+        };
+        let mut out = module.alloc_bits(cell_width, None);
         out.signed = out_signed;
         module.cells.push(Cell {
             kind,
@@ -1898,6 +1935,7 @@ impl<'a> LowerCtx<'a> {
                 .collect(),
             span,
         });
+        out.nets.truncate(out_width as usize);
         out
     }
 

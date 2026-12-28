@@ -1,0 +1,33 @@
+// A constant next to a signal (BUG-123 to BUG-127, GAP-1 stage 1).
+module ConstantWidths {
+  const K: int = 5
+  const M: int = -3
+  const Q: int = 6
+
+  in a: bits[4]
+  in b: bits[4]
+  in c: bits[2]
+  in f: bit
+
+  out sum_wide: bits[8]
+  out difference_wide: bits[8]
+  out product_wide: bits[8]
+  out reduced: bits[8]
+  out reduced_member: bits[5]
+  out masked: bits[8]
+  out least: bits[4]
+  out shifted_down: bits[8]
+  out shifted_up: bits[13]
+  out xored: bits[8]
+
+  sum_wide = extend(5 + c, 8)
+  difference_wide = extend(K - c, 8)
+  product_wide = extend(5 * c, 8)
+  reduced = extend(~(^a) +% f, 8)
+  reduced_member = {(&a) +% f, b}
+  masked = extend(a | (Q & M), 8)
+  least = min(M & Q, a)
+  shifted_down = {a >> K, b}
+  shifted_up = {a << K, b}
+  xored = {b ^ (M & K), a}
+}

@@ -135,15 +135,21 @@ pub(crate) fn infer_kind(expr: &Expr, decls: &HashMap<String, Kind>, env: &Env) 
             signed: false,
         }),
         ExprKind::Ident(name) => decls.get(name).copied(),
-        // Negation gains the carry bit (BUG-115).
-        ExprKind::Unary {
-            op: crate::ast::UnOp::Neg,
-            expr: inner,
-        } if !is_constant(inner, decls, env) => infer_kind(inner, decls, env).map(|k| Kind {
-            width: k.width + 1,
-            signed: true,
-        }),
-        ExprKind::Unary { op: _, expr: inner } => infer_kind(inner, decls, env),
+        ExprKind::Unary { op, expr: inner } => match op {
+            // Negating a constant is folded, not widened.
+            crate::ast::UnOp::Neg if is_constant(inner, decls, env) => {
+                infer_kind(inner, decls, env)
+            }
+            // One bit whatever the operand is, even one with no `Kind`.
+            crate::ast::UnOp::LogicNot
+            | crate::ast::UnOp::RedAnd
+            | crate::ast::UnOp::RedOr
+            | crate::ast::UnOp::RedXor => Some(Kind {
+                width: 1,
+                signed: false,
+            }),
+            _ => infer_kind(inner, decls, env).map(|k| crate::width_rules::unary_result(*op, k)),
+        },
         ExprKind::Binary { op, lhs, rhs } => infer_binary(*op, lhs, rhs, decls, env),
         ExprKind::Concat(parts) => {
             let width = parts
@@ -327,153 +333,59 @@ fn min_width_for(value: &crate::bits::Bits) -> u32 {
     crate::bits::natural_width(value)
 }
 
-/// True iff `kind` is a bare integer literal — the checker's untyped
-/// `Ty::CtInt`, which adapts to a sized sibling operand rather than
-/// carrying a fixed width of its own (see `infer_binary`'s matched-width
-/// arm). Deliberately narrow: a literal wrapped in `Unary` (e.g. a
-/// negated constant) is NOT recognized here — that shape doesn't appear
-/// in this function's one caller's reproduced crash, and widening this
-/// check to cover it would mean re-deriving how far the checker's own
-/// const-folding reaches, which this file's doc comment already commits
-/// to leaving to `mimz-core`'s checker rather than re-implementing here.
-fn is_bare_int(kind: &ExprKind) -> bool {
-    matches!(kind, ExprKind::Int { .. })
-}
-
-/// Same idea as `is_bare_int`, widened to also recognize a NEGATED
-/// literal (`-128`, `ExprKind::Unary { op: Neg, expr: Int }`) — needed
-/// specifically for `min`/`max` (BUG-35, `docs/audit/bugs.md`): unlike
-/// `AddWrap`/`BitAnd`'s narrower caller, `min(-128, x)` is real, shipped
-/// code (`showcase/pid_controller.mimz`'s `max(-128, min(total, 127))`),
-/// not a hypothetical — the checker's own `infer_ty` keeps a negated
-/// literal as the untyped `Ty::CtInt` too (its `Unary::Neg` arm negates a
-/// `CtInt` in place, never promoting it to a sized type), so `matched_ty`
-/// lets it adapt to `total`'s `signed[16]` the same way a bare `127`
-/// does. `infer_kind`'s own `Unary` arm ignores `op` entirely and just
-/// forwards `inner`'s `Kind` (an existing approximation, unrelated to
-/// this fix) — which is exactly why a negated literal's `Kind` here is
-/// its UNSIGNED inner literal's width, not a sign-aware one; this
-/// function only needs to recognize the SHAPE, not compute its value.
-fn is_ct_int_like(kind: &ExprKind) -> bool {
-    match kind {
-        ExprKind::Int { .. } => true,
-        ExprKind::Unary {
-            op: crate::ast::UnOp::Neg,
-            expr,
-        } => matches!(expr.kind, ExprKind::Int { .. }),
-        _ => false,
-    }
-}
-
-/// True iff `kind` should ADAPT to its sibling operand's `Kind` rather than
-/// contributing an independent one of its own — a bare integer literal
-/// (`is_bare_int`) or a plain `Ident` naming a module `int` parameter.
-/// `kinds.rs` only ever runs on MODULE-BODY value expressions (never a
-/// `fn` body, a testbench signal, or a `repeat` variable — this file's own
-/// module doc), so within that domain a bare `Ident` absent from `decls`
-/// is, by construction, a module parameter: the checker's own `ident_ty`
-/// (`checker/widths/expr/mod.rs`) resolves every other legal name
-/// (port/wire/reg/mem/instance) through the same signal table
-/// `build_decls` mirrors, and would already have rejected an unknown name
-/// before this code ever runs. A module `int` parameter is exactly
-/// `Ty::CtInt` at the checker too (`ident_ty`'s `cx.env.get(name)`
-/// branch) — untyped, adapting to its sized sibling via `adapt_lossless`/
-/// `matched_ty` rather than carrying its own width — so treating it
-/// identically to a bare literal here mirrors the checker's own rule.
-///
-/// BUG-46 (docs/audit/bugs.md): `extend(dur, 32) * TICK` (`TICK` a module
-/// `int` parameter) used to be entirely unresolvable — `TICK` has no
-/// `Kind` of its own and nothing let it defer to `dur`'s — so the whole
-/// `Mul` was undecidable, the `Trunc` wrapping it never hoisted its base,
-/// and Icarus rejected the resulting `(...)[(32)-1:0]` part-select on a
-/// composite expression.
-fn adapts_to_sibling(kind: &ExprKind, decls: &HashMap<String, Kind>) -> bool {
-    is_bare_int(kind)
-        || matches!(kind, ExprKind::Ident(name) if !decls.contains_key(name))
-        || matches!(
-            kind,
-            ExprKind::Binary { .. }
-                | ExprKind::Unary { op: crate::ast::UnOp::Neg, .. }
-                    if is_constant_arithmetic(kind, decls)
-        )
-}
-
-/// `is_constant` for the sibling-adapting rules, which have no environment:
-/// any name without a width of its own counts.
-fn is_constant_arithmetic(kind: &ExprKind, decls: &HashMap<String, Kind>) -> bool {
-    match kind {
-        ExprKind::Int { .. } => true,
-        ExprKind::Ident(name) => !decls.contains_key(name),
-        ExprKind::Unary {
-            op: crate::ast::UnOp::Neg,
-            expr,
-        } => is_constant_arithmetic(&expr.kind, decls),
-        ExprKind::Binary {
-            op: BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Shl | BinOp::Shr,
-            lhs,
-            rhs,
-        } => is_constant_arithmetic(&lhs.kind, decls) && is_constant_arithmetic(&rhs.kind, decls),
-        _ => false,
-    }
-}
-
 /// The `Env` entry that marks a module parameter; no identifier has a `:`.
 pub(crate) fn param_key(name: &str) -> String {
     format!("param:{name}")
 }
 
-/// A literal, a name the constant environment resolves (never a signal, even
-/// one whose width is unknown), or arithmetic over those.
+/// [`crate::width_rules::is_constant`], where a constant name is one the
+/// environment resolves (never a signal, even one whose width is unknown).
 pub(crate) fn is_constant(expr: &Expr, decls: &HashMap<String, Kind>, env: &Env) -> bool {
-    match &expr.kind {
-        ExprKind::Int { .. } => true,
-        ExprKind::Ident(name) => {
-            !decls.contains_key(name)
-                && (env.contains_key(name) || env.contains_key(&param_key(name)))
-        }
-        ExprKind::Unary {
-            op: crate::ast::UnOp::Neg,
-            expr,
-        } => is_constant(expr, decls, env),
-        ExprKind::Binary {
-            op: BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Shl | BinOp::Shr,
-            lhs,
-            rhs,
-        } => is_constant(lhs, decls, env) && is_constant(rhs, decls, env),
-        _ => false,
-    }
+    crate::width_rules::is_constant(expr, &|name| {
+        !decls.contains_key(name) && (env.contains_key(name) || env.contains_key(&param_key(name)))
+    })
 }
 
-/// `lhs`/`rhs`'s `Kind`s for a LOSSLESS operator (`+`/`-`/`*`), with a
-/// sibling-adapting operand (`adapts_to_sibling`) resolved to the OTHER
-/// side's own `Kind` rather than attempted independently — mirroring the
-/// checker's own `adapt_lossless` (`checker/widths/ops/mod.rs`), which
-/// sizes a `Ty::CtInt` operand to `other.width.max(v's natural width)`;
-/// this simplifies that to just `other.width` (dropping the `v`-exceeds-
-/// `other` case), the same simplifying assumption the width-matching
-/// family's existing bare-literal handling already makes. Sound whenever
-/// the adapting side's actual value fits in `other`'s width — true for
-/// every real module parameter used as a multiplier/addend against an
-/// already-sized signal, which is the only shape this closes (BUG-46).
-fn adapted_lossless_operands(
+/// The type of constant `expr` next to an operand of type `sibling`. A value
+/// the environment cannot fold takes the sibling's. That includes a module
+/// parameter, which has no value here (BUG-128).
+fn beside(expr: &Expr, env: &Env, sibling: Kind) -> Kind {
+    consteval::eval(expr, env).map_or(sibling, |v| {
+        crate::width_rules::constant_beside(v.width, v.signed, sibling)
+    })
+}
+
+/// `lhs`/`rhs`'s `Kind`s for an operator whose constant side takes its type
+/// from the other.
+fn adapted_operands(
     lhs: &Expr,
     rhs: &Expr,
     decls: &HashMap<String, Kind>,
     env: &Env,
 ) -> Option<(Kind, Kind)> {
-    match (
-        adapts_to_sibling(&lhs.kind, decls),
-        adapts_to_sibling(&rhs.kind, decls),
-    ) {
+    match (is_constant(lhs, decls, env), is_constant(rhs, decls, env)) {
         (true, false) => {
             let r = infer_kind(rhs, decls, env)?;
-            Some((r, r))
+            Some((beside(lhs, env, r), r))
         }
         (false, true) => {
             let l = infer_kind(lhs, decls, env)?;
-            Some((l, l))
+            Some((l, beside(rhs, env, l)))
         }
         _ => Some((infer_kind(lhs, decls, env)?, infer_kind(rhs, decls, env)?)),
+    }
+}
+
+/// Does `e` name a module parameter?
+fn names_a_parameter(e: &Expr, env: &Env) -> bool {
+    match &e.kind {
+        ExprKind::Ident(name) => env.contains_key(&param_key(name)),
+        ExprKind::Unary { expr, .. } => names_a_parameter(expr, env),
+        ExprKind::Binary { lhs, rhs, .. } => {
+            names_a_parameter(lhs, env) || names_a_parameter(rhs, env)
+        }
+        ExprKind::Call { args, .. } => args.iter().any(|a| names_a_parameter(a, env)),
+        _ => false,
     }
 }
 
@@ -547,23 +459,33 @@ fn infer_binary(
     env: &Env,
 ) -> Option<Kind> {
     match op {
-        BinOp::Shl | BinOp::Shr => {
+        // `>>` keeps the left type whatever the amount.
+        BinOp::Shr => infer_kind(lhs, decls, env),
+        // `<<` grows by the amount, and a wire sized at a parameter's default
+        // would truncate an override, so only a literal or `const` is folded.
+        BinOp::Shl => {
             let l = infer_kind(lhs, decls, env)?;
-            let r = match shift_const_amount(rhs) {
+            let amount = shift_const_amount(rhs).or_else(|| {
+                (is_constant(rhs, decls, env) && !names_a_parameter(rhs, env))
+                    .then(|| consteval::eval(rhs, env).ok())
+                    .flatten()
+                    .and_then(|v| u128::try_from(v.to_i128_saturating()).ok())
+            });
+            let r = match amount {
                 Some(v) => Kind {
                     width: (u128::BITS - v.leading_zeros()).max(1),
                     signed: false,
                 },
                 None => infer_kind(rhs, decls, env)?,
             };
-            crate::width_rules::shift_result(l, r, shift_const_amount(rhs), op == BinOp::Shl).ok()
+            crate::width_rules::shift_result(l, r, amount, true).ok()
         }
         BinOp::Add | BinOp::Sub => {
-            let (l, r) = adapted_lossless_operands(lhs, rhs, decls, env)?;
+            let (l, r) = adapted_operands(lhs, rhs, decls, env)?;
             crate::width_rules::lossless_result(l, r, false).ok()
         }
         BinOp::Mul => {
-            let (l, r) = adapted_lossless_operands(lhs, rhs, decls, env)?;
+            let (l, r) = adapted_operands(lhs, rhs, decls, env)?;
             crate::width_rules::lossless_result(l, r, true).ok()
         }
         BinOp::AddWrap
@@ -572,30 +494,8 @@ fn infer_binary(
         | BinOp::BitAnd
         | BinOp::BitOr
         | BinOp::BitXor => {
-            // A bare integer literal OR a module `int` parameter reference
-            // is the checker's `Ty::CtInt` — untyped, adapting to a sized
-            // sibling operand's width/signedness rather than carrying its
-            // own minimal natural width (`checker::widths::ops::
-            // matched_ty`'s `(Ty::CtInt(v), t) | (t, Ty::CtInt(v))` arms,
-            // which return the SIZED side's type unconditionally, no
-            // equality check). `infer_kind`'s own `Int` arm has no such
-            // context, so without this, `cnt +% 1` (`cnt: bits[26]`) — a
-            // perfectly ordinary, checker-valid program — infers the
-            // literal `1` at its own 1-bit width and mismatches the
-            // `matched_result` fallback below on a mismatch the checker
-            // never considered one.
-            match (
-                adapts_to_sibling(&lhs.kind, decls),
-                adapts_to_sibling(&rhs.kind, decls),
-            ) {
-                (true, false) => infer_kind(rhs, decls, env),
-                (false, true) => infer_kind(lhs, decls, env),
-                _ => {
-                    let l = infer_kind(lhs, decls, env)?;
-                    let r = infer_kind(rhs, decls, env)?;
-                    crate::width_rules::matched_result(l, r).ok()
-                }
-            }
+            let (l, r) = adapted_operands(lhs, rhs, decls, env)?;
+            crate::width_rules::matched_result(l, r).ok()
         }
         BinOp::Eq | BinOp::Ne | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge => Some(Kind {
             width: 1,
@@ -676,19 +576,8 @@ fn infer_call(
         // `is_ct_int_like`, not `infer_binary`'s narrower `is_bare_int`
         // above — see that function's own doc comment for why.
         Builtin::Min | Builtin::Max => {
-            let adapts = |a: &Expr| {
-                is_ct_int_like(&a.kind)
-                    || (matches!(a.kind, ExprKind::Binary { .. }) && is_constant(a, decls, env))
-            };
-            match (adapts(&args[0]), adapts(&args[1])) {
-                (true, false) => infer_kind(&args[1], decls, env),
-                (false, true) => infer_kind(&args[0], decls, env),
-                _ => {
-                    let l = infer_kind(&args[0], decls, env)?;
-                    let r = infer_kind(&args[1], decls, env)?;
-                    crate::width_rules::matched_result(l, r).ok()
-                }
-            }
+            let (l, r) = adapted_operands(&args[0], &args[1], decls, env)?;
+            crate::width_rules::matched_result(l, r).ok()
         }
         // Const-folded before emit (`Clog2`) or lowered to registers/always
         // blocks before emit (`SyncDoubleFlop`/`SyncPulse`) — never reaches
@@ -894,8 +783,10 @@ mod tests {
             },
             span: Span::new(0, 0),
         };
+        // A compile marks each parameter in the environment, with no value.
+        let env: Env = [(param_key("TICK"), consteval::ConstVal::from_i128(0))].into();
         assert_eq!(
-            infer_kind(&e, &decls, &Env::new()),
+            infer_kind(&e, &decls, &env),
             Some(Kind {
                 width: 64,
                 signed: false

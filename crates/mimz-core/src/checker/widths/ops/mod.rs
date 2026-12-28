@@ -425,21 +425,15 @@ impl<'a> Checker<'a> {
         v: &consteval::ConstVal,
         other: &Ty<'a>,
     ) -> Option<Ty<'a>> {
+        let beside = |sibling| {
+            let k = crate::width_rules::constant_beside(v.width, v.signed, sibling);
+            Some(kind_to_ty(k))
+        };
         match other {
-            Ty::Bit | Ty::Bits(_) => {
-                if v.signed {
-                    self.fit(cx, span, v, other.clone()); // reports the negative case
-                    return None;
-                }
-                let n = if let Ty::Bits(n) = other { *n } else { 1 };
-                Some(bits(n.max(v.width as u128)))
-            }
-            // Minimal signed width that holds `v`: itself if already
-            // signed, else one extra bit of room for the sign.
-            Ty::Signed(n) => {
-                let effective = if v.signed { v.width } else { v.width + 1 };
-                Some(Ty::Signed((*n).max(effective as u128)))
-            }
+            Ty::Bit | Ty::Bits(_) if !v.signed => beside(ty_to_kind_opt(other)?),
+            Ty::Signed(_) => beside(ty_to_kind_opt(other)?),
+            // A negative value beside `bits`, or a sibling that is no number:
+            // `fit` reports it.
             _ => {
                 self.fit(cx, span, v, other.clone());
                 None
