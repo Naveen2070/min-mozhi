@@ -346,11 +346,26 @@ pub(crate) fn is_constant(expr: &Expr, decls: &HashMap<String, Kind>, env: &Env)
     })
 }
 
+/// The value of constant `expr` with each module parameter at its default.
+/// Only for sizing: a width that depends on a parameter is also written over
+/// it (`symbolic.rs`).
+fn at_defaults(expr: &Expr, env: &Env) -> Option<consteval::ConstVal> {
+    if !names_a_parameter(expr, env) {
+        return consteval::eval(expr, env).ok();
+    }
+    let mut env = env.clone();
+    let defaults: Vec<_> = env
+        .iter()
+        .filter_map(|(k, v)| Some((k.strip_prefix("param:")?.to_string(), v.clone())))
+        .collect();
+    env.extend(defaults);
+    consteval::eval(expr, &env).ok()
+}
+
 /// The type of constant `expr` next to an operand of type `sibling`. A value
-/// the environment cannot fold takes the sibling's. That includes a module
-/// parameter, which has no value here (BUG-128).
+/// that cannot be folded takes the sibling's.
 fn beside(expr: &Expr, env: &Env, sibling: Kind) -> Kind {
-    consteval::eval(expr, env).map_or(sibling, |v| {
+    at_defaults(expr, env).map_or(sibling, |v| {
         crate::width_rules::constant_beside(v.width, v.signed, sibling)
     })
 }
@@ -377,7 +392,7 @@ fn adapted_operands(
 }
 
 /// Does `e` name a module parameter?
-fn names_a_parameter(e: &Expr, env: &Env) -> bool {
+pub(super) fn names_a_parameter(e: &Expr, env: &Env) -> bool {
     match &e.kind {
         ExprKind::Ident(name) => env.contains_key(&param_key(name)),
         ExprKind::Unary { expr, .. } => names_a_parameter(expr, env),
@@ -461,13 +476,12 @@ fn infer_binary(
     match op {
         // `>>` keeps the left type whatever the amount.
         BinOp::Shr => infer_kind(lhs, decls, env),
-        // `<<` grows by the amount, and a wire sized at a parameter's default
-        // would truncate an override, so only a literal or `const` is folded.
+        // `<<` grows by the amount.
         BinOp::Shl => {
             let l = infer_kind(lhs, decls, env)?;
             let amount = shift_const_amount(rhs).or_else(|| {
-                (is_constant(rhs, decls, env) && !names_a_parameter(rhs, env))
-                    .then(|| consteval::eval(rhs, env).ok())
+                is_constant(rhs, decls, env)
+                    .then(|| at_defaults(rhs, env))
                     .flatten()
                     .and_then(|v| u128::try_from(v.to_i128_saturating()).ok())
             });

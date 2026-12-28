@@ -135,12 +135,14 @@ impl<'a> Emitter<'a> {
             }
         }
         self.cur_decls = Rc::new(self.build_decls(&flat));
-        self.env = params_env;
-        // A parameter is a constant with no value here: it may be overridden.
+        let defaults = std::mem::replace(&mut self.env, params_env);
+        // A parameter may be overridden, so its name resolves to no value here;
+        // its default is kept aside for sizing.
         for p in &m.params {
+            let default = defaults.get(&p.name.name).cloned();
             self.env.insert(
                 crate::emit_verilog::kinds::param_key(&p.name.name),
-                consteval::ConstVal::from_i128(0),
+                default.unwrap_or_else(|| consteval::ConstVal::from_i128(0)),
             );
         }
         self.cover_ordinals = build_cover_ordinals(&flat);
