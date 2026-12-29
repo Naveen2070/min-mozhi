@@ -507,3 +507,37 @@ fn or_arm_wildcard_not_binding_e0808() {
     );
     first_err(&src, "E0808");
 }
+
+#[test]
+fn bug146_a_module_enum_can_be_declared_after_its_use() {
+    check_one(
+        "module M {\n  out y: bits[2]\n  y = encoding(s)\n  wire s: L = L.R\n  \
+         enum L { R, G, B }\n}\n",
+    )
+    .expect("item order within a module is free");
+}
+
+#[test]
+fn bug146_a_payload_sized_by_a_parameter_can_be_declared_after_its_use() {
+    check_one(
+        "module M(W: int = 4) {\n  in a: bits[W]\n  out y: bits[W + 1]\n  \
+         wire p: P = P.X(a)\n  y = encoding(p)\n  enum P { X(v: bits[W]), Z }\n}\n",
+    )
+    .expect("the enum is sized before the body is checked");
+}
+
+#[test]
+fn bug146_a_fn_can_name_an_enum_declared_further_down() {
+    check_one(
+        "fn f(a: bit) -> bits[2] {\n  encoding(L.R)\n}\nenum L { R, G, B }\n\
+         module M {\n  in a: bit\n  out y: bits[2]\n  y = f(a)\n}\n",
+    )
+    .expect("top-level enums are sized before fn bodies are checked");
+}
+
+#[test]
+fn bug146_a_module_written_twice_is_a_duplicate_name_not_a_panic() {
+    let m = "module M {\n  out y: bits[2]\n  enum L { R, G, B }\n  wire s: L = L.R\n  \
+             y = encoding(s)\n}\n";
+    assert!(any_code(&format!("{m}{m}"), "E0001"));
+}
