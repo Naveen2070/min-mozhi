@@ -34,6 +34,18 @@ use crate::span::Span;
 /// order as `project::load_project`). Collects ALL diagnostics — the
 /// checker never stops at the first error.
 pub fn check(files: &[ast::File]) -> Result<(), Vec<Diag>> {
+    let Some(lowered) = ast::lower_destructures(files) else {
+        return run_passes(files);
+    };
+    // Name resolution is cached on the tree the backends will read.
+    let mut ck = Checker::new(files);
+    ck.build_symbols();
+    ck.eval_consts();
+    ck.resolve_names();
+    run_passes(&lowered)
+}
+
+fn run_passes(files: &[ast::File]) -> Result<(), Vec<Diag>> {
     let mut ck = Checker::new(files);
     ck.build_symbols(); // project tables + project-wide duplicates
     ck.check_extern_modules(); // extern ports must be scalar (E1302), alias a Verilog identifier (E1303)

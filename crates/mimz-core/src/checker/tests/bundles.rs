@@ -488,3 +488,15 @@ fn two_same_named_modules_each_get_their_own_clock_check() {
          file A declares a same-named, clean `Fifo` that registers first"
     );
 }
+
+#[test]
+fn destructured_fields_are_declared_bug_163() {
+    let src = "bundle P { v: bit, dd: bits[8] }\nmodule M {\n  in x: P\n  out y: bit\n  out q: bits[8]\n  let { v, dd } = x\n  y = v\n  q = dd\n}\n";
+    check_one(src).expect("both names are wires");
+}
+
+#[test]
+fn a_destructured_field_keeps_its_clock_domain_bug_163() {
+    let src = "bundle P { v: bit }\nmodule M {\n  clock a\n  clock b\n  reset rst\n  in d: bit\n  out q: bit\n  reg r: P = { v: 0 }\n  reg y: bit = 0\n  on rise(a) {\n    r <- { v: d }\n  }\n  let { v } = r\n  on rise(b) {\n    y <- v\n  }\n  q = y\n}\n";
+    first_err(src, "E0701");
+}

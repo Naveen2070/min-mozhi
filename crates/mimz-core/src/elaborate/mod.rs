@@ -30,7 +30,7 @@ use crate::value::{const_eval, constant_value, pick_module, type_width};
 
 use crate::diag::Diag;
 
-use bundle::{bundle_field_expr, bundle_type_info, flatten_bundle_params_in_func, is_bundle_ty};
+use bundle::{bundle_type_info, flatten_bundle_params_in_func, is_bundle_ty};
 use instance::{Flat, flatten_instance};
 use module::elaborate_module;
 use registry::{
@@ -305,6 +305,8 @@ pub fn elaborate_project_with_mode(
     params: &BTreeMap<String, i128>,
     mode: SimMode,
 ) -> Result<Design, Box<Diag>> {
+    let lowered = ast::lower_bundle_state(files);
+    let files = lowered.as_deref().unwrap_or(files);
     let reg = build_registry(files);
     let extern_reg = build_extern_registry(files);
     let func_reg = build_func_registry(files);

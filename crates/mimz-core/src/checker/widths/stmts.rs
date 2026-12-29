@@ -108,6 +108,13 @@ impl<'a> Checker<'a> {
                     self.require_no_signal(cx, init, "a memory's initial value");
                 }
                 ModuleItem::Drive { lhs, rhs } => {
+                    // A runtime index would leave the other bits with no
+                    // driver, and Verilog has no such `assign` (BUG-162).
+                    if let Some((first, second)) = &lhs.index {
+                        for e in std::iter::once(first).chain(second) {
+                            self.require_no_signal(cx, e, "the bit index of a `=` drive");
+                        }
+                    }
                     // `lhs.index` on a bundle port is invalid and caught by
                     // an earlier pass; the `cx.sigs` lookup by base name
                     // below is safe regardless, since it only looks at

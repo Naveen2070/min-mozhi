@@ -236,7 +236,7 @@ impl<'d, 's> Rw<'d, 's> {
                         self.consts,
                     )?;
                     for (fname, _) in fields {
-                        out.push(self.expr(&bundle_field_expr(arg, &fname, arg.span))?);
+                        out.push(self.expr(&crate::ast::bundle_field_of(arg, &fname, arg.span))?);
                     }
                 }
                 None => out.push(self.expr(arg)?),

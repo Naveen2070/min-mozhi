@@ -510,7 +510,7 @@ impl<'a> Elaboration<'a> {
                                 width: fwidth,
                             });
                             // The driver for each scalar field comes from the BundleLit init.
-                            let field_init = bundle_field_expr(init, &fname, init.span);
+                            let field_init = crate::ast::bundle_field_of(init, &fname, init.span);
                             let driver = self.rw0().expr(&field_init)?;
                             self.comb.insert(flat_name, driver);
                         }
@@ -587,7 +587,7 @@ impl<'a> Elaboration<'a> {
                                 let flat_lhs = format!("{}_{}", lhs.base.name, fname);
                                 // The RHS field: either `rhs.fname` (if rhs is a bundle ident)
                                 // or a BundleLit field extraction.
-                                let field_rhs = bundle_field_expr(rhs, fname, rhs.span);
+                                let field_rhs = crate::ast::bundle_field_of(rhs, fname, rhs.span);
                                 let driver = self.rw0().expr(&field_rhs)?;
                                 self.comb.insert(flat_lhs, driver);
                             }

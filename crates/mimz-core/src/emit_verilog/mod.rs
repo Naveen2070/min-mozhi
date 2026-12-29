@@ -439,6 +439,13 @@ impl<'a> Project<'a> {
 /// output per `mimz compile`, header comment included). Errors are
 /// collected across modules — one bad module doesn't hide the others.
 pub fn emit<'a>(project: &'a Project<'a>, files: &'a [File]) -> Result<String, Vec<Diag>> {
+    match crate::ast::lower_bundle_state(files) {
+        Some(lowered) => emit_lowered(&Project::from_files(&lowered)?, &lowered),
+        None => emit_lowered(project, files),
+    }
+}
+
+fn emit_lowered<'a>(project: &'a Project<'a>, files: &'a [File]) -> Result<String, Vec<Diag>> {
     let mut em = Emitter {
         project,
         out: String::new(),

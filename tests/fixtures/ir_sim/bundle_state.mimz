@@ -1,0 +1,40 @@
+// Bundle registers, bundle literals on instance ports and `let { }`
+// (BUG-160, BUG-161, BUG-163).
+bundle P { v: bit, dd: bits[8] }
+module I {
+  in a: bits[8]?
+  out y: bits[8]
+  y = a ?? 0
+}
+module I2 {
+  in a: P
+  out y: bits[8]
+  y = a.dd
+}
+module M {
+  clock clk
+  reset rst
+  in d: bits[8]
+  in s: bit
+  in pv: bit
+  in pd: bits[8]
+  out q: bits[8]
+  out r: bits[8]
+  out z: bits[8]
+  out n: bit
+  out m: bits[8]
+  reg x: bits[8]? = { valid: 0, data: 3 }
+  on rise(clk) {
+    if s { x <- { valid: 1, data: d } } else { x <- x }
+  }
+  wire p: P = { v: pv, dd: pd }
+  let u = I2() { a: { v: s, dd: d } }
+  let w = I2() { a: if s { { v: 1, dd: d } } else { p } }
+  let { v, dd } = p
+  wire c: bits[8]? = if s { x } else { { valid: 1, data: d } }
+  q = x.data
+  r = u.y
+  z = w.y
+  n = v
+  m = dd +% (c ?? 0)
+}

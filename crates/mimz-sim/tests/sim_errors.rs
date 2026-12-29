@@ -384,7 +384,7 @@ fn s0126_repeat_body_item_neither_instance_nor_drive() {
 
 #[test]
 fn s0127_bundle_destructure_in_module_body() {
-    let f = parse("bundle Hs { valid: bit }\nmodule M {\n  in bus: Hs\n  let { valid } = bus\n}\n");
+    let f = parse("bundle Hs { valid: bit }\nmodule M {\n  in bus: Hs\n  let { nope } = bus\n}\n");
     assert_code(
         "S0127",
         "S0127",

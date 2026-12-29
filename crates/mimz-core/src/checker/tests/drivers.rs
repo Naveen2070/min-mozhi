@@ -146,3 +146,9 @@ fn a_child_is_checked_under_the_parameters_in_use_bug_157() {
         "module M {\n  in a: bit\n  out y: bits[4]\n  let u = I(W: 4) { a: a }\n  y = u.q\n}\n";
     first_err(&format!("{child}{top}"), "E0502");
 }
+
+#[test]
+fn a_runtime_index_cannot_be_driven_bug_162() {
+    let src = "module M {\n  in a: bits[2]\n  in d: bit\n  out q: bits[4]\n  q[a] = d\n}\n";
+    first_err(src, "E0201");
+}

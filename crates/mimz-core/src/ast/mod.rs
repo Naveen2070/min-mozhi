@@ -21,7 +21,9 @@ pub use foreach_lower::{
     array_like_len, array_like_len_fn, lower_foreach_fn, lower_foreach_item, lower_foreach_seq,
 };
 mod builtin_bundles;
+mod bundle_lower;
 pub use builtin_bundles::builtin_valid_bundles;
+pub use bundle_lower::{bundle_field_of, lower_bundle_state, lower_destructures};
 
 use std::cell::Cell;
 

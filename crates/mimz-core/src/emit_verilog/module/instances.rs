@@ -397,6 +397,23 @@ impl Emitter<'_> {
                                         let r = self.coalesce_field_expr(&clhs, &crhs, &fname);
                                         port_conns.push(format!(".{}_{}({})", name.name, fname, r));
                                     }
+                                } else if matches!(
+                                    conn.signal.kind,
+                                    ExprKind::BundleLit(_)
+                                        | ExprKind::IfExpr { .. }
+                                        | ExprKind::Match { .. }
+                                ) {
+                                    // No signal to suffix: render each
+                                    // field's own value (BUG-161).
+                                    for (fname, fty) in fields.clone() {
+                                        let value = crate::ast::bundle_field_of(
+                                            &conn.signal,
+                                            &fname,
+                                            conn.signal.span,
+                                        );
+                                        let r = self.sized_bundle_branch(&value, &fty);
+                                        port_conns.push(format!(".{}_{}({})", name.name, fname, r));
+                                    }
                                 } else {
                                     let sig = self.expr(&conn.signal);
                                     for (fname, _) in fields {
