@@ -114,6 +114,16 @@ pub fn eval_outputs(
         }
     }
 
+    // Elaboration assumes a checked program wherever enums or bundles are
+    // involved: the checker also fills in each enum's width. Without them this
+    // keeps evaluating what the checker would reject, to report its own error.
+    if let Err(diags) = crate::checker::check(files)
+        && files.iter().any(declares_enum_or_bundle)
+        && let Some(first) = diags.into_iter().find(Diag::is_error)
+    {
+        return Err(Box::new(first));
+    }
+
     // 2. Elaboration does the rest exactly as the simulator sees it: parameters
     //    and constants, `const if`, `foreach`, bundles, per-bit drives, and enum
     //    types and variants lowered to plain bits (BUG-38).
@@ -167,6 +177,14 @@ pub fn eval_outputs(
         });
     }
     Ok(outputs)
+}
+
+fn declares_enum_or_bundle(file: &ast::File) -> bool {
+    file.items.iter().any(|item| match item {
+        ast::TopItem::Enum(_) | ast::TopItem::Bundle(_) => true,
+        ast::TopItem::Module(m) => m.items.iter().any(|i| matches!(i, ModuleItem::Enum(_))),
+        _ => false,
+    })
 }
 
 /// Per-evaluation state: the const environment, signal types, driver
@@ -320,6 +338,21 @@ mod tests {
         )
         .unwrap_err();
         assert!(err.msg.contains("no elements to index"), "got: {}", err.msg);
+    }
+
+    #[test]
+    fn an_unchecked_tagged_enum_is_an_error_not_a_panic() {
+        let f = parse(
+            "enum E { A(v: bits[4]), B }\nmodule M {\n  out y: bit\n  wire s: E = E.B\n  \
+             y = s == E.B\n  y = nope\n}\n",
+        );
+        eval_outputs(
+            std::slice::from_ref(&f),
+            None,
+            &BTreeMap::new(),
+            &BTreeMap::new(),
+        )
+        .unwrap_err();
     }
 
     #[test]
