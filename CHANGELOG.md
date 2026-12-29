@@ -30,6 +30,7 @@ Compiler versions follow [SemVer](https://semver.org).
 - Bundle and `?` registers, `let { }`, and bundle literals on instance ports
   build (BUG-160, 161, 163). A runtime index drive is refused (BUG-162).
 - A reset is no longer reported as unused (BUG-164).
+- A generated testbench compiles for a module with bundle ports (BUG-165).
 - A `signed` value bound by a `match` pattern keeps its sign (BUG-150).
 - A `signed` `>>` in an `if` or `match` branch beside a literal gives the same
   result in the Verilog as in `mimz test` (BUG-151).
