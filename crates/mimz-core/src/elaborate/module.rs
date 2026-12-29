@@ -486,8 +486,10 @@ impl<'a> Elaboration<'a> {
                 // roadmap in docs/plan/phase-1.5-simulator.md (currently Tier 3:
                 // delegate timing-faithful runs to the Verilog/Icarus oracle).
                 ModuleItem::Reset { name: n, is_async } => {
+                    if self.resets.is_empty() {
+                        self.async_reset = *is_async;
+                    }
                     self.resets.push(n.name.clone());
-                    self.async_reset |= *is_async;
                 }
                 ModuleItem::Wire { name, ty, init, .. } => {
                     // Bundle wire → N scalar wires, each driven by the corresponding
@@ -770,8 +772,8 @@ impl<'a> Elaboration<'a> {
         let unknown_signals: HashSet<String> = flat.unknown.iter().cloned().collect();
         let extern_instances = flat.extern_instances;
         wires.extend(flat.wires);
-        // This module's own registers: first declared reset, async when any
-        // reset here is `async` (emit_verilog's per-module rule). Child
+        // This module's own registers: first declared reset, and async when
+        // that one is (emit_verilog's per-module rule). Child
         // registers in `flat.regs` already carry their own module's reset.
         let own_reset = resets.first().map(|n| RegReset {
             signal: n.clone(),

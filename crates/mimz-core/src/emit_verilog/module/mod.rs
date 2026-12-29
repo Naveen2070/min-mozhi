@@ -568,9 +568,15 @@ impl<'a> Emitter<'a> {
         });
         // An async reset is added to every always-block's sensitivity list
         // (`@(… or posedge rst)`); a sync reset only acts on the clock edge.
+        // Both facts come from the FIRST reset, the one the registers below
+        // load on (BUG-158).
         let async_reset = flat
             .iter()
-            .any(|i| matches!(i, ModuleItem::Reset { is_async: true, .. }));
+            .find_map(|i| match i {
+                ModuleItem::Reset { is_async, .. } => Some(*is_async),
+                _ => None,
+            })
+            .unwrap_or(false);
         let regs: HashMap<&str, &Expr> = flat
             .iter()
             .filter_map(|i| match i {

@@ -16,8 +16,8 @@
 use std::collections::HashMap;
 
 use crate::ast::{
-    BundleDecl, Dir, EnumDecl, Expr, ExprKind, ForEachSource, Inst, LValue, Module, ModuleItem,
-    Pattern, SeqStmt, TopItem, Type,
+    BundleDecl, Dir, EnumDecl, Expr, ExprKind, ForEachSource, Ident, Inst, LValue, Module,
+    ModuleItem, Pattern, SeqStmt, TopItem, Type,
 };
 
 use super::Checker;
@@ -148,6 +148,7 @@ impl<'a> Checker<'a> {
         }
 
         self.walk_items(file, &sc, &mut env, &m.items);
+        self.check_spare_resets(file, m);
 
         // Hand the scope to the width and driver passes, keyed by (file,
         // name) — same-named modules from different files are legal (spec/02
@@ -155,6 +156,42 @@ impl<'a> Checker<'a> {
         // each module gets its own scope under its own file.
         self.scopes
             .insert((file, m.name.name.clone()), std::rc::Rc::new(sc));
+    }
+
+    /// E0305 (BUG-158): only the first `reset` clears this module's own
+    /// registers, so a later one must reach an instance to do anything.
+    fn check_spare_resets(&mut self, file: usize, m: &'a Module) {
+        let mut resets = Vec::new();
+        let mut insts = Vec::new();
+        resets_and_insts(&m.items, &mut resets, &mut insts);
+        for reset in resets.iter().skip(1) {
+            let used = insts.iter().any(|inst| {
+                let connected = inst
+                    .conns
+                    .iter()
+                    .any(|c| matches!(&c.signal.kind, ExprKind::Ident(n) if *n == reset.name));
+                // An omitted child reset connects to the same name (E0304).
+                let implicit = !inst.conns.iter().any(|c| c.port.name == reset.name)
+                    && self.modules.get(&inst.module.name.name).is_some_and(|v| {
+                        v.iter().any(|(_, child)| {
+                            let mut theirs = Vec::new();
+                            resets_and_insts(&child.items, &mut theirs, &mut Vec::new());
+                            theirs.iter().any(|r| r.name == reset.name)
+                        })
+                    });
+                connected || implicit || self.externs.contains_key(&inst.module.name.name)
+            });
+            if !used {
+                self.err(
+                    file,
+                    reset.span,
+                    "E0305",
+                    format!("reset `{}` clears nothing", reset.name),
+                    "this module's registers are cleared by its first `reset` only — \
+                     delete this one, or connect it to an instance",
+                );
+            }
+        }
     }
 
     /// Declarations, recursively through `repeat` and `const if` bodies (declaration
@@ -329,3 +366,25 @@ impl<'a> Checker<'a> {
 
 #[cfg(test)]
 mod tests;
+
+/// Every `reset` and instance of `items`, through `const if` and `repeat`.
+fn resets_and_insts<'a>(
+    items: &'a [ModuleItem],
+    resets: &mut Vec<&'a Ident>,
+    insts: &mut Vec<&'a Inst>,
+) {
+    for item in items {
+        match item {
+            ModuleItem::Reset { name, .. } => resets.push(name),
+            ModuleItem::Inst(inst) => insts.push(inst),
+            ModuleItem::Repeat(r) => resets_and_insts(&r.items, resets, insts),
+            ModuleItem::ConstIf { then, els, .. } => {
+                resets_and_insts(then, resets, insts);
+                if let Some(els) = els {
+                    resets_and_insts(els, resets, insts);
+                }
+            }
+            _ => {}
+        }
+    }
+}

@@ -66,7 +66,7 @@
 - `syntax thamizh` file-level directive
 - `mimz translate --order code|thamizh`
 - Tamil morphology helper for error messages (case suffixes on signal names)
-- Native-authored error catalog (`lang/messages.toml`) - 36 of the 79 checker codes localized (36 tanglish + tamil)
+- Native-authored error catalog (`lang/messages.toml`) - 36 of the 80 checker codes localized (36 tanglish + tamil)
 
 ### Phase 1.5 - Simulator ✅ (2026-06-16 → 2026-06-22)
 
