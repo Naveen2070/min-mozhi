@@ -190,7 +190,7 @@ that each accepted expression compiles (2026-12-29; BUG-141, BUG-142).
 Out of scope: widths written over module parameters (GAP-26), the IR's own
 open items (GAP-27), name interning (GAP-4), and the model of Verilog's sizing
 rules in `emit_verilog/self_determined.rs`. The test compares widths at
-parameter default values and does not cover arrays, enums or `fn` calls.
+parameter default values.
 
 **Closed 2026-12-29 (stage 5).** All three criteria hold. The last copies were
 the lossless growth formula in IR lowering and validation, the join of two
