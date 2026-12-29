@@ -793,6 +793,16 @@ fn s0241_coalesce_reaches_binary_known_unlowered() {
 }
 
 #[test]
+fn s0241_coalesce_on_an_optional_port_in_a_test() {
+    // The port is `req_valid` and `req_data` to a test, so `req` itself has no
+    // value: the `??` has to be reported before its operands are read.
+    let src = "module M {\n  in req: bits[8]?\n  out y: bits[8]\n  y = req ?? 0\n}\n\
+               test \"t\" for M {\n  req_valid = 1\n  req_data = 1\n  expect (req ?? 0) == 1\n}\n";
+    let f = parse(src);
+    assert_code("S0241", "S0241", run_test_headless(&f, src));
+}
+
+#[test]
 fn s0223_function_table_unavailable() {
     let f = parse("module M {\n  wire x: bit = f()\n}\n");
     let m = only_module(&f);

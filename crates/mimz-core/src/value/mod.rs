@@ -503,6 +503,12 @@ pub fn eval<R: Resolver>(r: &mut R, e: &Expr) -> Result<Val, Box<Diag>> {
             op: BinOp::Shl | BinOp::Shr,
             ..
         } => binary::eval_shift_chain(r, e),
+        // Before the operands: an optional port is only `y_valid` and
+        // `y_data` here, so reading `y` would fail first (BUG-140).
+        ExprKind::Binary {
+            op: BinOp::Coalesce,
+            ..
+        } => Err(binary::unlowered_coalesce(e.span)),
         ExprKind::Binary { op, lhs, rhs } => {
             let (l, rr) = if matches!(op, BinOp::LogicAnd | BinOp::LogicOr) {
                 (eval(r, lhs)?, eval(r, rhs)?)

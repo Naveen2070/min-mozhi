@@ -555,14 +555,7 @@ pub(super) fn binary_known(
         // block's expressions are not elaborated, so one written there ends
         // up here (BUG-140).
         BinOp::Coalesce => {
-            return Err(Box::new(
-                Diag::new(
-                    span,
-                    "`??` does not work in a `test` block — expect on the bundle's \
-                     `_valid` and `_data` signals instead",
-                )
-                .with_code("S0241"),
-            ));
+            return Err(unlowered_coalesce(span));
         }
     })
 }
@@ -604,4 +597,16 @@ pub(super) fn cmp_eq(l: Val, r: Val) -> bool {
         let (lw, rw) = wide_operands(l, r, wmax);
         lw == rw
     }
+}
+
+/// The error for a `??` that elaboration did not rewrite.
+pub(super) fn unlowered_coalesce(span: crate::span::Span) -> Box<Diag> {
+    Box::new(
+        Diag::new(
+            span,
+            "`??` does not work in a `test` block — expect on the bundle's \
+             `_valid` and `_data` signals instead",
+        )
+        .with_code("S0241"),
+    )
 }
