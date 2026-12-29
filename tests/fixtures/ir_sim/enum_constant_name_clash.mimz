@@ -1,0 +1,13 @@
+// A signal with the name an enum constant would take (BUG-101).
+enum St { Idle, Run }
+
+module EnumConstantNameClash {
+  in f: bit
+
+  out y: bit
+
+  wire ST_IDLE: bit = f
+  wire s: St = if f { St.Idle } else { St.Run }
+
+  y = ST_IDLE & (s == St.Idle)
+}

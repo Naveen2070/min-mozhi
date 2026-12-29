@@ -149,7 +149,7 @@ impl Emitter<'_> {
     ///
     /// Round-8 plan Task 10 (BUG-72): `Builtin::Trunc` needed the
     /// identical `None`-arm recovery `Extend` already had — `infer_call`'s
-    /// `Extend | Trunc` arm folds the width argument with `const_fold` for
+    /// `Extend | Trunc` arm folded only a literal width for
     /// BOTH builtins, so a module `int` parameter (or an unresolvable base)
     /// makes `infer_kind` return `None` for a symbolic-width `trunc` the
     /// same way it does for `extend`, and every one of this function's 8
@@ -157,7 +157,7 @@ impl Emitter<'_> {
     /// checker-accepted, `extend`-symmetric construct the compiler flatly
     /// refused. `trunc` needs none of `Extend`'s own width-math rebuild
     /// though: its ORDINARY render arm below (`x[(n)-1:0]`) never
-    /// const-folds `n` at all, substituting it as TEXT unconditionally — a
+    /// folds `n` at all, substituting it as TEXT unconditionally — a
     /// Verilog part-select's own width is always exactly `n` bits by
     /// construction, in ANY position, unlike a plain `extend()` passthrough
     /// (which relies on ambient context Verilog doesn't provide at a
@@ -835,7 +835,7 @@ impl Emitter<'_> {
                 // Enum.Variant → localparam; inst.port → auto wire.
                 if let ExprKind::Ident(base_name) = &base.kind {
                     if self.project.enums.contains_key(base_name) {
-                        return enum_const(base_name, &field.name);
+                        return self.enum_const(base_name, &field.name);
                     }
                     return format!("{}_{}", base_name, field.name);
                 }
@@ -1753,7 +1753,7 @@ impl Emitter<'_> {
                 if max_payload_w == 0 {
                     // Tag-only enum: same localparam a bare `Enum.Variant`
                     // reference (`ExprKind::Field`) already emits.
-                    return enum_const(&enum_name.name, &variant.name);
+                    return self.enum_const(&enum_name.name, &variant.name);
                 }
                 let decl_v = &edecl.variants[idx];
                 // Packs MSB-first in the payload region, padding the LOW
@@ -1835,17 +1835,17 @@ impl Emitter<'_> {
     /// - tagged enum: `(s[total-1:max_payload_w] == tag_w'd<index>)`
     fn variant_cond(&self, s: &str, enum_name: &str, variant_name: &str) -> String {
         let Some(edecl) = self.project.first_enum(enum_name) else {
-            return format!("({s} == {})", enum_const(enum_name, variant_name));
+            return format!("({s} == {})", self.enum_const(enum_name, variant_name));
         };
         let total_w = match edecl.inferred_total_width.get() {
             Some(w) => w as u128,
-            None => return format!("({s} == {})", enum_const(enum_name, variant_name)),
+            None => return format!("({s} == {})", self.enum_const(enum_name, variant_name)),
         };
         let tag_w = clog2(edecl.variants.len()) as u128;
         let max_payload_w = total_w - tag_w;
         if max_payload_w == 0 {
             // Tag-only: compare the whole signal to the localparam.
-            format!("({s} == {})", enum_const(enum_name, variant_name))
+            format!("({s} == {})", self.enum_const(enum_name, variant_name))
         } else {
             // Tagged: compare tag bits only (MSBs).
             let idx = edecl

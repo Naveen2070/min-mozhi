@@ -3271,81 +3271,18 @@ fn task1_hoisted_wire_is_never_referenced_before_its_declaration() {
     }
 }
 
-/// Round-7 plan Task 2 (review Part 4.3, BUG-67/68): `hoist_unresolved`
-/// (`crates/mimz-core/src/emit_verilog/module/ports.rs`) used to reach a
-/// bare `debug_assert!(false, ...)` with NO `Diag` at all for a
-/// `requires_named_wire: false` site (concat/reduction/cast/encoding
-/// members) — combined with `[profile.release] debug-assertions = true`,
-/// a SHIPPED `mimz compile` aborted with a Rust panic backtrace on this
-/// exact checker-clean program (BUG-67's own repro — a nested `fn` call
-/// whose return `Kind` `render_fn_decl`'s `decls` doesn't carry yet,
-/// Task 4 isn't landed) instead of exiting non-zero with a diagnostic.
-///
-/// Deliberately spawns the REAL `mimz` binary rather than calling
-/// `emit_src` in-process: the `debug_assert!` this task keeps for
-/// development is gated on `cfg!(test)`, which is true inside the
-/// `cargo test` binary (so an in-process call would still panic, by
-/// design — reaching this fallback during development stays loud) but
-/// false for the built CLI binary this spawns, in either profile. Only
-/// spawning the binary proves what an actual `mimz compile` user sees.
+/// BUG-74: an `if`/`match` around an enum constructor has the enum's width,
+/// so it can be an `encoding()` argument inside a concatenation. This was the
+/// last known shape to reach `hoist_unresolved` (GAP-16).
 #[test]
-fn task2_unresolvable_concat_member_is_a_diagnostic_not_a_panic() {
-    // Repointed a THIRD time — this test's own doc comment predicted
-    // exactly this churn: "hoist_unresolved's fallback is meant to become
-    // unreachable for every known shape as this plan's tasks land, so any
-    // test targeting it necessarily borrows a temporarily-open bug."
-    // Previously repointed at BUG-68's testbench-hoisting repro (round-8
-    // Task 3/BUG-71 closed it), then at BUG-72's symbolic-width `trunc`
-    // in a reduction operand (round-8 Task 10 closed that one too —
-    // `try_widen_symbolic_extend` now handles `Builtin::Trunc`, so THIS
-    // exact repro compiles clean as of this same round).
-    //
-    // Repointed at BUG-74 (docs/audit/bugs.md, OPEN, filed while retiring
-    // this test's own BUG-72 repro): `infer_kind`'s `EnumConstruct` arm is
-    // `_ => None` unconditionally (`kinds.rs`, deliberate — `EnumConstruct`
-    // rendering already explicitly zero-pads to the enum's full
-    // tag+payload width, so nothing NEEDS its own `Kind` in the ordinary
-    // case). But an `if`/`match` WRAPPING one, used directly as a
-    // self-determined-position argument (never through an intermediate
-    // named `wire`, which short-circuits via `is_plain_identifier` before
-    // `infer_kind` is ever consulted), reaches `hoist_unresolved`'s
-    // fallback for real — `HOIST_CALL_SITES["encoding operand"]` below
-    // already documented this as "confirmed live... not theoretical"
-    // before BUG-74 was filed; this test is that confirmation made
-    // permanent.
+fn bug74_wrapped_enum_construct_has_a_width() {
     let src = "module Fuzz {\n  clock clk\n  reset rst\n  \
                in k: bits[4]\n  in v: bits[8]\n  in b: bits[4]\n  out y: bits[13]\n  \
                enum Packet { Ctrl(k: bits[4]), Data(v: bits[8]) }\n  \
                reg toggle: bit = 0\n  \
                on rise(clk) {\n    toggle <- toggle +% 1\n  }\n  \
                y = { b, encoding(if toggle == 0 { Packet.Ctrl(k) } else { Packet.Data(v) }) }\n}\n";
-    let path = std::env::temp_dir().join("mimz_task2_bug74_repro.mimz");
-    fs::write(&path, src).unwrap();
-    let out_v = std::env::temp_dir().join("mimz_task2_bug74_repro.v");
-    let out = support::mimz()
-        .arg("compile")
-        .arg(&path)
-        .arg("-o")
-        .arg(&out_v)
-        .output()
-        .unwrap();
-    let _ = fs::remove_file(&path);
-    let _ = fs::remove_file(&out_v);
-    let stderr = String::from_utf8_lossy(&out.stderr);
-    assert!(
-        !out.status.success(),
-        "expected `mimz compile` to reject BUG-74's repro \
-         (an `if`/`match`-wrapped `EnumConstruct` as an `encoding()` argument), \
-         but it exited 0"
-    );
-    assert!(
-        !stderr.contains("panicked at"),
-        "expected a clean diagnostic, not a Rust panic:\n{stderr}"
-    );
-    assert!(
-        stderr.contains("GAP-16"),
-        "expected the GAP-16 diagnostic text, got:\n{stderr}"
-    );
+    differential_clocked(src, None, &[("k", 3), ("v", 0xa5), ("b", 9)]);
 }
 
 // ---------------------------------------------------------------------

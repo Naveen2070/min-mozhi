@@ -783,20 +783,13 @@ fn s0221_shift_amount_cannot_be_signed() {
 
 #[test]
 fn s0241_coalesce_reaches_binary_known_unlowered() {
-    // `??` is normally desugared to an `IfExpr` by `elaborate::Rw::expr`
-    // before evaluation — `comb.rs`'s lighter pipeline has no such rewrite
-    // pass, so a raw `??` reaches `eval_ctx`'s `Binary` arm (and, through
-    // it, `binary_known`) exactly as parsed.
-    let f =
-        parse("module M {\n  in a: bits[8]\n  in b: bits[8]\n  out y: bits[8]\n  y = a ?? b\n}\n");
-    let mut inputs = BTreeMap::new();
-    inputs.insert("a".to_string(), value::Bits::Small(1));
-    inputs.insert("b".to_string(), value::Bits::Small(2));
-    assert_code(
-        "S0241",
-        "S0241",
-        comb::eval_outputs(std::slice::from_ref(&f), None, &inputs, &empty_params()),
-    );
+    // `??` is desugared by `elaborate::Rw::expr`, which module logic goes
+    // through. A `test` block's expressions do not, so a raw `??` there
+    // reaches `binary_known` exactly as parsed.
+    let src = "module M {\n  in a: bits[8]\n  out y: bits[8]\n  y = a\n}\n\
+               test \"t\" for M {\n  a = 1\n  expect (y ?? a) == 1\n}\n";
+    let f = parse(src);
+    assert_code("S0241", "S0241", run_test_headless(&f, src));
 }
 
 #[test]

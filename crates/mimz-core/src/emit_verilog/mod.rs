@@ -462,6 +462,7 @@ pub fn emit<'a>(project: &'a Project<'a>, files: &'a [File]) -> Result<String, V
         fn_hoisted_stmts: Vec::new(),
         cover_ordinals: HashMap::new(),
         declared_signal_names: std::collections::HashSet::new(),
+        source_names: std::collections::HashSet::new(),
         cur_module_enums: HashMap::new(),
     };
     em.out.push_str(&format!(
@@ -1000,6 +1001,9 @@ struct Emitter<'a> {
     /// candidate comes first claims the name and a later collision is
     /// diagnosed instead of silently emitted. Reset per module.
     declared_signal_names: std::collections::HashSet<String>,
+    /// Every name the current module's source gives something, which the
+    /// constants of an enum must not take (BUG-101).
+    source_names: std::collections::HashSet<String>,
     /// The CURRENT module's own `enum` declarations, by name — checked
     /// BEFORE `Project::resolve_enum`'s project-wide table by
     /// `Emitter::resolve_enum` (`module/ports.rs`). Two sibling modules in
@@ -1067,6 +1071,16 @@ impl Emitter<'_> {
     /// declaration (and any sibling bundle-field lines derived from the
     /// same source item) rather than writing a second, invalid `wire`/`reg`
     /// with the same name.
+    /// The Verilog name of `Enum.variant`'s constant: `ENUM_VARIANT`, with
+    /// `_` added while the module uses that name for something else.
+    fn enum_const(&self, enum_name: &str, variant: &str) -> String {
+        let mut name = format!("{}_{}", enum_name.to_uppercase(), variant.to_uppercase());
+        while self.source_names.contains(&name) {
+            name.push('_');
+        }
+        name
+    }
+
     fn declare_signal_name(&mut self, name: &str, span: crate::span::Span) -> bool {
         if self.declared_signal_names.insert(name.to_string()) {
             true
@@ -1195,11 +1209,6 @@ impl Emitter<'_> {
 /// const-builtin — one source of truth so enum widths and `clog2(n)` agree.
 fn clog2(n: usize) -> u32 {
     crate::checker::consteval::clog2_bits(n as u128)
-}
-
-/// Verilog localparam name for an enum variant: `State.Red` → `STATE_RED`.
-fn enum_const(enum_name: &str, variant: &str) -> String {
-    format!("{}_{}", enum_name.to_uppercase(), variant.to_uppercase())
 }
 
 /// Render an integer literal, preserving the writer's chosen base.

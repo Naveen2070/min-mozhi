@@ -1,0 +1,21 @@
+// An enum constructor chosen by `if`/`match`, or with a wrapping argument, then
+// encoded (BUG-74, BUG-103).
+enum Packet { Ctrl(k: bits[4]), Data(v: bits[4]), Idle }
+
+module EnumConstructorOperands {
+  in f: bit
+  in k: bits[4]
+  in v: bits[4]
+
+  out chosen: bits[6]
+  out matched: bits[6]
+  out wrapped: bits[6]
+
+  chosen = encoding(if f { Packet.Ctrl(k) } else { Packet.Data(v) })
+  matched = encoding(match k[1:0] {
+    0 => Packet.Ctrl(v)
+    1 => Packet.Idle
+    _ => Packet.Data(k)
+  })
+  wrapped = encoding(Packet.Ctrl(k +% 1))
+}

@@ -1,6 +1,7 @@
 // Min-Mozhi example (mixed flavors — English, Tanglish, and Tamil keywords in one file; mixing freely is the migration path): a small register file.
 // A memory of 4 cells of 8 bits, written on the clock when `we` is high and
-// read combinationally. Every cell is seeded to the init value (0) at power-on.
+// read combinationally. Every cell is seeded to the init value (0) at power-on
+// (simulation and FPGA only; an ASIC flow ignores it).
 
 module RegFile {
   thudippu clk

@@ -1991,7 +1991,7 @@ this entry's content; the resolved ones are kept as history.
 
 **Closes when** each sub-gap below is resolved or recorded as a non-goal.
 
-### Sub-gap (2026-09-03, narrowed 2026-09-04): `ir::exec` and the AST kernel disagreed on `<<`/`>>` — 2 of 3 issues fixed
+### Sub-gap (2026-09-03, RESOLVED 2026-09-05): `ir::exec` and the AST kernel disagreed on `<<`/`>>` — fixed
 
 ~~Three-fold divergence~~ Was three-fold; issues 1 and 2 (truncation, and
 the missing `const_amount` making growth worst-case instead of exact) are
@@ -2089,7 +2089,7 @@ fused_evaluation` lowers BUG-34's exact repro shape, its mirror, and a
 values of an 8-bit input, and diffs every result against `eval_shift_chain`
 directly — zero divergences.
 
-### Sub-gap (2026-09-03, narrowed 2026-09-04): `ir::lower` could not lower any builtin call — 11 of 14 now lowered
+### Sub-gap (2026-09-03, RESOLVED 2026-09-19): `ir::lower` could not lower any builtin call — all lowered now
 
 Fixed as of 2026-09-04 (the 2026-09-04 GAP-1 fix round, Tasks 1-4):
 `extend`/`trunc` (for provably-unsigned arguments), `signed`/`unsigned`/

@@ -2,7 +2,8 @@
 // here 4 cells of 8 bits. It is written on the clock when `we` is high
 // (`m[waddr] <- wdata`) and read combinationally (`rdata = m[raddr]`). Every
 // cell is seeded to the init value (0) at power-on; there is no reset line
-// because a memory initializes itself.
+// because a memory initializes itself. That power-on value holds in simulation
+// and on an FPGA; an ASIC flow ignores it.
 
 module RegFile {
   clock clk

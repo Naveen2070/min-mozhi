@@ -91,6 +91,13 @@ impl<'a> Emitter<'a> {
         self.pre_decl_hoisted_decls.clear();
         self.in_pre_decl_render = false;
         self.declared_signal_names.clear();
+        self.source_names.clear();
+        let bundles = self.project.bundles.keys().cloned().collect();
+        let names = &mut self.source_names;
+        crate::emit_verilog::translit::declared(&m.items, &bundles, &mut |n| {
+            names.insert(n.to_string());
+        });
+        names.extend(m.params.iter().map(|p| p.name.name.clone()));
         self.cur_module_enums = m
             .items
             .iter()
@@ -269,7 +276,7 @@ impl<'a> Emitter<'a> {
             })
             .collect();
         for e in &enums {
-            let text = enum_localparams(e);
+            let text = enum_localparams(e, |e, v| self.enum_const(e, v));
             self.out.push_str(&text);
         }
 
@@ -722,13 +729,13 @@ impl<'a> Emitter<'a> {
                 &inject,
             ];
             let used = e.variants.iter().any(|v| {
-                let constant = enum_const(&e.name.name, &v.name.name);
+                let constant = self.enum_const(&e.name.name, &v.name.name);
                 // A signal the module declared under that name is not a use.
                 !self.declared_signal_names.contains(&constant)
                     && text.iter().any(|t| names_word(t, &constant))
             });
             if used && e.inferred_total_width.get().is_some() {
-                inject.push_str(&enum_localparams(e));
+                inject.push_str(&enum_localparams(e, |e, v| self.enum_const(e, v)));
             }
         }
         // Insert LARGEST offset first — `fn_pos <= pre_decl_hoist_pos <=
@@ -780,7 +787,7 @@ impl<'a> Emitter<'a> {
 mod tests;
 
 /// The `localparam` encoding lines for one enum.
-fn enum_localparams(e: &EnumDecl) -> String {
+fn enum_localparams(e: &EnumDecl, names: impl Fn(&str, &str) -> String) -> String {
     let total_w = e
         .inferred_total_width
         .get()
@@ -802,7 +809,7 @@ fn enum_localparams(e: &EnumDecl) -> String {
         out.push_str(&format!(
             "    localparam [{}:0] {} = {};\n",
             total_w - 1,
-            enum_const(&e.name.name, &v.name.name),
+            names(&e.name.name, &v.name.name),
             val_str
         ));
     }

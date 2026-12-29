@@ -16,7 +16,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use crate::ast::{self, Dir, Expr, FuncDecl, ModuleItem};
+use crate::ast::{self, Expr, FuncDecl, ModuleItem};
 
 // BUG-43 (docs/audit/bugs.md): this file used to carry its own
 // byte-identical copy of a zero-padding `remask_to_width`. The one rule
@@ -25,61 +25,6 @@ use crate::ast::{self, Dir, Expr, FuncDecl, ModuleItem};
 // was the same drift surface GAP-1 describes.
 use super::value::{self, Resolver, Val, resize_to_width};
 use crate::diag::Diag;
-
-/// Flatten `const if` nodes in `items`, evaluating conditions against `ints`.
-/// Items from winning branches replace the ConstIf node; losing branches drop.
-fn flatten_const_if<'a>(
-    items: &'a [ModuleItem],
-    ints: &BTreeMap<String, i128>,
-) -> Vec<&'a ModuleItem> {
-    let mut out = Vec::new();
-    for item in items {
-        match item {
-            ModuleItem::ConstIf {
-                cond, then, els, ..
-            } => {
-                let val = value::const_eval(cond, ints).unwrap_or(0);
-                let branch: &[ModuleItem] = if val != 0 {
-                    then
-                } else {
-                    els.as_deref().unwrap_or(&[])
-                };
-                out.extend(flatten_const_if(branch, ints));
-            }
-            _ => out.push(item),
-        }
-    }
-    out
-}
-
-/// Collect module-level `const` declarations (including those inside winning
-/// `const if` branches) into `ints`. Propagates errors from const evaluation.
-fn collect_module_consts(
-    items: &[ModuleItem],
-    ints: &mut BTreeMap<String, i128>,
-) -> Result<(), Box<Diag>> {
-    for it in items {
-        match it {
-            ModuleItem::Const(c) => {
-                let v = value::const_eval(&c.value, ints)?;
-                ints.insert(c.name.name.clone(), v);
-            }
-            ModuleItem::ConstIf {
-                cond, then, els, ..
-            } => {
-                let val = value::const_eval(cond, ints).unwrap_or(0);
-                let branch: &[ModuleItem] = if val != 0 {
-                    then
-                } else {
-                    els.as_deref().unwrap_or(&[])
-                };
-                collect_module_consts(branch, ints)?;
-            }
-            _ => {}
-        }
-    }
-    Ok(())
-}
 
 /// One evaluated output port.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -169,255 +114,77 @@ pub fn eval_outputs(
         }
     }
 
-    // 2a. User-defined functions from ALL files (D3: functions are project-wide),
-    //    available to `FnCall` expressions in this module's combinational logic.
-    let funcs: HashMap<String, FuncDecl> = files
+    // Elaboration assumes a checked program wherever enums or bundles are
+    // involved: the checker also fills in each enum's width. Without them this
+    // keeps evaluating what the checker would reject, to report its own error.
+    if let Err(diags) = crate::checker::check(files)
+        && files.iter().any(declares_enum_or_bundle)
+        && let Some(first) = diags.into_iter().find(Diag::is_error)
+    {
+        return Err(Box::new(first));
+    }
+
+    // 2. Elaboration does the rest exactly as the simulator sees it: parameters
+    //    and constants, `const if`, `foreach`, bundles, per-bit drives, and enum
+    //    types and variants lowered to plain bits (BUG-38).
+    let design = crate::elaborate::elaborate_project(files, module, params)?;
+    let sig_ty: BTreeMap<String, (u32, bool)> = design
+        .inputs
         .iter()
-        .flat_map(|f| f.items.iter())
-        .filter_map(|it| {
-            if let ast::TopItem::Func(f) = it {
-                Some((f.name.name.clone(), f.clone()))
-            } else {
-                None
-            }
-        })
+        .chain(&design.outputs)
+        .chain(&design.wires)
+        .map(|s| (s.name.clone(), (s.width.bits, s.width.signed)))
         .collect();
 
-    // 2b. Compile-time integer environment: params (defaults, overridable) then
-    //    consts (file-level + module-level).
-    let mut ints: BTreeMap<String, i128> = BTreeMap::new();
-    for p in &m.params {
-        let v = match params.get(&p.name.name) {
-            Some(v) => *v,
-            None => match &p.default {
-                Some(d) => value::const_eval(d, &ints)?,
-                None => {
-                    return Err(Box::new(
-                        Diag::new(
-                            p.name.span,
-                            format!(
-                                "parameter `{}` has no default — pass it with --param {}=<n>",
-                                p.name.name, p.name.name
-                            ),
-                        )
-                        .with_code("S0121"),
-                    ));
-                }
-            },
-        };
-        ints.insert(p.name.name.clone(), v);
-    }
-    for item in &file.items {
-        if let ast::TopItem::Const(c) = item {
-            let v = value::const_eval(&c.value, &ints)?;
-            ints.insert(c.name.name.clone(), v);
-        }
-    }
-    collect_module_consts(&m.items, &mut ints)?;
-    let flat_items: Vec<&ModuleItem> = flatten_const_if(&m.items, &ints);
-
-    // 3. Signals (in/out/wire) with their declared (width, signed).
-    let mut sig_ty: BTreeMap<String, (u32, bool)> = BTreeMap::new();
-    let mut drivers: BTreeMap<String, Expr> = BTreeMap::new();
-    // A bit-indexed (`sig[i] = …`) or slice (`sig[hi:lo] = …`, BUG-17) drive
-    // is collected per bit here and assembled into a `Concat` after the item
-    // loop — same strategy `crates/mimz-sim/src/sim/elaborate/module.rs`'s
-    // `record_drive` uses. A slice drive just expands to one bit-drive entry
-    // per bit position, each reading the matching bit straight off the RHS.
-    let mut bit_drives: BTreeMap<String, BTreeMap<u32, Expr>> = BTreeMap::new();
-    let mut out_order: Vec<(String, u32, bool)> = Vec::new();
-    for it in flat_items.iter().copied() {
-        match it {
-            ModuleItem::Port { dir, name, ty } => {
-                let (w, s) = value::type_width(ty, &ints, name.span)?;
-                sig_ty.insert(name.name.clone(), (w, s));
-                if *dir == Dir::Out {
-                    out_order.push((name.name.clone(), w, s));
-                }
-            }
-            ModuleItem::Wire { name, ty, init, .. } => {
-                let (w, s) = value::type_width(ty, &ints, name.span)?;
-                sig_ty.insert(name.name.clone(), (w, s));
-                drivers.insert(name.name.clone(), init.clone());
-            }
-            ModuleItem::Drive { lhs, rhs } => match &lhs.index {
-                None => {
-                    drivers.insert(lhs.base.name.clone(), rhs.clone());
-                }
-                Some((idx, None)) => {
-                    let bit = value::const_eval(idx, &ints)?;
-                    if !(0..128).contains(&bit) {
-                        return Err(Box::new(
-                            Diag::new(
-                                idx.span,
-                                format!(
-                                    "bit index {bit} driving `{}` is out of range (0..128)",
-                                    lhs.base.name
-                                ),
-                            )
-                            .with_code("S0134"),
-                        ));
-                    }
-                    bit_drives
-                        .entry(lhs.base.name.clone())
-                        .or_default()
-                        .insert(bit as u32, rhs.clone());
-                }
-                Some((hi_e, Some(lo_e))) => {
-                    let hi = value::const_eval(hi_e, &ints)?;
-                    let lo = value::const_eval(lo_e, &ints)?;
-                    if !(0..128).contains(&hi) || !(0..128).contains(&lo) {
-                        return Err(Box::new(
-                            Diag::new(
-                                hi_e.span.join(lo_e.span),
-                                format!(
-                                    "slice bound driving `{}` is out of range (0..128)",
-                                    lhs.base.name
-                                ),
-                            )
-                            .with_code("S0135"),
-                        ));
-                    }
-                    if hi < lo {
-                        return Err(Box::new(
-                            Diag::new(
-                                hi_e.span.join(lo_e.span),
-                                format!(
-                                    "slice bounds driving `{}` are reversed (write `[hi:lo]`, \
-                                     most significant bit first)",
-                                    lhs.base.name
-                                ),
-                            )
-                            .with_code("S0136"),
-                        ));
-                    }
-                    let span = rhs.span;
-                    let entry = bit_drives.entry(lhs.base.name.clone()).or_default();
-                    // A compile-time-constant RHS (e.g. `i * 2` after a
-                    // `foreach` unroll substitutes `i` with a literal)
-                    // adapts to the slice's width like any other CtInt
-                    // assignment — pull each target bit from the folded
-                    // value (arithmetic shift, so a negative constant
-                    // sign-extends correctly) instead of indexing into the
-                    // raw expression, which may have a narrower "natural"
-                    // width of its own (see elaborate/module.rs's
-                    // `record_drive`, the same fix mirrored here).
-                    if let Ok(v) = value::const_eval(rhs, &ints) {
-                        for b in lo..=hi {
-                            let bit = ((v >> (b - lo)) & 1) as u128;
-                            entry.insert(
-                                b as u32,
-                                Expr {
-                                    kind: ast::ExprKind::Int {
-                                        value: bit.into(),
-                                        raw: bit.to_string(),
-                                    },
-                                    span,
-                                },
-                            );
-                        }
-                    } else {
-                        for b in lo..=hi {
-                            let rhs_bit = (b - lo) as u128;
-                            let sel = Expr {
-                                kind: ast::ExprKind::Index {
-                                    base: Box::new(rhs.clone()),
-                                    index: Box::new(Expr {
-                                        kind: ast::ExprKind::Int {
-                                            value: rhs_bit.into(),
-                                            raw: rhs_bit.to_string(),
-                                        },
-                                        span,
-                                    }),
-                                },
-                                span,
-                            };
-                            entry.insert(b as u32, sel);
-                        }
-                    }
-                }
-            },
-            _ => {}
-        }
-    }
-    for (sig, bits) in bit_drives {
-        let width = sig_ty.get(&sig).map(|(w, _)| *w).ok_or_else(|| {
+    // 3. Seed input values (masked to their declared width).
+    let mut env = Env {
+        ints: &design.consts,
+        sig_ty: &sig_ty,
+        drivers: &design.comb,
+        memo: BTreeMap::new(),
+        in_progress: Vec::new(),
+        funcs: &design.funcs,
+    };
+    for input in &design.inputs {
+        let name = &input.name;
+        let (w, s) = (input.width.bits, input.width.signed);
+        let raw = inputs.get(name).cloned().ok_or_else(|| {
             Box::new(
                 Diag::new(
                     m.span,
-                    format!("bit-driven signal `{sig}` has no declaration"),
+                    format!("missing value for input `{name}` — pass it with --in {name}=<n>"),
                 )
-                .with_code("S0129"),
+                .with_code("S0236"),
             )
         })?;
-        let mut parts = Vec::with_capacity(width as usize);
-        for b in (0..width).rev() {
-            let e = bits.get(&b).ok_or_else(|| {
-                Box::new(
-                    Diag::new(m.span, format!("signal `{sig}` bit {b} is not driven"))
-                        .with_code("S0130"),
-                )
-            })?;
-            parts.push(e.clone());
-        }
-        let span = parts.first().map(|e| e.span).unwrap_or(m.span);
-        drivers.insert(
-            sig,
-            Expr {
-                kind: ast::ExprKind::Concat(parts),
-                span,
-            },
-        );
+        let val = match raw {
+            value::Bits::Small(b) if w <= 128 => Val::new(b, w, s),
+            value::Bits::Small(b) => Val::new_wide(value::wide_limbs_from_u128(b, w), w, s),
+            value::Bits::Wide(limbs) => Val::new_wide(limbs, w, s),
+        };
+        env.memo.insert(name.clone(), val);
     }
 
-    // 4. Seed input values (masked to their declared width).
-    let mut env = Env {
-        ints: &ints,
-        sig_ty: &sig_ty,
-        drivers: &drivers,
-        memo: BTreeMap::new(),
-        in_progress: Vec::new(),
-        funcs: &funcs,
-    };
-    for it in flat_items.iter().copied() {
-        if let ModuleItem::Port {
-            dir: Dir::In, name, ..
-        } = it
-        {
-            let (w, s) = sig_ty[&name.name];
-            let raw = inputs.get(&name.name).cloned().ok_or_else(|| {
-                Box::new(
-                    Diag::new(
-                        name.span,
-                        format!(
-                            "missing value for input `{}` — pass it with --in {}=<n>",
-                            name.name, name.name
-                        ),
-                    )
-                    .with_code("S0236"),
-                )
-            })?;
-            let val = match raw {
-                value::Bits::Small(b) if w <= 128 => Val::new(b, w, s),
-                value::Bits::Small(b) => Val::new_wide(value::wide_limbs_from_u128(b, w), w, s),
-                value::Bits::Wide(limbs) => Val::new_wide(limbs, w, s),
-            };
-            env.memo.insert(name.name.clone(), val);
-        }
-    }
-
-    // 5. Resolve each output.
+    // 4. Resolve each output.
     let mut outputs = Vec::new();
-    for (name, _, _) in &out_order {
-        let v = env.resolve(name)?;
+    for o in &design.outputs {
+        let v = env.resolve(&o.name)?;
         outputs.push(Output {
-            name: name.clone(),
+            name: o.name.clone(),
             value: v.bits_masked(),
             width: v.width,
             signed: v.signed,
         });
     }
     Ok(outputs)
+}
+
+fn declares_enum_or_bundle(file: &ast::File) -> bool {
+    file.items.iter().any(|item| match item {
+        ast::TopItem::Enum(_) | ast::TopItem::Bundle(_) => true,
+        ast::TopItem::Module(m) => m.items.iter().any(|i| matches!(i, ModuleItem::Enum(_))),
+        _ => false,
+    })
 }
 
 /// Per-evaluation state: the const environment, signal types, driver
@@ -574,6 +341,34 @@ mod tests {
     }
 
     #[test]
+    fn an_unchecked_tagged_enum_is_an_error_not_a_panic() {
+        let f = parse(
+            "enum E { A(v: bits[4]), B }\nmodule M {\n  out y: bit\n  wire s: E = E.B\n  \
+             y = s == E.B\n  y = nope\n}\n",
+        );
+        eval_outputs(
+            std::slice::from_ref(&f),
+            None,
+            &BTreeMap::new(),
+            &BTreeMap::new(),
+        )
+        .unwrap_err();
+    }
+
+    #[test]
+    fn enum_signals_and_variants_evaluate() {
+        // BUG-38 (docs/audit/bugs.md).
+        let f = parse(
+            "enum E { A, B, C }\nmodule M {\n  in f: bit\n  in p: E\n  out y: bit\n  \
+             out n: bits[2]\n  wire st: E = if f { E.B } else { p }\n  y = st == E.C\n  \
+             n = encoding(E.C)\n}\n",
+        );
+        let out = one(&f, &[("f", 0), ("p", 2)]);
+        assert_eq!(out[0].value, value::Bits::Small(1));
+        assert_eq!(out[1].value, value::Bits::Small(2));
+    }
+
+    #[test]
     fn match_pattern_referencing_an_unknown_enum_is_a_clean_err_not_a_panic() {
         // BUG-40 (docs/audit/bugs.md): same "fuzz: lex_parse_eval" class as
         // the zero-length-array test above. The parser accepts
@@ -597,11 +392,7 @@ mod tests {
             &BTreeMap::new(),
         )
         .unwrap_err();
-        assert!(
-            err.msg.contains("no `match` arm matched"),
-            "got: {}",
-            err.msg
-        );
+        assert!(err.msg.contains("unknown enum `Bogus`"), "got: {}", err.msg);
     }
 
     #[test]
