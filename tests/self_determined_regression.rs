@@ -3024,6 +3024,17 @@ const HOIST_CALL_SITES: &[HoistCallSite] = &[
             \"slice base\", requires_named_wire: true).",
     },
     HoistCallSite {
+        name: "Shifted literal beside a signed value",
+        via: "hoist_slice_base_if_needed",
+        coverage: "Position: `1 << W` beside a `signed` value \
+            (`signed_beside`), which takes a zero sign bit inside braces and \
+            needs a width there. Contexts: module bodies. Fires: \
+            `parameter_sized_verilog_matches_the_simulator` \
+            (tests/verilog_vs_sim.rs). Doesn't fire: a shift of anything but \
+            a literal, or beside an unsigned value. None branch: no `Kind` \
+            at the defaults; the wire is sized by the parameters anyway.",
+    },
+    HoistCallSite {
         name: "trunc base",
         via: "hoist_slice_base_if_needed",
         coverage: "Position: `trunc(x, N)`'s own base, rendered as an \

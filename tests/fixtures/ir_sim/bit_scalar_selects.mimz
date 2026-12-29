@@ -1,0 +1,12 @@
+// Selecting from or truncating a `bit`, which is a Verilog scalar (BUG-144).
+module BitScalarSelects {
+  in f: bit
+
+  out first: bit
+  out slice: bit
+  out cut: bit
+
+  first = f[0]
+  slice = f[0:0]
+  cut = trunc(f, 1)
+}

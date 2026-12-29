@@ -16,6 +16,13 @@ Compiler versions follow [SemVer](https://semver.org).
 
 ### Fixed
 
+- A constant expression beside a `signed` value, such as `s * (1 << 2)`, no
+  longer turns the Verilog operation unsigned (BUG-145).
+- A `const` beside a parameter-sized signal is no longer cut to the signal's
+  width in a narrower instance (BUG-143).
+- Selecting from or truncating a `bit` compiles (BUG-144).
+- `??` in a `test` block still does not work, but the error now says what to
+  write instead (BUG-140).
 - `check` rejects an array literal argument whose elements are wider than, or
   signed differently from, the parameter's element type. It used to truncate
   them silently (BUG-141).

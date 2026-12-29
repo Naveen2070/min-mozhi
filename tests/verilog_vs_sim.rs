@@ -242,3 +242,208 @@ fn verilog_matches_the_simulator_on_the_english_examples() {
     // A floor, so a change that starts skipping everything fails.
     assert!(run("examples/english") >= 40);
 }
+
+/// Widths over a module parameter are written as text in the Verilog
+/// (`emit_verilog/symbolic.rs`), a second statement of the width rules
+/// (GAP-26). Each expression here is built in a child and instantiated at
+/// several values of the parameter.
+mod parameter_widths {
+    use super::*;
+
+    /// The first is the default, where the checker's widths are taken.
+    const VALUES: &[u32] = &[4, 2, 3, 7, 12];
+    const ATOMS: &[&str] = &["a", "b", "s", "t", "c", "f", "1", "K", "M", "W"];
+    const ONE: &[&str] = &[
+        "~{x}",
+        "-{x}",
+        "^{x}",
+        "signed({x})",
+        "unsigned({x})",
+        "abs({x})",
+        "extend({x}, W + 3)",
+        "trunc({x}, W - 1)",
+        "trunc({x}, 1)",
+        "{2{{x}}}",
+        "({x})[W - 1:0]",
+        "({x})[W - 1:1]",
+        "({x})[W - 1]",
+        "({x}) << 2",
+        "({x}) >> 1",
+        "({x}) << W",
+        "({x}) << c",
+        "({x}) >> c",
+    ];
+    const TWO: &[&str] = &[
+        "({x}) + ({y})",
+        "({x}) - ({y})",
+        "({x}) * ({y})",
+        "({x}) +% ({y})",
+        "({x}) -% ({y})",
+        "({x}) *% ({y})",
+        "({x}) & ({y})",
+        "({x}) ^ ({y})",
+        "({x}) < ({y})",
+        "({x}) == ({y})",
+        "min({x}, {y})",
+        "max({x}, {y})",
+        "{{x}, {y}}",
+        "if f {{x}} else {{y}}",
+        "match c {\n    0 => {x}\n    _ => {y}\n  }",
+    ];
+
+    /// Found by a larger sample (`MIMZ_PARAM_WIDTH_N=40000`): constants
+    /// beside `signed` values (BUG-143, BUG-145).
+    const PINNED: &[&str] = &[
+        "(s) * ((1) << 2)",
+        "((1) == (K)) - (s)",
+        "max((1) < (K), s)",
+        "((W) < (1)) + (s)",
+        "max(s, (W) == (1))",
+        "-(W) *% (s)",
+        "-(W) -% (s)",
+        "(min(s, 1)) >> c",
+        "((1) << 2) << W",
+        "((1) << W) << 2",
+        "((1) << W) - (s)",
+        "((1) << W) < (M)",
+        "(M) * ((M) >> 1)",
+        "((W) == (W)) < (M)",
+        "match c {\n    0 => s\n    _ => (K) == (1)\n  }",
+        "if f {s} else {(1) < (1)}",
+    ];
+
+    fn fill(template: &str, x: &str, y: &str) -> String {
+        template
+            .replace("{x}", "\u{1}")
+            .replace("{y}", y)
+            .replace('\u{1}', x)
+    }
+
+    /// Every one-operator expression, then `sample` two-operator ones.
+    fn expressions(sample: usize) -> Vec<String> {
+        let mut flat = Vec::new();
+        for x in ATOMS {
+            flat.extend(ONE.iter().map(|t| fill(t, x, "")));
+            for y in ATOMS {
+                flat.extend(TWO.iter().map(|t| fill(t, x, y)));
+            }
+        }
+        let mut state = 0x6A61_u64;
+        let mut pick = |n: usize| {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1);
+            ((state >> 33) as usize) % n
+        };
+        let mut all = flat.clone();
+        all.extend(PINNED.iter().map(|e| e.to_string()));
+        for _ in 0..sample {
+            let x = flat[pick(flat.len())].clone();
+            let y = ATOMS[pick(ATOMS.len())];
+            all.push(match pick(3) {
+                0 => fill(ONE[pick(ONE.len())], &x, ""),
+                1 => fill(TWO[pick(TWO.len())], &x, y),
+                _ => fill(TWO[pick(TWO.len())], y, &x),
+            });
+        }
+        all
+    }
+
+    fn child(default: u32, out: &str, rhs: &str) -> String {
+        format!(
+            "module Child(W: int = {default}) {{\n  const K: int = 5\n  const M: int = -3\n  in a: bits[W]\n  \
+             in b: bits[W]\n  in s: signed[W]\n  in t: signed[W + 2]\n  in c: bits[2]\n  in f: bit\n  \
+             out y: {out}[64]\n  y = extend({rhs}, 64)\n}}\n"
+        )
+    }
+
+    fn accepted(source: &str) -> bool {
+        let Ok(tokens) = mimz_core::lexer::lex(source) else {
+            return false;
+        };
+        let Ok(file) = mimz_core::parser::parse(tokens) else {
+            return false;
+        };
+        mimz_core::checker::check(std::slice::from_ref(&file)).is_ok()
+    }
+
+    /// The child's output type, if `check` takes `rhs` at every value.
+    fn output_type(rhs: &str) -> Option<&'static str> {
+        ["bits", "signed"]
+            .into_iter()
+            .find(|out| VALUES.iter().all(|&v| accepted(&child(v, out, rhs))))
+    }
+
+    fn design(out: &str, rhs: &str) -> String {
+        let mut src = child(VALUES[0], out, rhs);
+        src += "module Top {\n";
+        for w in VALUES {
+            src += &format!(
+                "  in a{w}: bits[{w}]\n  in b{w}: bits[{w}]\n  in s{w}: signed[{w}]\n  in t{w}: signed[{}]\n  \
+                 in c{w}: bits[2]\n  in f{w}: bit\n  out y{w}: {out}[64]\n",
+                w + 2
+            );
+        }
+        for w in VALUES {
+            src += &format!(
+                "  let u{w} = Child(W: {w}) {{ a: a{w}, b: b{w}, s: s{w}, t: t{w}, c: c{w}, f: f{w} }}\n  \
+                 y{w} = u{w}.y\n"
+            );
+        }
+        src + "}\n"
+    }
+
+    #[test]
+    fn parameter_sized_verilog_matches_the_simulator() {
+        let Some(bin) = require_iverilog() else {
+            return;
+        };
+        let sample = std::env::var("MIMZ_PARAM_WIDTH_N")
+            .ok()
+            .and_then(|n| n.parse().ok())
+            .unwrap_or(300);
+        let cases: Vec<(String, &str)> = expressions(sample)
+            .into_iter()
+            .filter_map(|e| output_type(&e).map(|out| (e, out)))
+            .collect();
+        assert!(cases.len() > 300, "only {} expressions", cases.len());
+        let root = std::env::temp_dir().join(format!("mimz_pwidth_{}", std::process::id()));
+        let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
+        let failures: Vec<String> = std::thread::scope(|scope| {
+            let workers: Vec<_> = cases
+                .chunks(cases.len().div_ceil(threads))
+                .enumerate()
+                .map(|(i, chunk)| {
+                    let (bin, work) = (&bin, root.join(i.to_string()));
+                    scope.spawn(move || {
+                        std::fs::create_dir_all(&work).unwrap();
+                        let path = work.join("p.mimz");
+                        let mut failed = Vec::new();
+                        for (rhs, out) in chunk {
+                            std::fs::write(&path, design(out, rhs)).unwrap();
+                            let run = std::panic::AssertUnwindSafe(|| {
+                                compare(bin, &path, "p.mimz", &work)
+                            });
+                            if std::panic::catch_unwind(run).is_err() {
+                                failed.push(rhs.replace('\n', ";"));
+                            }
+                        }
+                        failed
+                    })
+                })
+                .collect();
+            workers
+                .into_iter()
+                .flat_map(|w| w.join().unwrap())
+                .collect()
+        });
+        std::fs::remove_dir_all(&root).ok();
+        assert!(
+            failures.is_empty(),
+            "{} of {} expressions disagree:\n{}",
+            failures.len(),
+            cases.len(),
+            failures.join("\n")
+        );
+    }
+}

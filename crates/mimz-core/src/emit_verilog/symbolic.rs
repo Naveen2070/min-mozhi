@@ -93,7 +93,7 @@ impl Emitter<'_> {
     }
 
     /// Whether `expr` is signed, looking past a width that names a parameter.
-    fn symbolic_signed(&self, expr: &Expr) -> bool {
+    pub(super) fn symbolic_signed(&self, expr: &Expr) -> bool {
         if let Some(k) = infer_kind(expr, &self.cur_decls, &self.env) {
             return k.signed;
         }
@@ -130,8 +130,7 @@ impl Emitter<'_> {
         decls.get(key).map(|k| Sym::number(k.width))
     }
 
-    /// `+ - *` of a signal and a value over parameters, or `<<` by such a
-    /// value: the parameter is in the width itself, not only in the signals'.
+    /// `+ - *` of a signal and a constant, or `<<` by a value over parameters.
     fn parameter_operand_width(
         &mut self,
         op: BinOp,
@@ -142,47 +141,79 @@ impl Emitter<'_> {
         let over_parameters =
             |e: &Expr, env: &Env| is_constant(e, decls, env) && names_a_parameter(e, env);
         if op == BinOp::Shl {
-            if !over_parameters(rhs, &self.env) {
+            if !over_parameters(rhs, &self.env) && !over_parameters(lhs, &self.env) {
                 return None;
             }
-            let value = self.sym_width(lhs, decls)?;
+            // A constant has no declared width: take its value's.
+            let value = match self.sym_width(lhs, decls) {
+                Some(value) => value,
+                None => Sym::number(consteval::eval(lhs, &self.env).ok()?.width),
+            };
             return Some(Sym {
                 text: format!("({}) + ({})", value.text, self.expr(rhs)),
                 depends: true,
             });
         }
-        if !matches!(op, BinOp::Add | BinOp::Sub | BinOp::Mul) {
+        let lossless = matches!(op, BinOp::Add | BinOp::Sub | BinOp::Mul);
+        let wraps = matches!(op, BinOp::AddWrap | BinOp::SubWrap | BinOp::MulWrap);
+        if !lossless && !wraps {
             return None;
         }
+        // A constant beside a signal is as wide as the wider of the two,
+        // whether it names a parameter or not: a signal over a parameter
+        // may be narrower than it in some instance (BUG-143).
         let (constant, signal) = match (
-            over_parameters(lhs, &self.env),
-            over_parameters(rhs, &self.env),
+            is_constant(lhs, decls, &self.env),
+            is_constant(rhs, decls, &self.env),
         ) {
-            (true, false) if !is_constant(rhs, decls, &self.env) => (lhs, rhs),
-            (false, true) if !is_constant(lhs, decls, &self.env) => (rhs, lhs),
+            (true, false) => (lhs, rhs),
+            (false, true) => (rhs, lhs),
             _ => return None,
         };
+        // A wrapping result is the signal's width, unless the constant is a
+        // negation: its carry bit can make it the wider one.
+        let negation = match &constant.kind {
+            ExprKind::Unary {
+                op: UnOp::Neg,
+                expr,
+            } => Some(expr),
+            _ => None,
+        };
+        if wraps && !(negation.is_some() && names_a_parameter(constant, &self.env)) {
+            return None;
+        }
         let signed = self.symbolic_signed(signal);
         let other = self.sym_width(signal, decls)?;
         let x = self.expr(constant);
         // `width_rules::constant_beside`, written over the parameter.
         let natural = Sym {
-            text: if signed {
+            text: if let Some(inner) = negation
+                && signed
+            {
+                format!("$clog2(({}) + 1) + 1", self.expr(inner))
+            } else if signed {
                 format!("(({x}) < 0 ? $clog2(-({x})) + 1 : $clog2(({x}) + 1) + 1)")
             } else {
                 format!("$clog2(({x}) + 1)")
             },
-            depends: true,
+            depends: names_a_parameter(constant, &self.env),
         };
+        let depends = other.depends || natural.depends;
         let sibling = other.text.clone();
         let beside = widest(vec![other, natural])?.text;
+        if wraps {
+            return Some(Sym {
+                text: beside,
+                depends,
+            });
+        }
         Some(Sym {
             text: if op == BinOp::Mul {
                 format!("({sibling}) + ({beside})")
             } else {
                 format!("({beside}) + 1")
             },
-            depends: true,
+            depends,
         })
     }
 
