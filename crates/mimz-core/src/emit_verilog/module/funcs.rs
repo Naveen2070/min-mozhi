@@ -123,6 +123,7 @@ impl Emitter<'_> {
         // BUG-28's founding divergence, reached through a sixth context.
         // `mem_elem_decl_key` and the instance-port keys stay absent: a
         // `fn` can read neither.
+        self.insert_enum_kinds(&mut fn_decls);
         for (fname, other) in &self.project.funcs {
             if let Some(k) = self.scalar_kind_in_env(&other.ret, &self.env) {
                 fn_decls.insert(crate::emit_verilog::kinds::fn_ret_decl_key(fname), k);

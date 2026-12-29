@@ -235,12 +235,32 @@ impl<'a> Emitter<'a> {
                 _ => {}
             }
         }
+        self.insert_enum_kinds(&mut decls);
         for (fname, decl) in &self.project.funcs {
             if let Some(k) = self.scalar_kind_in_env(&decl.ret, &self.env) {
                 decls.insert(fn_ret_decl_key(fname), k);
             }
         }
         decls
+    }
+
+    /// The width of every enum's values (`kinds::enum_decl_key`).
+    pub(super) fn insert_enum_kinds(&self, decls: &mut HashMap<String, crate::width_rules::Kind>) {
+        for name in self.project.enums.keys() {
+            let width = self
+                .project
+                .first_enum(name)
+                .and_then(|e| e.inferred_total_width.get());
+            if let Some(width) = width {
+                decls.insert(
+                    crate::emit_verilog::kinds::enum_decl_key(name),
+                    crate::width_rules::Kind {
+                        width,
+                        signed: false,
+                    },
+                );
+            }
+        }
     }
 
     /// The bundle-or-scalar `Port`/`Wire`/`Reg` insertion `build_decls`

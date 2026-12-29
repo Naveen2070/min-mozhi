@@ -81,6 +81,12 @@ pub(crate) fn fn_ret_decl_key(name: &str) -> String {
     format!("__mimz_fnret__{name}")
 }
 
+/// Reserved `decls` key for the width of a value of enum `name`, tag and
+/// payload together.
+pub(crate) fn enum_decl_key(name: &str) -> String {
+    format!("__mimz_enum__{name}")
+}
+
 /// mimz's own width/signedness for `expr`, computed directly from the
 /// AST, or `None` if it cannot be resolved from `decls` alone (a `fn`
 /// body's own params/`let`s, a module `parameter`, a testbench signal,
@@ -197,7 +203,7 @@ pub(crate) fn infer_kind(expr: &Expr, decls: &HashMap<String, Kind>, env: &Env) 
             // EMITTED TEXT (`a[3:0]`) even when it's a `const`/parameter
             // reference, not a bare literal — the checker's own
             // `slice_ty` already const-evaluates it that way to accept
-            // the program. `const_fold` only recognized a literal `Int`,
+            // the program. A literal-only fold missed it,
             // so a symbolic-but-constant bound fell through to `None`
             // here even though it was never actually unresolvable.
             let hi_v = slice_bound_fold(hi, env)?;
@@ -236,7 +242,11 @@ pub(crate) fn infer_kind(expr: &Expr, decls: &HashMap<String, Kind>, env: &Env) 
             // (`{inst}_{port}`), so this is a plain `decls` lookup, same as
             // an `Ident`.
             if let ExprKind::Ident(base_name) = &base.kind {
-                return decls.get(&format!("{base_name}_{}", field.name)).copied();
+                // A variant (`Enum.Variant`) is as wide as its enum.
+                return decls
+                    .get(&format!("{base_name}_{}", field.name))
+                    .or_else(|| decls.get(&enum_decl_key(base_name)))
+                    .copied();
             }
             // Array-instance output (`s[i].port`) — BUG-48
             // (`docs/audit/bugs.md`): same shape `expr.rs`'s own `Field`
@@ -269,14 +279,11 @@ pub(crate) fn infer_kind(expr: &Expr, decls: &HashMap<String, Kind>, env: &Env) 
         // does for that axis. Each arm below states WHY it is `None`,
         // the same discipline as every classified arm above.
         //
-        // None of these three is a `bits`-typed value, so none belongs in a
-        // concat/replicate/comparison/cast/slice-base position — but round-4
-        // plan Task 4 checked each's OWN reason separately rather than
-        // trusting the shared "checker forbids it" prose for all three:
+        // A bundle or array literal is not a `bits`-typed value, so neither
+        // belongs in a concat/replicate/comparison/cast/slice-base position:
         // `BundleLit`'s `Type { .. }` literal syntax is PARSER-restricted to
         // a `Wire` init/`Drive` RHS, so it cannot reach here as a
-        // sub-expression; `EnumConstruct` IS checker-rejected here
-        // specifically (E0403, BUG-31); `ArrayLit` is neither — the checker
+        // sub-expression; `ArrayLit` is not — the checker
         // currently accepts `[a,a,a][0]`, and the EMITTER (not this GATE)
         // panics rendering it (BUG-57, docs/audit/bugs.md) — this arm still
         // returns `None` correctly (this function alone cannot resolve an
@@ -284,10 +291,13 @@ pub(crate) fn infer_kind(expr: &Expr, decls: &HashMap<String, Kind>, env: &Env) 
         // a separate question this file's own module doc already commits to
         // leaving to `expr.rs`). `tests/self_determined_regression.rs`'s own
         // `expr_kind_self_determined_coverage` pins each of the three
-        // reasons individually.
+        // reasons individually. An enum constructor has the enum's width, also
+        // behind an `if`/`match` (BUG-74, BUG-103).
         ExprKind::BundleLit(_) => None,
         ExprKind::ArrayLit(_) => None,
-        ExprKind::EnumConstruct { .. } => None,
+        ExprKind::EnumConstruct { enum_name, .. } => {
+            decls.get(&enum_decl_key(&enum_name.name)).copied()
+        }
     }
 }
 
@@ -397,32 +407,11 @@ pub(super) fn names_a_parameter(e: &Expr, env: &Env) -> bool {
     }
 }
 
-/// Fold a compile-time-constant expression (a slice bound, a replication
-/// count) to its `u32` value. Slice bounds/replication counts are
-/// guaranteed compile-time constant by the checker (`slice_ty`/
-/// `replicate_ty`) before this code ever runs, so only the literal case
-/// needs handling — anything else is a structurally-impossible input at
-/// this call site.
-fn const_fold(expr: &Expr) -> Option<u32> {
-    match &expr.kind {
-        ExprKind::Int { value, .. } => Some(match value {
-            crate::bits::Bits::Small(v) => *v as u32,
-            crate::bits::Bits::Wide(limbs) => limbs.first().copied().unwrap_or(0) as u32,
-        }),
-        _ => None,
-    }
-}
-
-/// Fold a slice bound against `env` — subsumes `const_fold`'s literal-only
-/// case (a literal folds through `consteval::eval` too) and additionally
-/// resolves a `const`/module-parameter reference, the same authority the
-/// checker's own `slice_ty` already used to accept the program (BUG-48,
-/// `docs/audit/bugs.md`) — so this can never admit a width the checker
-/// rejected.
+/// Fold a slice bound or width against `env`: a literal, or a
+/// `const`/module parameter at its default, the authority the checker's own
+/// `slice_ty` uses to accept the program (BUG-48, `docs/audit/bugs.md`).
 fn slice_bound_fold(expr: &Expr, env: &Env) -> Option<u32> {
-    consteval::eval(expr, env)
-        .ok()
-        .map(|v| v.to_i128_saturating() as u32)
+    at_defaults(expr, env).map(|v| v.to_i128_saturating() as u32)
 }
 
 /// `<<`'s growth (`width_rules::shift_result`) needs to know whether the
@@ -531,7 +520,9 @@ fn infer_call(
 ) -> Option<Kind> {
     match func {
         Builtin::Extend | Builtin::Trunc => {
-            let n = const_fold(&args[1])?;
+            // A width over a parameter is taken at its default here;
+            // `symbolic.rs` writes the wire's size over the parameter.
+            let n = slice_bound_fold(&args[1], env)?;
             // A named constant has no declared `Kind`, only a value
             // (BUG-120): all this arm needs from it is its sign.
             let x = match infer_kind(&args[0], decls, env) {

@@ -124,7 +124,7 @@ fn is_whole(ty: &Type, bundles: &HashSet<String>) -> bool {
     }
 }
 
-fn declared(items: &[ModuleItem], bundles: &HashSet<String>, add: &mut dyn FnMut(&str)) {
+pub(super) fn declared(items: &[ModuleItem], bundles: &HashSet<String>, add: &mut dyn FnMut(&str)) {
     for item in items {
         match item {
             ModuleItem::Port { name, ty, .. }

@@ -1,0 +1,12 @@
+// A lossless subtraction of a `trunc` sized by an overridden parameter (BUG-113).
+module C(K: int = 2) {
+  in b: bits[8]
+  out y: bit
+  y = (b - (~trunc(b, K + 2))) < extend(b, 9)
+}
+module T {
+  in b: bits[8]
+  out y: bit
+  let c = C(K: 4) { b: b }
+  y = c.y
+}

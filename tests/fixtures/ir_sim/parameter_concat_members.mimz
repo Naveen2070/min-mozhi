@@ -1,0 +1,30 @@
+// Slices and `extend`s sized by a parameter inside a concatenation, in an
+// instance that overrides it (BUG-109, BUG-122).
+module Child(W: int = 6) {
+  const ONE: int = 1
+
+  in x: bit
+  in a: bits[W]
+
+  out rotated: bits[W]
+  out inverted: bits[W + 1]
+  out shifted: bits[W]
+
+  rotated = {a[W - 2:0], a[W - 1]}
+  inverted = {~a[W - 1:0], x}
+  shifted = ~extend(ONE, W) >> 1
+}
+
+module ParameterConcatMembers {
+  in x: bit
+  in a: bits[9]
+
+  out rotated: bits[9]
+  out inverted: bits[10]
+  out shifted: bits[9]
+
+  let c = Child(W: 9) { x: x, a: a }
+  rotated = c.rotated
+  inverted = c.inverted
+  shifted = c.shifted
+}
