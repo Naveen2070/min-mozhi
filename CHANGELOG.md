@@ -16,6 +16,9 @@ Compiler versions follow [SemVer](https://semver.org).
 
 ### Fixed
 
+- A module's enum with a payload sized by a parameter now has the right width in
+  every instance, in the simulator and the Verilog (BUG-147).
+- Two modules that each declare an enum of the same name compile (BUG-148).
 - `encoding` used above the `enum` it names no longer crashes the compiler
   (BUG-146).
 - A constant expression beside a `signed` value, such as `s * (1 << 2)`, no
