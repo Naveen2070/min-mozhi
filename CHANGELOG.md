@@ -16,6 +16,10 @@ Compiler versions follow [SemVer](https://semver.org).
 
 ### Fixed
 
+- A `signed` value bound by a `match` pattern keeps its sign (BUG-150).
+- A `signed` `>>` in an `if` or `match` branch beside a literal gives the same
+  result in the Verilog as in `mimz test` (BUG-151).
+- `unsigned()`, `signed()` and bit selects work on a `match` binding (BUG-149).
 - A module's enum with a payload sized by a parameter now has the right width in
   every instance, in the simulator and the Verilog (BUG-147).
 - Two modules that each declare an enum of the same name compile (BUG-148).
