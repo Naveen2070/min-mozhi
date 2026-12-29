@@ -16,6 +16,14 @@ Compiler versions follow [SemVer](https://semver.org).
 
 ### Fixed
 
+- `mimz eval` handles enum signals and variants (BUG-38).
+- An enum constructor or variant behind `if`/`match` compiles inside a
+  concatenation or `encoding()` (BUG-74), and a wrapping payload argument no
+  longer gives invalid Verilog (BUG-103).
+- Parameters in a slice bound or `extend`/`trunc` width inside a concatenation
+  compile (BUG-109, BUG-122).
+- A signal named like an enum constant no longer stops `mimz compile`; the
+  constant is renamed (BUG-101).
 - The emitted Verilog no longer cuts `5 + c` or `K * c` to the signal's width
   when the constant is wider (BUG-123), or treats `&a`, `|a`, `^a` and `!a` as
   wide as `a` (BUG-124). Both gave wrong values with no error.
