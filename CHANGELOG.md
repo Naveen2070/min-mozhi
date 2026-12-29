@@ -14,8 +14,22 @@ Compiler versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
+### Changed
+
+- A second `reset` that no instance uses is an error (E0305), and so is a `=`
+  drive at a runtime index (E0201). Some designs that passed `mimz check` are now
+  refused: they crossed clocks, looped, or left bits undriven (BUG-152..157).
+
 ### Fixed
 
+- The clock-crossing, combinational-loop and driver checks can no longer be
+  bypassed through a bundle field, `const if`, `sync loop`, a synchronizer
+  expression or non-default parameters (BUG-152..157).
+- A module's registers no longer turn asynchronous because a second reset is,
+  and `mimz test` clears an `async reset` without a clock edge (BUG-158, 159).
+- Bundle and `?` registers, `let { }`, and bundle literals on instance ports
+  build (BUG-160, 161, 163). A runtime index drive is refused (BUG-162).
+- A reset is no longer reported as unused (BUG-164).
 - A `signed` value bound by a `match` pattern keeps its sign (BUG-150).
 - A `signed` `>>` in an `if` or `match` branch beside a literal gives the same
   result in the Verilog as in `mimz test` (BUG-151).

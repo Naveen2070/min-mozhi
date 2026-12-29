@@ -3896,7 +3896,6 @@ bugs (BUG-152 to BUG-164), not part of this entry.
 | Hazard                                                                      | Level                          | Size            | Target |
 | --------------------------------------------------------------------------- | ------------------------------ | --------------- | ------ |
 | Clock crossing through an instance output                                   | Error                          | Medium to large | 0.5.0  |
-| More than one `reset` per module (BUG-158)                                  | Error                          | Small           | 0.5.0  |
 | Logic, not a register or input, feeding a synchroniser                      | Error                          | Small           | 0.5.0  |
 | One raw async reset released into two clocks; needs a writable `sync.reset` | Warning                        | Medium          | 0.5.0  |
 | A test that passes only because of power-on values                          | Error for ASIC, else warning   | Medium          | 0.5.0  |

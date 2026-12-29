@@ -128,8 +128,7 @@ Step 4 starts only when every point in section 7 is specified.
    the old value or the compiler can prove there is no collision.
 2. **Valid-bit timing.** With a registered read, the valid bit must be delayed
    with the data.
-3. **BUG-160 comes first.** `r <- buf[a]` into a `bits[8]?` register does not
-   build today. Reset only the register's valid flag.
+3. **Registers of `?` type** build since BUG-160. Reset only the register's valid flag.
 4. **Size.** Valid bits cost one flip-flop per cell. Set a size limit, or clear
    them one per clock after reset and report `ready`.
 5. **ROM.** `= 0` gives every cell one value, so a never-written memory is a
