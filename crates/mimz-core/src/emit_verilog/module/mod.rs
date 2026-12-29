@@ -165,6 +165,7 @@ impl<'a> Emitter<'a> {
                 default.unwrap_or_else(|| consteval::ConstVal::from_i128(0)),
             );
         }
+        self.note_enum_payloads();
         self.cover_ordinals = build_cover_ordinals(&flat);
         self.param_widths.clear();
         for item in &flat {
@@ -276,7 +277,7 @@ impl<'a> Emitter<'a> {
             })
             .collect();
         for e in &enums {
-            let text = enum_localparams(e, |e, v| self.enum_const(e, v));
+            let text = self.enum_localparams(e);
             self.out.push_str(&text);
         }
 
@@ -734,8 +735,8 @@ impl<'a> Emitter<'a> {
                 !self.declared_signal_names.contains(&constant)
                     && text.iter().any(|t| names_word(t, &constant))
             });
-            if used && e.inferred_total_width.get().is_some() {
-                inject.push_str(&enum_localparams(e, |e, v| self.enum_const(e, v)));
+            if used {
+                inject.push_str(&self.enum_localparams(e));
             }
         }
         // Insert LARGEST offset first — `fn_pos <= pre_decl_hoist_pos <=
@@ -785,36 +786,6 @@ impl<'a> Emitter<'a> {
 
 #[cfg(test)]
 mod tests;
-
-/// The `localparam` encoding lines for one enum.
-fn enum_localparams(e: &EnumDecl, names: impl Fn(&str, &str) -> String) -> String {
-    let total_w = e
-        .inferred_total_width
-        .get()
-        .expect("inferred_total_width not set — checker must run before emitter")
-        as u128;
-    let tag_w = clog2(e.variants.len()) as u128;
-    let max_payload_w = total_w - tag_w;
-    let mut out = String::new();
-    for (i, v) in e.variants.iter().enumerate() {
-        let i = i as u128;
-        let val_str = if max_payload_w == 0 {
-            // Tag-only: unchanged (plain decimal index, no width prefix).
-            format!("{i}")
-        } else {
-            // Tagged: shift tag index into MSBs, payload bits are zero.
-            let val = i << max_payload_w;
-            format!("{total_w}'h{val:x}")
-        };
-        out.push_str(&format!(
-            "    localparam [{}:0] {} = {};\n",
-            total_w - 1,
-            names(&e.name.name, &v.name.name),
-            val_str
-        ));
-    }
-    out
-}
 
 /// Whether `text` uses `word` as a whole identifier.
 fn names_word(text: &str, word: &str) -> bool {

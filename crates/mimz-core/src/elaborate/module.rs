@@ -154,10 +154,7 @@ impl<'a> Elaboration<'a> {
         // Enums visible to this module: file-scoped ones from `enum_reg` (spec/02
         // §1.5b — `enum Name { ... }` declared alongside the module, not inside
         // it) plus any declared INSIDE this module body (`ModuleItem::Enum`,
-        // still supported), the latter taking priority on a name clash. The
-        // total wire width (`inferred_total_width`) is set by the checker; falls
-        // back to `clog2(count)` for tag-only enums when the checker has not run
-        // (e.g. bare sim tests).
+        // still supported), the latter taking priority on a name clash.
         let mut enums: HashMap<String, &'a ast::EnumDecl> = enum_reg.clone();
         for it in &m.items {
             if let ModuleItem::Enum(e) = it {
@@ -238,8 +235,6 @@ impl<'a> Elaboration<'a> {
     }
 
     /// Folded width of a type — an enum type resolves to its total wire width.
-    /// Uses `inferred_total_width` when the checker has run; falls back to
-    /// `clog2(variant count)` for tag-only enums without the checker.
     ///
     /// `span` (a declaration's own `Ident.span` at every call site — `ast::Type`
     /// itself carries no span) anchors the one error this can raise directly
@@ -258,14 +253,7 @@ impl<'a> Elaboration<'a> {
                         .with_code("S0122"),
                 )
             })?;
-            // note: fallback only correct for tag-only enums (max_payload_w=0)
-            let bits = e.inferred_total_width.get().unwrap_or_else(|| {
-                debug_assert!(
-                    e.variants.iter().all(|v| v.fields.is_empty()),
-                    "tagged enum without checker run — fallback width is wrong"
-                );
-                clog2(e.variants.len())
-            });
+            let bits = enum_total(e, ints);
             Ok(Width {
                 bits,
                 signed: false,

@@ -158,6 +158,9 @@ exactly `limb_count(w)` limbs). Not a general-purpose bignum library -
 only the handful of operations the evaluator actually needs (no division;
 the language has none).
 
+**`enum_layout.rs`** holds the one rule for an enum's on-wire layout: the tag
+above the widest payload, asked with the parameter values in use.
+
 **`width_rules.rs`** holds `MAX_WIDTH` (1,000,000 - the ceiling every pass
 enforces) and `Kind` (width + signedness), plus the width/signedness
 inference rules themselves (`shift_result` and friends). The checker's

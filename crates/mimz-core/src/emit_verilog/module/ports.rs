@@ -91,11 +91,11 @@ impl<'a> Emitter<'a> {
             }
             Type::Named(id) => {
                 if let Some(e) = self.resolve_enum(id) {
-                    let w = e
-                        .inferred_total_width
-                        .get()
-                        .expect("inferred_total_width not set — checker must run before emitter");
-                    format!("[{}:0] ", w - 1)
+                    if self.enum_is_parametric(e) {
+                        format!("[({})-1:0] ", self.enum_total_text(e))
+                    } else {
+                        format!("[{}:0] ", self.enum_total(e) - 1)
+                    }
                 } else if self.project.resolve_bundle(id).is_some() {
                     // BUG-10 (docs/audit/bugs.md): a bare bundle name reaches
                     // here ONLY via a `fn` return type — module ports/wires
@@ -247,11 +247,7 @@ impl<'a> Emitter<'a> {
     /// The width of every enum's values (`kinds::enum_decl_key`).
     pub(super) fn insert_enum_kinds(&self, decls: &mut HashMap<String, crate::width_rules::Kind>) {
         for name in self.project.enums.keys() {
-            let width = self
-                .project
-                .first_enum(name)
-                .and_then(|e| e.inferred_total_width.get());
-            if let Some(width) = width {
+            if let Some(width) = self.enum_in_scope(name).map(|e| self.enum_total(e)) {
                 decls.insert(
                     crate::emit_verilog::kinds::enum_decl_key(name),
                     crate::width_rules::Kind {
@@ -493,7 +489,7 @@ impl<'a> Emitter<'a> {
     /// below then misreads as "not an enum, must be a nested bundle" and
     /// panics. Checking `self.cur_module_enums` first resolves the
     /// reference correctly before that ambiguity table is ever consulted.
-    fn resolve_enum(&self, id: &QualIdent) -> Option<&'a EnumDecl> {
+    pub(in crate::emit_verilog) fn resolve_enum(&self, id: &QualIdent) -> Option<&'a EnumDecl> {
         self.cur_module_enums
             .get(&id.name.name)
             .copied()
@@ -530,7 +526,7 @@ impl<'a> Emitter<'a> {
             Type::Named(id) => {
                 let en = self.resolve_enum(id)?;
                 Some(Kind {
-                    width: en.inferred_total_width.get()?,
+                    width: self.enum_total(en),
                     signed: false,
                 })
             }
@@ -563,9 +559,7 @@ impl<'a> Emitter<'a> {
             Type::Named(id) => {
                 if let Some(en) = self.resolve_enum(id) {
                     Some(Kind {
-                        width: en.inferred_total_width.get().expect(
-                            "inferred_total_width not set — checker must run before emitter",
-                        ),
+                        width: self.enum_total(en),
                         signed: false,
                     })
                 } else {
@@ -738,7 +732,12 @@ impl<'a> Emitter<'a> {
         name
     }
 
-    fn push_hoisted_decl(&mut self, ty: &str, name: &str, rendered_text: &str) {
+    pub(in crate::emit_verilog) fn push_hoisted_decl(
+        &mut self,
+        ty: &str,
+        name: &str,
+        rendered_text: &str,
+    ) {
         let buf = if self.in_pre_decl_render {
             &mut self.pre_decl_hoisted_decls
         } else {

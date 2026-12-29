@@ -352,7 +352,7 @@ pub(crate) fn is_constant(expr: &Expr, decls: &HashMap<String, Kind>, env: &Env)
 /// The value of constant `expr` with each module parameter at its default.
 /// Only for sizing: a width that depends on a parameter is also written over
 /// it (`symbolic.rs`).
-fn at_defaults(expr: &Expr, env: &Env) -> Option<consteval::ConstVal> {
+pub(super) fn at_defaults(expr: &Expr, env: &Env) -> Option<consteval::ConstVal> {
     if !names_a_parameter(expr, env) {
         return consteval::eval(expr, env).ok();
     }

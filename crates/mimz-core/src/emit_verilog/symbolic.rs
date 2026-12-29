@@ -50,6 +50,15 @@ impl Emitter<'_> {
     /// Record the width of signal `name`, declared with type `ty`, if it
     /// names a parameter.
     pub(super) fn note_param_width(&mut self, name: &str, ty: &Type, subst: &HashMap<&str, &Expr>) {
+        if let Type::Named(id) = ty {
+            if let Some(en) = self.resolve_enum(id)
+                && self.enum_is_parametric(en)
+            {
+                let text = self.enum_total_text(en);
+                self.param_widths.insert(name.to_string(), text);
+            }
+            return;
+        }
         let (Type::Bits(e) | Type::Signed(e)) = ty else {
             return;
         };
@@ -62,6 +71,19 @@ impl Emitter<'_> {
             let text = self.expr(&width);
             self.param_widths.insert(name.to_string(), text);
         }
+    }
+
+    /// A wire of a payload field's width holding `text`, the field's width
+    /// being over the parameters.
+    pub(super) fn hoist_field(&mut self, ty: &Type, text: String) -> String {
+        let (Type::Bits(w) | Type::Signed(w)) = ty else {
+            return text;
+        };
+        let width = self.expr(w);
+        self.hoist_counter += 1;
+        let name = format!("__mimz_sub_{}", self.hoist_counter);
+        self.push_hoisted_decl(&format!("[({width})-1:0]"), &name, &text);
+        name
     }
 
     /// The range of a temporary wire holding `expr`, `width` bits at the

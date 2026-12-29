@@ -446,4 +446,52 @@ mod parameter_widths {
             failures.join("\n")
         );
     }
+
+    /// Two widths of one enum in one design (BUG-147): construction with
+    /// signals and literals, `match` bindings, `encoding`, and a register.
+    const ENUMS: &str = "module M(W: int = 4) {\n  \
+        enum P { X(v: bits[W]), Y(s: signed[W + 1], f: bit), Z }\n  \
+        clock clk\n  reset rst\n  in a: bits[W]\n  in s: signed[W + 1]\n  in sel: bits[2]\n  \
+        out enc: bits[2 * W + 8]\n  out lit: bits[2 * W + 8]\n  out back: bits[W]\n  \
+        out sb: signed[W + 1]\n  out held: bits[2 * W + 8]\n  \
+        wire p: P = match sel {\n    0 => P.X(a)\n    1 => P.Y(s, 1)\n    \
+        2 => P.Y(-3, 0)\n    _ => P.Z\n  }\n  wire q: P = P.X(5)\n  reg r: P = P.Z\n  \
+        on rise(clk) {\n    r <- p\n  }\n  \
+        enc = extend(encoding(p), 2 * W + 8)\n  lit = extend(encoding(q), 2 * W + 8)\n  \
+        held = extend(encoding(r), 2 * W + 8)\n  \
+        sb = match p {\n    P.Y(t, f) => t\n    _ => 0\n  }\n  \
+        back = match p {\n    P.X(v) => v\n    P.Y(t, f) => if f { a } else { 0 }\n    \
+        _ => 0\n  }\n}\n";
+
+    #[test]
+    fn parameter_sized_enums_match_the_simulator() {
+        let Some(bin) = require_iverilog() else {
+            return;
+        };
+        let mut src =
+            format!("{ENUMS}module Top {{\n  clock clk\n  reset rst\n  in sel: bits[2]\n");
+        let mut body = String::new();
+        for w in [4_u32, 3, 9] {
+            let out = 2 * w + 8;
+            src += &format!(
+                "  in a{w}: bits[{w}]\n  in s{w}: signed[{}]\n  out enc{w}: bits[{out}]\n  \
+                 out lit{w}: bits[{out}]\n  out back{w}: bits[{w}]\n  \
+                 out sb{w}: signed[{}]\n  out held{w}: bits[{out}]\n",
+                w + 1,
+                w + 1
+            );
+            body += &format!(
+                "  let u{w} = M(W: {w}) {{ clk: clk, rst: rst, a: a{w}, s: s{w}, sel: sel }}\n"
+            );
+            for port in ["enc", "lit", "back", "sb", "held"] {
+                body += &format!("  {port}{w} = u{w}.{port}\n");
+            }
+        }
+        let work = std::env::temp_dir().join(format!("mimz_penum_{}", std::process::id()));
+        std::fs::create_dir_all(&work).unwrap();
+        let path = work.join("p.mimz");
+        std::fs::write(&path, format!("{src}{body}}}\n")).unwrap();
+        compare(&bin, &path, "p.mimz", &work);
+        std::fs::remove_dir_all(&work).ok();
+    }
 }

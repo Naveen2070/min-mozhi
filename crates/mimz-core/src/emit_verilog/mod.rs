@@ -31,6 +31,7 @@
 //! (private), run over every module's own assembled text right after
 //! `Emitter::module` (private) returns.
 
+mod enum_widths;
 mod expr;
 mod kinds;
 #[cfg(test)]
