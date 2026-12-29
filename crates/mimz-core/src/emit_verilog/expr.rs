@@ -4,6 +4,7 @@
 //! instance arguments when rendering child port widths.
 
 use super::*;
+use std::borrow::Cow;
 
 /// Array-typed names in scope while rendering ONE `fn` body: maps a param
 /// or `let`-bound name to `(element_width_string, length)`, so an `Ident`,
@@ -219,6 +220,111 @@ impl Emitter<'_> {
             } => Some(text.to_string()),
             _ => None,
         }
+    }
+
+    /// `operand` as a literal, if it is a constant expression beside a
+    /// `signed` value. Written out, `3 < 5` or `1 << 2` is unsigned Verilog,
+    /// which makes the whole operation unsigned; a plain literal is signed
+    /// (BUG-145).
+    fn folded_beside<'e>(&self, operand: &'e Expr, sibling: &Expr) -> Cow<'e, Expr> {
+        use crate::emit_verilog::kinds::{is_constant, names_a_parameter};
+        let decls = &self.cur_decls;
+        if matches!(operand.kind, ExprKind::Int { .. })
+            || !is_constant(operand, decls, &self.env)
+            || names_a_parameter(operand, &self.env)
+            || !self.reads_signed(sibling)
+        {
+            return Cow::Borrowed(operand);
+        }
+        let Ok(value) = consteval::eval(operand, &self.env) else {
+            return Cow::Borrowed(operand);
+        };
+        let value = value.to_i128_saturating();
+        let span = operand.span;
+        let magnitude = value.unsigned_abs();
+        let literal = Expr {
+            kind: ExprKind::Int {
+                value: magnitude.into(),
+                raw: magnitude.to_string(),
+            },
+            span,
+        };
+        Cow::Owned(if value < 0 {
+            Expr {
+                kind: ExprKind::Unary {
+                    op: UnOp::Neg,
+                    expr: Box::new(literal),
+                },
+                span,
+            }
+        } else {
+            literal
+        })
+    }
+
+    /// `text`, marked signed where `operand` is a constant over parameters
+    /// beside a `signed` value: it has no number to write as a literal. A
+    /// value that cannot be negative takes a zero sign bit; anything else is
+    /// marked only where the result is `cut` to the signal's width.
+    fn signed_beside(&mut self, operand: &Expr, sibling: &Expr, text: String, cut: bool) -> String {
+        use crate::emit_verilog::kinds::{is_constant, names_a_parameter};
+        let decls = Rc::clone(&self.cur_decls);
+        let decls = &*decls;
+        if !is_constant(operand, decls, &self.env)
+            || !names_a_parameter(operand, &self.env)
+            || !self.reads_signed(sibling)
+        {
+            return text;
+        }
+        // Never negative: a yes/no result, or a shifted literal.
+        let unsigned = match &operand.kind {
+            ExprKind::Binary {
+                op: BinOp::Shl,
+                lhs,
+                ..
+            } => matches!(lhs.kind, ExprKind::Int { .. }),
+            ExprKind::Binary { op, .. } => matches!(
+                op,
+                BinOp::Eq
+                    | BinOp::Ne
+                    | BinOp::Lt
+                    | BinOp::Le
+                    | BinOp::Gt
+                    | BinOp::Ge
+                    | BinOp::LogicAnd
+                    | BinOp::LogicOr
+            ),
+            ExprKind::Unary { op, .. } => !matches!(op, UnOp::Neg | UnOp::BitNot),
+            _ => false,
+        };
+        if unsigned {
+            // `1 << W` has no width inside braces until a wire gives it one.
+            let text = match &operand.kind {
+                ExprKind::Binary { op: BinOp::Shl, .. } => {
+                    let width =
+                        crate::emit_verilog::kinds::infer_kind(operand, &self.cur_decls, &self.env)
+                            .map_or(32, |k| k.width);
+                    self.hoist_slice_base_if_needed(text, width, false, operand)
+                }
+                _ => text,
+            };
+            format!("$signed({{1'b0, {text}}})")
+        } else if cut && !matches!(operand.kind, ExprKind::Ident(_) | ExprKind::Int { .. }) {
+            format!("$signed({text})")
+        } else {
+            text
+        }
+    }
+
+    /// Whether `expr` is signed: a signal's type, or a negative constant.
+    fn reads_signed(&self, expr: &Expr) -> bool {
+        self.symbolic_signed(expr) || consteval::eval(expr, &self.env).is_ok_and(|v| v.signed)
+    }
+
+    /// `expr`'s signedness, if it is one bit whatever the parameters are.
+    fn one_bit(&mut self, expr: &Expr) -> Option<bool> {
+        let k = crate::emit_verilog::kinds::infer_kind(expr, &self.cur_decls, &self.env)?;
+        (k.width == 1 && self.param_width(expr).is_none()).then_some(k.signed)
     }
 
     /// Try to resolve an expression to a constant integer value, seeing
@@ -547,7 +653,18 @@ impl Emitter<'_> {
         // check would spuriously over-hoist (confirmed: broke two
         // showcase goldens before this was scoped down to here).
         if !allow_shift
-            && matches!(child.kind, ExprKind::IfExpr { .. } | ExprKind::Match { .. })
+            // `min`/`max` are ternaries too: beside an unsized literal they
+            // would be computed in 32 bits, and `>>` would then bring the
+            // sign bits down (BUG-145).
+            && matches!(
+                child.kind,
+                ExprKind::IfExpr { .. }
+                    | ExprKind::Match { .. }
+                    | ExprKind::Call {
+                        func: Builtin::Min | Builtin::Max,
+                        ..
+                    }
+            )
             && let Some(kind) = crate::emit_verilog::kinds::infer_kind(child, &decls, &self.env)
         {
             return self.hoist_slice_base_if_needed(text, kind.width, kind.signed, child);
@@ -580,6 +697,8 @@ impl Emitter<'_> {
                 self.expr_subst(els, subst, arrays)
             };
         }
+        let (folded_t, folded_f) = (self.folded_beside(then, els), self.folded_beside(els, then));
+        let (then, els) = (folded_t.as_ref(), folded_f.as_ref());
         let decls = Rc::clone(&self.cur_decls);
         let c = self.expr_subst(cond, subst, arrays);
         // `allow_shift` (BUG-24's fix, BUG-55's correction): `eval_ctx`'s
@@ -593,6 +712,8 @@ impl Emitter<'_> {
         let t = self.hoist_width_effect_operand(then, t, &decls, allow_shift);
         let f = self.expr_subst(els, subst, arrays);
         let f = self.hoist_width_effect_operand(els, f, &decls, allow_shift);
+        let t = self.signed_beside(then, els, t, false);
+        let f = self.signed_beside(els, then, f, false);
         format!("(({c}) ? ({t}) : ({f}))")
     }
 
@@ -645,13 +766,26 @@ impl Emitter<'_> {
                 arm_subst.insert(name.as_str(), expr);
             }
 
-            let v = self.expr_subst(&arm.value, &arm_subst, arrays);
+            // Any arm that is not a constant says how the others read.
+            let sibling = arms
+                .iter()
+                .map(|a| &a.value)
+                .find(|v| !crate::emit_verilog::kinds::is_constant(v, &self.cur_decls, &self.env));
+            let value = match sibling {
+                Some(sibling) => self.folded_beside(&arm.value, sibling),
+                None => Cow::Borrowed(&arm.value),
+            };
+            let v = self.expr_subst(&value, &arm_subst, arrays);
             let decls = Rc::clone(&self.cur_decls);
             // `allow_shift` — same reason as `IfExpr` above: `eval_ctx`'s
             // `Match` arm propagates the SAME `expected_width` into
             // `arm.value`, so a shift arm here is self-determined exactly
             // when the `match` itself is (BUG-55).
-            let v = self.hoist_width_effect_operand(&arm.value, v, &decls, allow_shift);
+            let v = self.hoist_width_effect_operand(&value, v, &decls, allow_shift);
+            let v = match sibling {
+                Some(sibling) => self.signed_beside(&value, sibling, v, false),
+                None => v,
+            };
             let is_last = arm_idx == arms.len() - 1;
             let is_wild = arm.patterns.iter().any(|p| matches!(p, Pattern::Wildcard));
             if is_last || is_wild {
@@ -975,6 +1109,9 @@ impl Emitter<'_> {
                 format!("({valid} ? {data} : {fallback})")
             }
             ExprKind::Binary { op, lhs, rhs } => {
+                let (folded_l, folded_r) =
+                    (self.folded_beside(lhs, rhs), self.folded_beside(rhs, lhs));
+                let (lhs, rhs) = (folded_l.as_ref(), folded_r.as_ref());
                 // Hoist BOTH operands, but ONLY for a comparison — those
                 // are the one family whose operands the Verilog LRM
                 // itself always treats as self-determined regardless of
@@ -1086,6 +1223,19 @@ impl Emitter<'_> {
                 let decls = Rc::clone(&self.cur_decls);
                 let l = self.size_constant_operand(*op, lhs, l, rhs, &decls);
                 let r = self.size_constant_operand(*op, rhs, r, lhs, &decls);
+                // Wrapping and bitwise results are cut to the signal's width,
+                // so the operand's bits are all that matter.
+                let cut = matches!(
+                    op,
+                    BinOp::AddWrap
+                        | BinOp::SubWrap
+                        | BinOp::MulWrap
+                        | BinOp::BitAnd
+                        | BinOp::BitOr
+                        | BinOp::BitXor
+                );
+                let l = self.signed_beside(lhs, rhs, l, cut);
+                let r = self.signed_beside(rhs, lhs, r, cut);
                 // Wrapping ops: hoisted above (BUG-23) whenever they are
                 // a direct operand of another operator; a bare top-level
                 // `y = a -% b` needs no hoist — the assignment target's
@@ -1233,7 +1383,11 @@ impl Emitter<'_> {
                     None => self.hoist_unresolved(base, "bit-select base", b, true),
                 };
                 let i = self.full_index(index, subst, arrays);
-                self.guard_read(base, index, &b, i)
+                let out = self.guard_read(base, index, &b, i.clone());
+                match self.one_bit(base) {
+                    Some(signed) => out.replace(&format!("{b}[{i}]"), &scalar_bit(&b, signed)),
+                    None => out,
+                }
             }
             ExprKind::Slice { base, hi, lo } => {
                 // BUG-20: Verilog's part-select (`x[hi:lo]`) grammar only
@@ -1254,6 +1408,9 @@ impl Emitter<'_> {
                     Some(k) => self.hoist_slice_base_if_needed(b, k.width, false, base),
                     None => self.hoist_unresolved(base, "slice base", b, true),
                 };
+                if let Some(signed) = self.one_bit(base) {
+                    return scalar_bit(&b, signed);
+                }
                 let h = self.index_expr(hi, subst, arrays);
                 let l = self.index_expr(lo, subst, arrays);
                 format!("{b}[{h}:{l}]")
@@ -1593,7 +1750,12 @@ impl Emitter<'_> {
                         None => self.hoist_unresolved(&args[0], "trunc base", x, true),
                     };
                     let n = self.expr_subst(&args[1], subst, arrays);
-                    let sel = format!("{x}[({n})-1:0]");
+                    // A one-bit value is its own low bit, and a `bit` signal
+                    // is a scalar, which takes no select (BUG-144).
+                    let sel = match self.one_bit(&args[0]) {
+                        Some(_) => x,
+                        None => format!("{x}[({n})-1:0]"),
+                    };
                     // BUG-44 (docs/audit/bugs.md): `trunc` KEEPS its operand's
                     // signedness — the checker (`widths/ops/builtins.rs`:
                     // `Ty::Signed(_) => Ty::Signed(n)`), the simulator
@@ -1625,13 +1787,21 @@ impl Emitter<'_> {
                     }
                 }
                 Builtin::Min => {
-                    let a = self.render_shift_ctx_operand(&args[0], subst, arrays, true);
-                    let b = self.render_shift_ctx_operand(&args[1], subst, arrays, true);
+                    let x = self.folded_beside(&args[0], &args[1]);
+                    let y = self.folded_beside(&args[1], &args[0]);
+                    let a = self.render_shift_ctx_operand(&x, subst, arrays, true);
+                    let b = self.render_shift_ctx_operand(&y, subst, arrays, true);
+                    let a = self.signed_beside(&args[0], &args[1], a, false);
+                    let b = self.signed_beside(&args[1], &args[0], b, false);
                     format!("(({a} < {b}) ? ({a}) : ({b}))")
                 }
                 Builtin::Max => {
-                    let a = self.render_shift_ctx_operand(&args[0], subst, arrays, true);
-                    let b = self.render_shift_ctx_operand(&args[1], subst, arrays, true);
+                    let x = self.folded_beside(&args[0], &args[1]);
+                    let y = self.folded_beside(&args[1], &args[0]);
+                    let a = self.render_shift_ctx_operand(&x, subst, arrays, true);
+                    let b = self.render_shift_ctx_operand(&y, subst, arrays, true);
+                    let a = self.signed_beside(&args[0], &args[1], a, false);
+                    let b = self.signed_beside(&args[1], &args[0], b, false);
                     format!("(({a} < {b}) ? ({b}) : ({a}))")
                 }
                 // Result is `signed[N+1]`; the assignment context sign-extends
@@ -1950,6 +2120,16 @@ impl Emitter<'_> {
             return out;
         }
         vec![]
+    }
+}
+
+/// Bit 0 of the one-bit value `b`, read without a select: a `bit` signal is a
+/// Verilog scalar. A select is unsigned whatever its base is.
+fn scalar_bit(b: &str, signed: bool) -> String {
+    if signed {
+        format!("$unsigned({b})")
+    } else {
+        b.to_string()
     }
 }
 
