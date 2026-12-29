@@ -60,6 +60,22 @@ const ONE: &[&str] = &[
     "({x})[1]",
 ];
 
+/// `if`/`match` over constants, nested in an arm. The sample above found these
+/// and can lose them again when its shapes change.
+const PINNED: &[&str] = &[
+    "if f {(if f {K} else {P})} else {s}",
+    "if f {(if f {0} else {1})} else {b}",
+    "if f {(if f {P} else {0})} else {a}",
+    "if f {s} else {(if f {0} else {K})}",
+    "if f {a} else {(match c {\n    0 => 1\n    _ => 9\n  })}",
+    "match c {\n    0 => (if f {0} else {K})\n    _ => a\n  }",
+    "match c {\n    0 => (match c {\n    0 => 0\n    _ => 1\n  })\n    _ => t\n  }",
+    "match c {\n    0 => (if f {M} else {0})\n    1 => (if f {P} else {1})\n    _ => s\n  }",
+    "~(if f {(if f {0} else {1})} else {b})",
+    "{if f {(if f {P} else {0})} else {a}, c}",
+    "if f {(if f {0} else {K})} else {(if f {1} else {P})}",
+];
+
 fn two(template: &str, x: &str, y: &str) -> String {
     // `{{x}, {y}}` is a literal brace around each operand.
     template
@@ -225,6 +241,7 @@ fn expressions() -> Vec<String> {
         ((state >> 33) as usize) % n
     };
     let mut all = depth1.clone();
+    all.extend(PINNED.iter().map(|e| e.to_string()));
     for _ in 0..6000 {
         let x = format!("({})", depth1[pick(depth1.len())]);
         let y = ATOMS[pick(ATOMS.len())];

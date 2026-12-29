@@ -257,31 +257,8 @@ pub(crate) fn infer_kind(expr: &Expr, decls: &HashMap<String, Kind>, env: &Env) 
             }
             None
         }
-        ExprKind::IfExpr { then, els, .. } => {
-            // Either branch — the checker guarantees both arms the same
-            // `Ty`, so whichever one resolves is `expr`'s own Kind too.
-            // A constant branch has no width of its own, so ask it last.
-            let (first, second) = if is_constant(then, decls, env) {
-                (els, then)
-            } else {
-                (then, els)
-            };
-            infer_kind(first, decls, env).or_else(|| infer_kind(second, decls, env))
-        }
-        ExprKind::Match { arms, .. } => {
-            // Same reasoning as `IfExpr`: the checker guarantees every arm
-            // the same `Ty`, so the first arm that resolves is enough.
-            let constant: Vec<bool> = arms
-                .iter()
-                .map(|a| is_constant(&a.value, decls, env))
-                .collect();
-            let sized = arms.iter().zip(&constant).filter(|(_, c)| !**c);
-            let unsized_ = arms.iter().zip(&constant).filter(|(_, c)| **c);
-            sized
-                .chain(unsized_)
-                .map(|(a, _)| a)
-                .find_map(|a| infer_kind(&a.value, decls, env))
-        }
+        ExprKind::IfExpr { then, els, .. } => branches_kind([&**then, &**els], decls, env),
+        ExprKind::Match { arms, .. } => branches_kind(arms.iter().map(|a| &a.value), decls, env),
         // GAP-13 (`docs/audit/gaps.md`): this match used to end `_ =>
         // None`, the exact surface BUG-48 fell through twice and BUG-50
         // (a wrong-not-missing `Kind` for `Replicate`, found building
@@ -312,6 +289,21 @@ pub(crate) fn infer_kind(expr: &Expr, decls: &HashMap<String, Kind>, env: &Env) 
         ExprKind::ArrayLit(_) => None,
         ExprKind::EnumConstruct { .. } => None,
     }
+}
+
+/// The `Kind` of an `if`/`match` with these branches
+/// ([`crate::width_rules::branches_result`]). A branch whose `Kind` is not
+/// known here is left out: the checker guarantees the others agree with it.
+fn branches_kind<'e>(
+    branches: impl IntoIterator<Item = &'e Expr>,
+    decls: &HashMap<String, Kind>,
+    env: &Env,
+) -> Option<Kind> {
+    let named = |name: &str| !decls.contains_key(name) && env.contains_key(name);
+    crate::width_rules::branches_result(branches.into_iter().filter_map(|e| {
+        let adapts = crate::width_rules::adapts(e, &named);
+        infer_kind(e, decls, env).map(|k| (k, adapts))
+    }))
 }
 
 /// The minimal bit width needed to represent `value` as an unsigned
