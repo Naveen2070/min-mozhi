@@ -17,6 +17,19 @@ pub fn needs_noabc() -> bool {
     cfg!(windows)
 }
 
+/// Whether `yosys -V` names a release before 0.69. Those fold a signed
+/// comparison of 4 bits or fewer against a negative constant wrongly in
+/// `synth_ice40` (BUG-138). An unreadable version is not reported as old.
+pub fn is_old_yosys(version_line: &str) -> bool {
+    let number = version_line
+        .strip_prefix("Yosys ")
+        .and_then(|rest| rest.split_whitespace().next());
+    let mut parts = number.unwrap_or("").split(['.', '+']);
+    let major = parts.next().and_then(|p| p.parse::<u32>().ok());
+    let minor = parts.next().and_then(|p| p.parse::<u32>().ok());
+    matches!((major, minor), (Some(0), Some(minor)) if minor < 69)
+}
+
 fn exe(dir: &Path, tool: &str) -> PathBuf {
     dir.join(format!("{tool}{}", std::env::consts::EXE_SUFFIX))
 }
@@ -133,6 +146,15 @@ mod tests {
         assert_eq!(first, vec![root.join("bin"), root.join("lib")]);
         assert_eq!(env("YOSYSHQ_ROOT"), Some(root.clone().into_os_string()));
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_yosys_before_0_69_is_old() {
+        assert!(is_old_yosys("Yosys 0.33 (git sha1 2584903a060)"));
+        assert!(is_old_yosys("Yosys 0.68+12 (git sha1 0)"));
+        assert!(!is_old_yosys("Yosys 0.69 (git sha1 0)"));
+        assert!(!is_old_yosys("Yosys 0.72 (git sha1 fef57373c, Release)"));
+        assert!(!is_old_yosys("something else"));
     }
 
     #[test]

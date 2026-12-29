@@ -51,6 +51,11 @@ CI pins the suite release (`synth` job in `.github/workflows/ci.yml`,
 currently 2026-10-01); bump that date deliberately, since a new Yosys can
 change results.
 
+- **Use Yosys 0.69 or newer.** Older releases, including the 0.33 that some
+  distributions package, synthesize a signed comparison of 4 bits or fewer
+  against a negative value wrongly in `synth_ice40`: `s < -1` on a `signed[4]`
+  gives wrong hardware with no error. The same holds when the Verilog from
+  `mimz compile` is synthesized with them. `mimz build` warns (BUG-138).
 - **Linux / macOS:** unpack, then `source <suite>/environment`. Everything works
   as documented, including the default `synth_ice40` flow. CI uses Linux.
 - **Windows - known Yosys bug: use `synth_ice40 -noabc`.** On Windows builds the

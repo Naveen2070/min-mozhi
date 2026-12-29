@@ -352,6 +352,15 @@ fn wider_of(taken: &Val, a: &Val, b: &Val) -> Val {
     }
 }
 
+/// The width of `abs(v)`, by `width_rules::builtin_result`.
+fn abs_width(v: &Val) -> u32 {
+    let x = crate::width_rules::Kind {
+        width: v.width,
+        signed: v.signed,
+    };
+    crate::width_rules::builtin_result(Builtin::Abs, x, None).map_or(v.width, |k| k.width)
+}
+
 pub(super) fn call<R: Resolver>(r: &mut R, func: Builtin, args: &[Expr]) -> Result<Val, Box<Diag>> {
     match func {
         Builtin::Extend => {
@@ -434,13 +443,15 @@ pub(super) fn call<R: Resolver>(r: &mut R, func: Builtin, args: &[Expr]) -> Resu
             // signed magnitude into width+1 (room for abs(MIN))
             if !v.is_wide() {
                 let m = v.as_i128().unsigned_abs();
-                Ok(Val::new(m & mask(v.width + 1), v.width + 1, true))
+                let w = abs_width(&v);
+                Ok(Val::new(m & mask(w), w, true))
             } else {
-                let extended = wide::extend(&v.to_limbs(), v.width, v.width + 1, v.signed);
-                let negated = wide::neg(&extended, v.width + 1);
+                let w = abs_width(&v);
+                let extended = wide::extend(&v.to_limbs(), v.width, w, v.signed);
+                let negated = wide::neg(&extended, w);
                 let is_negative = v.signed && wide::bit_at(&v.to_limbs(), v.width - 1);
                 let magnitude = if is_negative { negated } else { extended };
-                Ok(Val::new_wide(magnitude, v.width + 1, true))
+                Ok(Val::new_wide(magnitude, w, true))
             }
         }
         Builtin::Nand => {

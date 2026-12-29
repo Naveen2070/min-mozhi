@@ -1099,7 +1099,13 @@ impl<'a> LowerCtx<'a> {
                             // accepts a `Signed` argument here, so `a.signed`
                             // is always true in practice; the `else` branch
                             // is defensive, mirroring `UnOp::Neg`'s formula.
-                            let neg_width = if a.signed { a.width() + 1 } else { a.width() };
+                            let x = crate::width_rules::Kind {
+                                width: a.width(),
+                                signed: a.signed,
+                            };
+                            let neg_width =
+                                crate::width_rules::builtin_result(Builtin::Abs, x, None)
+                                    .map_or(a.width(), |k| k.width);
                             let neg = self.push_unary_cell(
                                 module,
                                 CellKind::Neg,

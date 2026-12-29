@@ -9,6 +9,7 @@ pin files, the OSS CAD Suite toolchain, and the Yosys/nextpnr/icepack flow
 | Test                                                                           | Locks in                                                                                                              |
 | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
 | `icebreaker_is_up5k_sg48_at_12_mhz`                                            | the iCEBreaker preset: `up5k`, `sg48`, 12 MHz, `clk` on pin 35; `names()` lists it                                    |
+| `a_yosys_before_0_69_is_old`                                                   | `yosys -V` lines: 0.33 and 0.68 are warned about, 0.69 and later are not (BUG-138)                                    |
 | `an_unknown_board_is_none`                                                     | an unknown board name is `None`, never a default                                                                      |
 | `parse_pcf_reads_set_io_lines_and_skips_comments`                              | `set_io` lines parse; `#` comments, blank lines and `-nowarn` flags are skipped                                       |
 | `a_malformed_pcf_line_is_an_error`                                             | a short `set_io` line is `BadLine` with its 1-based line number                                                       |

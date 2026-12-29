@@ -22,8 +22,9 @@ this page is the human ledger).
 > (2026-07-10 - 2026-07-11) after the workspace split landed; fixed by
 > adding `--workspace` to its clippy/test/doc/build steps.
 
-**1791 tests** as of 2026-12-28 (`cargo test --workspace`; the count is
+**1792 tests** as of 2026-12-28 (`cargo test --workspace`; the count is
 re-derived from source by `tests/docs_sync.rs`, so this page must track it —
++1 from BUG-138: the Yosys version check in `src/build/toolchain.rs`. Previously at 1791:
 +1 from GAP-1 stage 0: the width agreement test in `mimz-core`. Previously at 1790:
 +1 from closing GAP-20: `tests/differential_fuzz.rs`. Previously at 1789:
 +1 from BUG-120: `emit_verilog/tests/consts_and_translit.rs`. Previously at 1788:
@@ -462,7 +463,7 @@ against a bare bundle-typed `fn` parameter inside that fn's own body
 | --------------------------------------------------- | -------: | ---------------------------------------------------------------------------------------------------------- |
 | `crates/mimz-core/src/**` (lib unit)                |     1113 | in-process, `#[cfg(test)] mod tests`                                                                       |
 | `crates/mimz-sim/src/**` (lib unit)                 |       91 | in-process                                                                                                 |
-| `src/**` (mimz shell crate, lib unit)               |       83 | in-process (`build`, `config`, `emulate`, `project`)                                                       |
+| `src/**` (mimz shell crate, lib unit)               |       84 | in-process (`build`, `config`, `emulate`, `project`)                                                       |
 | `src/lsp.rs` + `src/main.rs` (bin/lib `mod lsp`)    |        7 | in-process (`lsp`)                                                                                         |
 | `src/bin/mimz-bench/` (bin unit)                    |        6 | in-process                                                                                                 |
 | `crates/mimz-wasm` (lib unit)                       |        0 | no unit tests - covered via `wasm_parity`                                                                  |
@@ -506,7 +507,7 @@ against a bare bundle-typed `fn` parameter inside that fn's own body
 | `tests/test_run.rs`                                 |        9 | workspace integration                                                                                      |
 | `tests/translate.rs`                                |       15 | workspace integration                                                                                      |
 | `tests/wasm_parity.rs`                              |        2 | workspace integration (CLI vs. WASM)                                                                       |
-| **Total**                                           | **1791** |                                                                                                            |
+| **Total**                                           | **1792** |                                                                                                            |
 
 Fixture counts (current): **121** error fixtures (`tests/fixtures/errors/*.mimz`,
 plus a `README.md` and the `e0110_support/` helper folder) · **8** grammar
@@ -551,7 +552,7 @@ flavors + **16** pure-Tamil twins.
 - [`lib-unit/lint.md`](test-map/lib-unit/lint.md) - Lint (5 tests)
 - [`lib-unit/explain.md`](test-map/lib-unit/explain.md) - Explain (3 tests)
 - [`lib-unit/translate.md`](test-map/lib-unit/translate.md) - Translate (10 tests)
-- [`lib-unit/build.md`](test-map/lib-unit/build.md) - Build: boards, pins, toolchain, flow (21 tests)
+- [`lib-unit/build.md`](test-map/lib-unit/build.md) - Build: boards, pins, toolchain, flow (22 tests)
 - [`lib-unit/config.md`](test-map/lib-unit/config.md) - Config (9 tests)
 - [`lib-unit/version.md`](test-map/lib-unit/version.md) - Version (3 tests)
 - [`lib-unit/morph.md`](test-map/lib-unit/morph.md) - Morph (14 tests)

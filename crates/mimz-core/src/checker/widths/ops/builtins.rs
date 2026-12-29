@@ -1,5 +1,21 @@
 use super::*;
 
+/// A one-value built-in's result, by `width_rules::builtin_result`. Widths
+/// here are already within `MAX_WIDTH`, so they fit a `u32`.
+fn result(func: Builtin, width: u128, signed: bool, target: Option<u128>) -> Ty<'static> {
+    let x = crate::width_rules::Kind {
+        width: width as u32,
+        signed,
+    };
+    let kind = crate::width_rules::builtin_result(func, x, target.map(|n| n as u32))
+        .expect("a one-value built-in with its width");
+    if kind.signed {
+        Ty::Signed(u128::from(kind.width))
+    } else {
+        bits(u128::from(kind.width))
+    }
+}
+
 impl<'a> Checker<'a> {
     /// The four builtins (spec/02 sections 1.7–1.8).
     pub(in crate::checker::widths) fn call_ty(
@@ -73,14 +89,11 @@ impl<'a> Checker<'a> {
                     );
                     return Ty::Unknown;
                 }
-                match xt {
-                    Ty::Signed(_) => Ty::Signed(n),
-                    _ => bits(n),
-                }
+                result(func, m, matches!(xt, Ty::Signed(_)), Some(n))
             }
             Builtin::SignedCast => match xt {
-                Ty::Bit => Ty::Signed(1),
-                Ty::Bits(n) => Ty::Signed(n),
+                Ty::Bit => result(func, 1, false, None),
+                Ty::Bits(n) => result(func, n, false, None),
                 Ty::Signed(_) => {
                     self.err(
                         cx.file,
@@ -106,7 +119,7 @@ impl<'a> Checker<'a> {
                 other => self.not_numeric(cx, x.span, &other, "`signed`"),
             },
             Builtin::UnsignedCast => match xt {
-                Ty::Signed(n) => bits(n),
+                Ty::Signed(n) => result(func, n, true, None),
                 Ty::Bit | Ty::Bits(_) => {
                     self.err(
                         cx.file,
@@ -248,7 +261,7 @@ impl<'a> Checker<'a> {
             }
             Builtin::Abs => match xt {
                 // Lossless like unary `-`: `abs(MIN)` needs the extra bit.
-                Ty::Signed(n) => Ty::Signed(n + 1),
+                Ty::Signed(n) => result(func, n, true, None),
                 Ty::CtInt(_) => {
                     self.err(
                         cx.file,
@@ -279,7 +292,7 @@ impl<'a> Checker<'a> {
                 };
                 match xt {
                     // Negated reductions: a vector (or bit) collapses to one bit.
-                    Ty::Bit | Ty::Bits(_) => Ty::Bit,
+                    Ty::Bit | Ty::Bits(_) => result(func, 1, false, None),
                     Ty::Signed(_) => {
                         self.err(
                             cx.file,
@@ -294,11 +307,14 @@ impl<'a> Checker<'a> {
                 }
             }
             Builtin::Encoding => match xt {
-                Ty::Enum(en) => bits(en.inferred_total_width.get().expect(
-                    "checker sets every enum's inferred_total_width in a \
-                     pre-pass before checking any module body \
-                     (checker/widths/mod.rs's TopItem::Enum loop)",
-                ) as u128),
+                Ty::Enum(en) => {
+                    let width = en.inferred_total_width.get().expect(
+                        "checker sets every enum's inferred_total_width in a \
+                         pre-pass before checking any module body \
+                         (checker/widths/mod.rs's TopItem::Enum loop)",
+                    );
+                    result(func, u128::from(width), false, None)
+                }
                 other => {
                     self.err_args(
                         cx.file,

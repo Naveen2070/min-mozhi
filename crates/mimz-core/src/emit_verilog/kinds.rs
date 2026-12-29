@@ -542,49 +542,23 @@ fn infer_call(
             let n = const_fold(&args[1])?;
             // A named constant has no declared `Kind`, only a value
             // (BUG-120): all this arm needs from it is its sign.
-            let base_signed = match infer_kind(&args[0], decls, env) {
-                Some(k) => k.signed,
-                None if is_constant(&args[0], decls, env) => {
-                    consteval::eval(&args[0], env).is_ok_and(|v| v.is_negative())
-                }
+            let x = match infer_kind(&args[0], decls, env) {
+                Some(k) => k,
+                None if is_constant(&args[0], decls, env) => Kind {
+                    width: n,
+                    signed: consteval::eval(&args[0], env).is_ok_and(|v| v.is_negative()),
+                },
                 None => return None,
             };
-            Some(Kind {
-                width: n,
-                signed: base_signed,
-            })
+            crate::width_rules::builtin_result(func, x, Some(n))
         }
-        Builtin::SignedCast => Some(Kind {
-            width: infer_kind(&args[0], decls, env)?.width,
-            signed: true,
-        }),
-        Builtin::UnsignedCast => Some(Kind {
-            width: infer_kind(&args[0], decls, env)?.width,
-            signed: false,
-        }),
-        Builtin::Encoding => Some(Kind {
-            width: infer_kind(&args[0], decls, env)?.width,
-            signed: false,
-        }),
-        // `abs(x)` for `x: signed[N]` is `signed[N+1]` — lossless like
-        // unary `-`, the extra bit covers `abs(MIN)`. Matches the
-        // checker's own rule (`checker/widths/ops/builtins.rs`,
-        // `Builtin::Abs => Ty::Signed(n + 1)`).
-        Builtin::Abs => Some(Kind {
-            width: infer_kind(&args[0], decls, env)?.width + 1,
-            signed: true,
-        }),
-        // Reductions collapse to one bit, unsigned — matches the checker's
-        // own rule (`checker/widths/ops/builtins.rs`, `Ty::Bit | Ty::Bits(_)
-        // => Ty::Bit`). BUG-35 (docs/audit/bugs.md): missing here entirely
-        // before this fix, which — via `kind_is_inferrable`'s matching
-        // `_ => false` gap in `expr.rs` — made any expression wrapping one
-        // of these untouchable by the hoist machinery, not just
-        // unclassified for its own sake.
-        Builtin::Nand | Builtin::Nor | Builtin::Xnor => Some(Kind {
-            width: 1,
-            signed: false,
-        }),
+        Builtin::SignedCast | Builtin::UnsignedCast | Builtin::Encoding | Builtin::Abs => {
+            crate::width_rules::builtin_result(func, infer_kind(&args[0], decls, env)?, None)
+        }
+        // A reduction is one bit whatever it reduces (BUG-35).
+        Builtin::Nand | Builtin::Nor | Builtin::Xnor => {
+            crate::width_rules::builtin_result(func, crate::width_rules::BIT_SELECT, None)
+        }
         // "A literal (or negated literal) adapts to its sized sibling"
         // rule — matches the checker's own `matched_ty` call for
         // `min`/`max` (`checker/widths/ops/builtins.rs`). Uses
