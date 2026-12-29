@@ -533,7 +533,7 @@ for the session).
   calls the second. A `Not`/`And`/`Or`/`Xor` whose output is wider than its
   operand, and a zero-width port or signed operand, are a `Limitation`.
 - Goldens: `tests/ir_verilog_golden.rs` (version banner line stripped).
-- Known limits (open sub-gap in `docs/audit/gaps.md`, GAP-1, 2026-10-03): a
+- Known limits (open sub-gap in `docs/audit/gaps.md`, GAP-27, 2026-10-03): a
   romanized name is not checked against the full Verilog keyword list (the
   AST emitter's reserved set has 24 words), in both emitters. `ir::exec`
   samples an async
