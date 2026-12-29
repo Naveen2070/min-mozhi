@@ -310,6 +310,9 @@ mod parameter_widths {
         "((W) == (W)) < (M)",
         "match c {\n    0 => s\n    _ => (K) == (1)\n  }",
         "if f {s} else {(1) < (1)}",
+        "if f {s >> 1} else {1}",
+        "match c {\n    0 => s >> 1\n    _ => 0\n  }",
+        "((s) >> 1) + (t)",
     ];
 
     fn fill(template: &str, x: &str, y: &str) -> String {
@@ -454,12 +457,20 @@ mod parameter_widths {
         clock clk\n  reset rst\n  in a: bits[W]\n  in s: signed[W + 1]\n  in sel: bits[2]\n  \
         out enc: bits[2 * W + 8]\n  out lit: bits[2 * W + 8]\n  out back: bits[W]\n  \
         out sb: signed[W + 1]\n  out held: bits[2 * W + 8]\n  \
+        out cmp: bit\n  out sum: signed[W + 2]\n  out half: signed[W + 1]\n  \
+        out wide: signed[2 * W + 8]\n  out low: bits[W]\n  \
         wire p: P = match sel {\n    0 => P.X(a)\n    1 => P.Y(s, 1)\n    \
         2 => P.Y(-3, 0)\n    _ => P.Z\n  }\n  wire q: P = P.X(5)\n  reg r: P = P.Z\n  \
         on rise(clk) {\n    r <- p\n  }\n  \
         enc = extend(encoding(p), 2 * W + 8)\n  lit = extend(encoding(q), 2 * W + 8)\n  \
         held = extend(encoding(r), 2 * W + 8)\n  \
         sb = match p {\n    P.Y(t, f) => t\n    _ => 0\n  }\n  \
+        cmp = match p {\n    P.Y(t, f) => if t < s { 1 } else { 0 }\n    _ => 0\n  }\n  \
+        sum = match p {\n    P.Y(t, f) => t + s\n    _ => 0\n  }\n  \
+        half = match p {\n    P.Y(t, f) => t >> 1\n    _ => 0\n  }\n  \
+        wide = match p {\n    P.Y(t, f) => extend(min(t, s), 2 * W + 8)\n    _ => 0\n  }\n  \
+        low = match p {\n    P.Y(t, f) => trunc(unsigned(t), W)\n    P.X(v) => v\n    \
+        _ => 0\n  }\n  \
         back = match p {\n    P.X(v) => v\n    P.Y(t, f) => if f { a } else { 0 }\n    \
         _ => 0\n  }\n}\n";
 
@@ -476,14 +487,20 @@ mod parameter_widths {
             src += &format!(
                 "  in a{w}: bits[{w}]\n  in s{w}: signed[{}]\n  out enc{w}: bits[{out}]\n  \
                  out lit{w}: bits[{out}]\n  out back{w}: bits[{w}]\n  \
-                 out sb{w}: signed[{}]\n  out held{w}: bits[{out}]\n",
+                 out sb{w}: signed[{}]\n  out held{w}: bits[{out}]\n  \
+                 out cmp{w}: bit\n  out sum{w}: signed[{}]\n  out half{w}: signed[{}]\n  \
+                 out wide{w}: signed[{out}]\n  out low{w}: bits[{w}]\n",
                 w + 1,
+                w + 1,
+                w + 2,
                 w + 1
             );
             body += &format!(
                 "  let u{w} = M(W: {w}) {{ clk: clk, rst: rst, a: a{w}, s: s{w}, sel: sel }}\n"
             );
-            for port in ["enc", "lit", "back", "sb", "held"] {
+            for port in [
+                "enc", "lit", "back", "sb", "held", "cmp", "sum", "half", "wide", "low",
+            ] {
                 body += &format!("  {port}{w} = u{w}.{port}\n");
             }
         }

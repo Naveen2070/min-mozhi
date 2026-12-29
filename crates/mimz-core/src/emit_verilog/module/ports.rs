@@ -247,7 +247,19 @@ impl<'a> Emitter<'a> {
     /// The width of every enum's values (`kinds::enum_decl_key`).
     pub(super) fn insert_enum_kinds(&self, decls: &mut HashMap<String, crate::width_rules::Kind>) {
         for name in self.project.enums.keys() {
-            if let Some(width) = self.enum_in_scope(name).map(|e| self.enum_total(e)) {
+            let Some(e) = self.enum_in_scope(name) else {
+                continue;
+            };
+            for v in &e.variants {
+                for (i, f) in v.fields.iter().enumerate() {
+                    let key = crate::emit_verilog::kinds::field_decl_key(name, &v.name.name, i);
+                    let signed = matches!(f.ty, Type::Signed(_));
+                    let width = self.field_total(&f.ty);
+                    decls.insert(key, crate::width_rules::Kind { width, signed });
+                }
+            }
+            {
+                let width = self.enum_total(e);
                 decls.insert(
                     crate::emit_verilog::kinds::enum_decl_key(name),
                     crate::width_rules::Kind {

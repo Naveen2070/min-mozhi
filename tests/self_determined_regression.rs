@@ -3035,6 +3035,25 @@ const HOIST_CALL_SITES: &[HoistCallSite] = &[
             at the defaults; the wire is sized by the parameters anyway.",
     },
     HoistCallSite {
+        name: "Signed match binding",
+        via: "hoist_slice_base_if_needed",
+        coverage: "Position: a name a `match` pattern binds to a `signed` \
+            payload field (`bind_arm`): a slice is unsigned, so it gets a \
+            signed wire. Contexts: module bodies and `fn` bodies. Fires: \
+            `parameter_sized_enums_match_the_simulator` \
+            (tests/verilog_vs_sim.rs). Doesn't fire: an unsigned field. None \
+            branch: no binding kind for an enum that is not in scope.",
+    },
+    HoistCallSite {
+        name: "Signed shift as a branch",
+        via: "hoist_slice_base_if_needed",
+        coverage: "Position: `>>` of a `signed` value as an `if` branch or \
+            `match` arm (`shift_branch`). Contexts: module bodies. Fires: \
+            `parameter_sized_verilog_matches_the_simulator` \
+            (tests/verilog_vs_sim.rs). Doesn't fire: an unsigned shift. None \
+            branch: a width over the parameters is wrapped in `$signed`.",
+    },
+    HoistCallSite {
         name: "trunc base",
         via: "hoist_slice_base_if_needed",
         coverage: "Position: `trunc(x, N)`'s own base, rendered as an \

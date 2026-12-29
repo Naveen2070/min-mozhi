@@ -55,6 +55,7 @@
 //! and the condition under which it fires — is recorded, same bar as the
 //! classifier's own coverage docs (`self_determined.rs`'s own module doc
 //! spells out all four (a′-2) categories).
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 use crate::ast::{BinOp, Builtin, Expr, ExprKind};
@@ -85,6 +86,36 @@ pub(crate) fn fn_ret_decl_key(name: &str) -> String {
 /// payload together.
 pub(crate) fn enum_decl_key(name: &str) -> String {
     format!("__mimz_enum__{name}")
+}
+
+/// Reserved `decls` key for payload field `index` of one enum variant.
+pub(crate) fn field_decl_key(enum_name: &str, variant: &str, index: usize) -> String {
+    format!("__mimz_field__{enum_name}__{variant}__{index}")
+}
+
+/// `decls` as `arm`'s value sees it: with the names its pattern binds.
+pub(super) fn arm_decls<'d>(
+    arm: &crate::ast::Arm,
+    decls: &'d HashMap<String, Kind>,
+) -> Cow<'d, HashMap<String, Kind>> {
+    let mut out = Cow::Borrowed(decls);
+    for pattern in &arm.patterns {
+        let crate::ast::Pattern::Variant {
+            enum_name,
+            variant,
+            bindings,
+        } = pattern
+        else {
+            continue;
+        };
+        for (i, binding) in bindings.iter().enumerate() {
+            let key = field_decl_key(&enum_name.name, &variant.name, i);
+            if let Some(kind) = decls.get(&key) {
+                out.to_mut().insert(binding.name.clone(), *kind);
+            }
+        }
+    }
+    out
 }
 
 /// mimz's own width/signedness for `expr`, computed directly from the
@@ -268,7 +299,14 @@ pub(crate) fn infer_kind(expr: &Expr, decls: &HashMap<String, Kind>, env: &Env) 
             None
         }
         ExprKind::IfExpr { then, els, .. } => branches_kind([&**then, &**els], decls, env),
-        ExprKind::Match { arms, .. } => branches_kind(arms.iter().map(|a| &a.value), decls, env),
+        ExprKind::Match { arms, .. } => {
+            crate::width_rules::branches_result(arms.iter().filter_map(|a| {
+                let decls = arm_decls(a, decls);
+                let named = |name: &str| !decls.contains_key(name) && env.contains_key(name);
+                let adapts = crate::width_rules::adapts(&a.value, &named);
+                infer_kind(&a.value, &decls, env).map(|k| (k, adapts))
+            }))
+        }
         // GAP-13 (`docs/audit/gaps.md`): this match used to end `_ =>
         // None`, the exact surface BUG-48 fell through twice and BUG-50
         // (a wrong-not-missing `Kind` for `Replicate`, found building

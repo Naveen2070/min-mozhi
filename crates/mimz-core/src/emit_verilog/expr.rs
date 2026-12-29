@@ -713,6 +713,8 @@ impl Emitter<'_> {
         let t = self.hoist_width_effect_operand(then, t, &decls, allow_shift);
         let f = self.expr_subst(els, subst, arrays);
         let f = self.hoist_width_effect_operand(els, f, &decls, allow_shift);
+        let t = self.shift_branch(then, t);
+        let f = self.shift_branch(els, f);
         let t = self.signed_beside(then, els, t, false);
         let f = self.signed_beside(els, then, f, false);
         format!("(({c}) ? ({t}) : ({f}))")
@@ -762,8 +764,11 @@ impl Emitter<'_> {
             // substitution map: binding_name → scrutinee[hi:lo] slice expr.
             // These are merged into `subst` when rendering the arm value.
             let binding_exprs: Vec<(String, Expr)> = self.arm_binding_exprs(arm, scrutinee);
+            let outer = (Rc::clone(&self.cur_decls), self.param_widths.clone());
+            let wires = self.bind_arm(arm, &binding_exprs, subst, arrays);
             let mut arm_subst: HashMap<&str, &Expr> = subst.clone();
             for (name, expr) in &binding_exprs {
+                let expr = wires.get(name).unwrap_or(expr);
                 arm_subst.insert(name.as_str(), expr);
             }
 
@@ -783,10 +788,12 @@ impl Emitter<'_> {
             // `arm.value`, so a shift arm here is self-determined exactly
             // when the `match` itself is (BUG-55).
             let v = self.hoist_width_effect_operand(&value, v, &decls, allow_shift);
+            let v = self.shift_branch(&value, v);
             let v = match sibling {
                 Some(sibling) => self.signed_beside(&value, sibling, v, false),
                 None => v,
             };
+            (self.cur_decls, self.param_widths) = outer;
             let is_last = arm_idx == arms.len() - 1;
             let is_wild = arm.patterns.iter().any(|p| matches!(p, Pattern::Wildcard));
             if is_last || is_wild {
@@ -2037,6 +2044,74 @@ impl Emitter<'_> {
             };
             format!("({s}[{hi}:{lo}] == {tag_w}'d{idx})")
         }
+    }
+
+    /// `text`, in a wire of its own width if it is a `>>` of a `signed`
+    /// value: a literal in the other branch is 32 bits, and the operand would
+    /// be sign-extended to that before the logical shift (BUG-151).
+    fn shift_branch(&mut self, branch: &Expr, text: String) -> String {
+        let signed_shift = matches!(&branch.kind, ExprKind::Binary { op: BinOp::Shr, lhs, .. }
+            if self.symbolic_signed(lhs));
+        if !signed_shift {
+            return text;
+        }
+        let decls = Rc::clone(&self.cur_decls);
+        match crate::emit_verilog::kinds::infer_kind(branch, &decls, &self.env) {
+            Some(k) => self.hoist_slice_base_if_needed(text, k.width, true, branch),
+            // No width at the defaults: it is over the parameters.
+            None => format!("$signed({text})"),
+        }
+    }
+
+    /// Declares the names `arm` binds, for as long as its value is rendered.
+    /// A slice is unsigned Verilog, so a `signed` field gets a signed wire
+    /// (BUG-150): returned as the name's replacement.
+    fn bind_arm(
+        &mut self,
+        arm: &Arm,
+        bindings: &[(String, Expr)],
+        subst: &HashMap<&str, &Expr>,
+        arrays: &ArrayScope,
+    ) -> HashMap<String, Expr> {
+        let decls = crate::emit_verilog::kinds::arm_decls(arm, &self.cur_decls).into_owned();
+        self.cur_decls = Rc::new(decls);
+        let mut wires = HashMap::new();
+        for (name, slice) in bindings {
+            let Some(kind) = self.cur_decls.get(name).copied() else {
+                continue;
+            };
+            let ident = |n: &str| Expr {
+                kind: ExprKind::Ident(n.to_string()),
+                span: slice.span,
+            };
+            // A width over the parameters is the slice's, in Verilog text.
+            if let Some(width) = self.binding_width(slice) {
+                self.param_widths.insert(name.clone(), width);
+            }
+            if !kind.signed {
+                continue;
+            }
+            let text = self.expr_subst(slice, subst, arrays);
+            let wire = self.hoist_slice_base_if_needed(text, kind.width, true, &ident(name));
+            Rc::make_mut(&mut self.cur_decls).insert(wire.clone(), kind);
+            if let Some(width) = self.param_widths.get(name).cloned() {
+                self.param_widths.insert(wire.clone(), width);
+            }
+            wires.insert(name.clone(), ident(&wire));
+        }
+        wires
+    }
+
+    /// The width of a payload slice over the parameters, if it names one.
+    fn binding_width(&mut self, slice: &Expr) -> Option<String> {
+        let ExprKind::Slice { hi, lo, .. } = &slice.kind else {
+            return None;
+        };
+        if consteval::eval(hi, &self.env).is_ok() && consteval::eval(lo, &self.env).is_ok() {
+            return None;
+        }
+        let (hi, lo) = (self.expr(hi), self.expr(lo));
+        Some(format!("(({hi}) - ({lo})) + 1"))
     }
 
     /// For a tagged enum match arm, build a list of `(binding_name, slice_expr)`

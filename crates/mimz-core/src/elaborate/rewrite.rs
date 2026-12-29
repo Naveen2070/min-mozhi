@@ -504,17 +504,25 @@ impl<'d, 's> Rw<'d, 's> {
                 cursor -= field_w;
                 let span = binding.span;
                 // binding → scrutinee[hi:lo]
-                out.insert(
-                    binding.name.clone(),
-                    Expr {
-                        kind: ExprKind::Slice {
-                            base: Box::new(scrutinee.clone()),
-                            hi: Box::new(int_expr(hi as i128, span)),
-                            lo: Box::new(int_expr(lo as i128, span)),
+                let mut value = Expr {
+                    kind: ExprKind::Slice {
+                        base: Box::new(scrutinee.clone()),
+                        hi: Box::new(int_expr(hi as i128, span)),
+                        lo: Box::new(int_expr(lo as i128, span)),
+                    },
+                    span,
+                };
+                // A slice is unsigned whatever the field is (BUG-150).
+                if matches!(field.ty, ast::Type::Signed(_)) {
+                    value = Expr {
+                        kind: ExprKind::Call {
+                            func: crate::ast::Builtin::SignedCast,
+                            args: vec![value],
                         },
                         span,
-                    },
-                );
+                    };
+                }
+                out.insert(binding.name.clone(), value);
             }
             return Ok(out);
         }
