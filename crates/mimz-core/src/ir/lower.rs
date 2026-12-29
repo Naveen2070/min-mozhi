@@ -379,6 +379,12 @@ impl<'a> LowerCtx<'a> {
             && crate::value::const_eval_wide(e, &consts).is_ok()
     }
 
+    /// [`crate::width_rules::adapts`], with the constants visible here.
+    fn adapts(&self, e: &Expr, locals: Option<&HashMap<String, Bits>>) -> bool {
+        let consts = self.visible_consts(locals);
+        crate::width_rules::adapts(e, &|name| consts.contains_key(name))
+    }
+
     /// The width constant `e` is lowered at next to `sibling`.
     fn constant_width(
         &self,
@@ -2025,14 +2031,23 @@ impl<'a> LowerCtx<'a> {
         ) {
             // A declared width goes all the way down: a branch that is itself
             // an `if` over constants would otherwise keep their width.
-            (then_folds, else_folds, Some(w)) => {
+            (_, _, Some(w)) => {
                 let mut a = self.lower_expr_sized(module, then, locals, arrays, w);
                 let mut b = self.lower_expr_sized(module, els, locals, arrays, w);
-                if then_folds && !else_folds {
-                    a.signed = b.signed;
-                }
-                if else_folds && !then_folds {
-                    b.signed = a.signed;
+                let (ta, ea) = (self.adapts(then, locals), self.adapts(els, locals));
+                let kind = |bits: &Bits| crate::width_rules::Kind {
+                    width: bits.width(),
+                    signed: bits.signed,
+                };
+                if let Some(k) =
+                    crate::width_rules::branches_result([(kind(&a), ta), (kind(&b), ea)])
+                {
+                    if ta {
+                        a.signed = k.signed;
+                    }
+                    if ea {
+                        b.signed = k.signed;
+                    }
                 }
                 (a, b)
             }
@@ -2104,7 +2119,7 @@ impl<'a> LowerCtx<'a> {
         // its own has nothing else to size to.
         let reference = arms
             .iter()
-            .position(|a| !self.is_const_foldable(&a.value, locals))
+            .position(|a| !self.adapts(&a.value, locals))
             .map(|i| match target_width {
                 Some(w) => self.lower_expr_sized(module, &arms[i].value, locals, arrays, w),
                 None => self.lower_expr(module, &arms[i].value, locals, arrays),
@@ -2131,7 +2146,7 @@ impl<'a> LowerCtx<'a> {
         let lower_arm = |ctx: &mut Self, module: &mut Module, value: &Expr| match target_width {
             // Sized all the way down, so nested constants get the width too.
             Some(w) => {
-                let folds = ctx.is_const_foldable(value, locals);
+                let folds = ctx.adapts(value, locals);
                 let mut bits = ctx.lower_expr_sized(module, value, locals, arrays, w);
                 if let (true, Some(s)) = (folds, signed) {
                     bits.signed = s;

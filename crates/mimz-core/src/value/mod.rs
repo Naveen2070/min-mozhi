@@ -322,6 +322,11 @@ pub fn resize_to_width(v: Val, w: u32, signed: bool) -> Val {
     Val::new_wide(wide::extend(&v.to_limbs(), v.width, w, v.signed), w, signed)
 }
 
+/// [`crate::width_rules::adapts`] with this resolver's constants.
+fn adapts<R: Resolver>(r: &R, e: &Expr) -> bool {
+    crate::width_rules::adapts(e, &|name| r.is_constant(name))
+}
+
 /// [`crate::width_rules::is_constant`] with this resolver's constants.
 fn is_constant<R: Resolver>(r: &R, e: &Expr) -> bool {
     crate::width_rules::is_constant(e, &|name| r.is_constant(name))
@@ -386,17 +391,21 @@ fn widen_to_siblings<'e, R: Resolver>(
     taken_expr: &Expr,
     siblings: impl Iterator<Item = &'e Expr>,
 ) -> Val {
-    if !is_constant(r, taken_expr) {
+    if !adapts(r, taken_expr) {
         return taken;
     }
-    let mut width = taken.width;
-    let mut signed = taken.signed;
+    let kind = |v: &Val| crate::width_rules::Kind {
+        width: v.width,
+        signed: v.signed,
+    };
+    let mut kinds = vec![(kind(&taken), true)];
     for sibling in siblings {
         if let Ok(v) = eval(r, sibling) {
-            width = width.max(v.width);
-            signed |= v.signed;
+            kinds.push((kind(&v), adapts(r, sibling)));
         }
     }
+    let crate::width_rules::Kind { width, signed } =
+        crate::width_rules::branches_result(kinds).unwrap_or_else(|| kind(&taken));
     if width > taken.width || signed != taken.signed {
         resize_to_width(taken, width, signed)
     } else {

@@ -63,6 +63,40 @@ pub fn is_constant(e: &Expr, named: &dyn Fn(&str) -> bool) -> bool {
     }
 }
 
+/// Does `e` take its type from what is next to it, as a branch? A compile-time
+/// value does, and so does an `if`/`match` whose every branch does, although
+/// its condition is only known at run time. So this is not [`is_constant`]:
+/// such an expression cannot be folded.
+pub fn adapts(e: &Expr, named: &dyn Fn(&str) -> bool) -> bool {
+    match &e.kind {
+        ExprKind::IfExpr { then, els, .. } => adapts(then, named) && adapts(els, named),
+        ExprKind::Match { arms, .. } => arms.iter().all(|a| adapts(&a.value, named)),
+        _ => is_constant(e, named),
+    }
+}
+
+/// The type of an `if`/`match`, from each branch's type and whether it
+/// [`adapts`]. The sized branches share one type, which the others take. When
+/// every branch adapts, the result is wide enough for all of them.
+pub fn branches_result(branches: impl IntoIterator<Item = (Kind, bool)>) -> Option<Kind> {
+    let mut joined: Option<Kind> = None;
+    for (k, adapts) in branches {
+        if !adapts {
+            return Some(k);
+        }
+        joined = Some(joined.map_or(k, |j| {
+            // An unsigned value needs one more bit among signed ones.
+            let signed = j.signed || k.signed;
+            let own = |x: Kind| x.width + u32::from(signed && !x.signed);
+            Kind {
+                width: own(j).max(own(k)),
+                signed,
+            }
+        }));
+    }
+    joined
+}
+
 /// The type a compile-time value takes next to a sized operand: the sibling's
 /// signedness, and its width unless the value needs more. `natural` is the
 /// value's own minimal width, `negative` whether that already holds a sign.

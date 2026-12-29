@@ -1,0 +1,26 @@
+// `if`/`match` over constants of both signs, and nested ones (BUG-139).
+module MixedSignBranches {
+  const M: int = -3
+  const P: int = 6
+
+  in f: bit
+  in c: bits[2]
+  in a: bits[4]
+  in s: signed[4]
+
+  out direct: signed[4]
+  out matched: signed[4]
+  out nested: signed[4]
+  out positive: signed[4]
+  out unsigned_nested: bits[4]
+
+  direct = if f { -1 } else { 2 }
+  matched = match c {
+    0 => -8
+    1 => 7
+    _ => -1
+  }
+  nested = if a[0] { if a[1] { M } else { 2 } } else { s }
+  positive = if a[0] { if a[1] { P } else { 1 } } else { s }
+  unsigned_nested = if a[0] { if a[1] { P } else { 0 } } else { a }
+}

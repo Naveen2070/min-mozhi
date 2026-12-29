@@ -41,6 +41,8 @@ Compiler versions follow [SemVer](https://semver.org).
   (BUG-137).
 - `mimz build` warns about Yosys releases before 0.69, which synthesize narrow
   signed comparisons with a negative value wrongly (BUG-138).
+- `mimz sim` no longer reads an `if`/`match` over constants of both signs as a
+  negative number (BUG-139).
 
 ---
 
