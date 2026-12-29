@@ -25,7 +25,7 @@ pub use crate::bits::bits_to_decimal_string;
 // interpreter behind Task 18's differential test — evaluates every arithmetic/
 // logical cell through the SAME two functions the AST evaluator uses, instead
 // of carrying a second copy of the width/overflow/X-propagation rules.
-pub(crate) use binary::{binary_ctx, unary};
+pub(crate) use binary::{binary_ctx, collect_shift_chain, unary};
 use fn_eval::{call, eval_fn_call};
 
 use crate::diag::Diag;

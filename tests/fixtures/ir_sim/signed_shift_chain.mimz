@@ -1,0 +1,9 @@
+// A signed right shift by a signal, then a left shift (BUG-142).
+module SignedShiftChain {
+  in t: signed[6]
+  in c: bits[2]
+
+  out y: signed[11]
+
+  y = (t >> c) << 5
+}

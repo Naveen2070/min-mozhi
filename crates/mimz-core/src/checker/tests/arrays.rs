@@ -86,6 +86,16 @@ fn array_literal_argument_length_mismatch_is_e0413() {
 }
 
 #[test]
+fn array_literal_argument_signals_must_match_the_element_type() {
+    // BUG-141: every element agreed with the others, so nothing compared them
+    // with the parameter and the call truncated silently.
+    let src = "fn f(vals: bits[4][2]) -> bits[4] {\n  vals[0]\n}\nmodule M {\n  in t: bits[6]\n  out o: bits[4]\n  o = f([t, t])\n}\n";
+    assert!(any_code(src, "E0401"));
+    let src = "fn f(vals: bits[4][2]) -> bits[4] {\n  vals[0]\n}\nmodule M {\n  in s: signed[4]\n  out o: bits[4]\n  o = f([s, 0])\n}\n";
+    assert!(check_one(src).is_err());
+}
+
+#[test]
 fn array_param_forwarded_by_name_with_matching_type_is_accepted() {
     let src = "fn g(vals: bits[8][4]) -> bit {\n  0\n}\nfn f(vals: bits[8][4]) -> bit {\n  g(vals)\n}\nmodule M {\n  out o: bit\n  o = 0\n}\n";
     assert!(check_one(src).is_ok(), "{:?}", errs(src));

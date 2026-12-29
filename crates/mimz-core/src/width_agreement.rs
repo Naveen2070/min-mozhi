@@ -3,13 +3,16 @@
 //! today; GAP-1 closes when it is empty. After an intended change, run with
 //! `MIMZ_UPDATE_AGREEMENT=1` and review the diff.
 //! The checker is asked which declared
-//! type it accepts, the emitter for `infer_kind`, the simulator for the width
-//! of the value `eval` returns, and the IR path for the value it computes.
+//! type it accepts, the emitter for `infer_kind` and whether it can write the
+//! module at all, the simulator for the width of the value `eval` returns, and
+//! the IR path for the value it computes. Expressions cover operators,
+//! builtins, enum constructors, `fn` calls and array arguments.
 
 use std::collections::{BTreeMap, HashMap};
 
-use crate::ast::{Expr, File, ModuleItem, TopItem};
+use crate::ast::{Expr, File, FuncDecl, ModuleItem, TopItem};
 use crate::checker::{self, consteval};
+use crate::emit_verilog::Project;
 use crate::value::{Resolver, Val};
 use crate::width_rules::Kind;
 use crate::{elaborate, emit_verilog, ir, lexer, parser, value};
@@ -35,6 +38,13 @@ const TWO: &[&str] = &[
     "{{x}, {y}}",
     "if f {{x}} else {{y}}",
     "match c {\n    0 => {x}\n    _ => {y}\n  }",
+    "add({x}, {y})",
+    "pick([{x}, {y}, b], c)",
+    "spick([{x}, {y}], f)",
+    "[{x}, {y}][f]",
+    "total([{x}, {y}])",
+    "encoding(match c {\n    0 => E.Go({x})\n    1 => E.Idle\n    _ => E.Alt({y})\n  })",
+    "encoding(E.Go({x})) == encoding(E.Go({y}))",
 ];
 const ONE: &[&str] = &[
     "-{x}",
@@ -58,6 +68,42 @@ const ONE: &[&str] = &[
     "{2{{x}}}",
     "({x})[2:1]",
     "({x})[1]",
+    "id({x})",
+    "sid({x})",
+    "wide({x})",
+    "extend(id({x}), 8)",
+    "pick([{x}, a, b], c)",
+    "encoding(E.Go({x}))",
+    "encoding(E.Alt({x}))",
+    "encoding(if f {E.Go({x})} else {E.Idle})",
+    "{f, E.Go({x})}",
+];
+
+/// What the expressions above call. `E` is 6 bits: a 2-bit tag over 4.
+const DECLS: &str = "\
+enum E { Idle, Go(v: bits[4]), Alt(w: signed[3]) }
+fn id(v: bits[4]) -> bits[4] { v }
+fn sid(v: signed[4]) -> signed[4] { v }
+fn wide(v: bits[4]) -> bits[8] {
+  let w = extend(v, 8)
+  w
+}
+fn add(v: bits[4], w: bits[4]) -> bits[5] { v + w }
+fn pick(v: bits[4][3], i: bits[2]) -> bits[4] { v[i] }
+fn spick(v: signed[4][2], i: bit) -> signed[4] { v[i] }
+fn total(v: bits[4][2]) -> bits[5] {
+  extend(v[0], 5) +% extend(v[1], 5)
+}
+";
+const ENUM_WIDTH: u32 = 6;
+const RETURNS: &[(&str, u32, bool)] = &[
+    ("id", 4, false),
+    ("sid", 4, true),
+    ("wide", 8, false),
+    ("add", 5, false),
+    ("pick", 4, false),
+    ("spick", 4, true),
+    ("total", 5, false),
 ];
 
 /// `if`/`match` over constants, nested in an arm. The sample above found these
@@ -74,6 +120,9 @@ const PINNED: &[&str] = &[
     "~(if f {(if f {0} else {1})} else {b})",
     "{if f {(if f {P} else {0})} else {a}, c}",
     "if f {(if f {0} else {K})} else {(if f {1} else {P})}",
+    // A signed shift chain, which the IR once shifted at the narrow width.
+    "(t >> c) << 5",
+    "(s >> c) << c",
 ];
 
 fn two(template: &str, x: &str, y: &str) -> String {
@@ -86,7 +135,8 @@ fn two(template: &str, x: &str, y: &str) -> String {
 
 fn source(out: Kind, rhs: &str) -> String {
     let ty = |w: u32, signed: bool| format!("{}[{w}]", if signed { "signed" } else { "bits" });
-    let mut s = String::from("module M(P: int = 6) {\n  const K: int = 5\n  const M: int = -3\n");
+    let mut s = String::from(DECLS);
+    s += "module M(P: int = 6) {\n  const K: int = 5\n  const M: int = -3\n";
     for (n, w, sg) in INPUTS {
         s += &format!("  in {n}: {}\n", ty(*w, *sg));
     }
@@ -136,7 +186,14 @@ fn drive(file: &File) -> &Expr {
 fn emitter_kind(e: &Expr) -> Option<Kind> {
     let decls: HashMap<String, Kind> = INPUTS
         .iter()
-        .map(|&(n, width, signed)| (n.to_string(), Kind { width, signed }))
+        .map(|&(n, width, signed)| (n.to_string(), width, signed))
+        .chain(
+            RETURNS
+                .iter()
+                .map(|&(n, width, signed)| (emit_verilog::fn_ret_decl_key(n), width, signed)),
+        )
+        .chain([(emit_verilog::enum_decl_key("E"), ENUM_WIDTH, false)])
+        .map(|(n, width, signed)| (n, Kind { width, signed }))
         .collect();
     let env: consteval::Env = CONSTS
         .iter()
@@ -148,6 +205,7 @@ fn emitter_kind(e: &Expr) -> Option<Kind> {
 struct Inputs {
     values: BTreeMap<String, Val>,
     ints: BTreeMap<String, i128>,
+    funcs: HashMap<String, FuncDecl>,
 }
 
 impl Resolver for Inputs {
@@ -163,6 +221,9 @@ impl Resolver for Inputs {
     }
     fn ints(&self) -> &BTreeMap<String, i128> {
         &self.ints
+    }
+    fn funcs(&self) -> Option<&HashMap<String, FuncDecl>> {
+        Some(&self.funcs)
     }
 }
 
@@ -180,13 +241,35 @@ fn inputs(seed: u128) -> Inputs {
         })
         .collect();
     let ints = CONSTS.iter().map(|&(n, v)| (n.to_string(), v)).collect();
-    Inputs { values, ints }
+    Inputs {
+        values,
+        ints,
+        funcs: HashMap::new(),
+    }
+}
+
+/// The simulator's value of `y`: what elaboration drives it with, evaluated.
+fn simulate(design: &elaborate::Design, seed: u128) -> Result<Val, String> {
+    let mut sim = inputs(seed);
+    sim.funcs = design.funcs.clone();
+    value::eval(&mut sim, &design.comb["y"]).map_err(|d| d.msg.clone())
+}
+
+fn elaborated(file: &File) -> Result<elaborate::Design, String> {
+    elaborate::elaborate(file, Some("M"), &BTreeMap::new()).map_err(|d| d.msg.clone())
+}
+
+fn compiles(file: File) -> bool {
+    let files = [file];
+    let Ok(project) = Project::from_files(&files) else {
+        return false;
+    };
+    emit_verilog::emit(&project, &files).is_ok()
 }
 
 /// The IR path's value of `y` against the simulator's, or why it has none.
-fn ir_differs(file: &File, out: Kind, e: &Expr) -> Result<(), String> {
-    let params = BTreeMap::new();
-    let design = elaborate::elaborate(file, Some("M"), &params).map_err(|d| d.msg.clone())?;
+fn ir_differs(file: &File, out: Kind) -> Result<(), String> {
+    let design = elaborated(file)?;
     let module =
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| ir::lower::lower(&design)))
             .map_err(|_| "ir::lower panicked".to_string())?;
@@ -199,8 +282,8 @@ fn ir_differs(file: &File, out: Kind, e: &Expr) -> Result<(), String> {
         return Ok(());
     }
     for seed in [0, 1, 7, 11, 29] {
-        let mut sim = inputs(seed);
-        let want = value::eval(&mut sim, e).map_err(|d| d.msg.clone())?;
+        let sim = inputs(seed);
+        let want = simulate(&design, seed)?;
         let want = value::resize_to_width(want, out.width, out.signed).masked();
         let mut ex = ir::exec::Executor::new(&module);
         for (name, ..) in INPUTS {
@@ -270,7 +353,10 @@ fn guess(rhs: &str) -> Vec<Kind> {
         return Vec::new();
     };
     let e = drive(&file);
-    let sim = value::eval(&mut inputs(7), e).ok().map(|v| Kind {
+    // Elaboration needs the enum widths the checker fills in, pass or fail.
+    let _ = checker::check(std::slice::from_ref(&file));
+    let design = elaborated(&file).ok();
+    let sim = design.and_then(|d| simulate(&d, 7).ok()).map(|v| Kind {
         width: v.width,
         signed: v.signed,
     });
@@ -299,7 +385,7 @@ fn compare(exprs: &[String]) -> (usize, Vec<String>) {
             Some(got) => report.push(format!("emit\t{flat}\t{} {}", show(k), show(got))),
             None => report.push(format!("emit\t{flat}\t{} none", show(k))),
         }
-        match value::eval(&mut inputs(7), e) {
+        match elaborated(&file).and_then(|d| simulate(&d, 7)) {
             Ok(v) if v.width == k.width && v.signed == k.signed => {}
             Ok(v) => {
                 let got = Kind {
@@ -310,12 +396,16 @@ fn compare(exprs: &[String]) -> (usize, Vec<String>) {
             }
             Err(_) => report.push(format!("sim\t{flat}\t{} error", show(k))),
         }
-        let guarded = std::panic::AssertUnwindSafe(|| ir_differs(&file, k, e));
+        let guarded = std::panic::AssertUnwindSafe(|| ir_differs(&file, k));
         let ir = std::panic::catch_unwind(guarded).unwrap_or_else(|_| Err("panic".into()));
         if let Err(why) = ir {
             // The first word is stable; the rest names nets and values.
             let why = why.split([' ', ':']).next().unwrap_or("?");
             report.push(format!("ir\t{flat}\t{why}"));
+        }
+        let emitted = std::panic::AssertUnwindSafe(|| compiles(file.clone()));
+        if !std::panic::catch_unwind(emitted).unwrap_or(false) {
+            report.push(format!("compile\t{flat}\t{}", show(k)));
         }
     }
     (compared, report)
