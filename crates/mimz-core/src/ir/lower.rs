@@ -707,7 +707,7 @@ impl<'a> LowerCtx<'a> {
                 // `a < -128` over a `signed[8]` (literal already 8 bits wide,
                 // no resize) compared unsigned (GAP-1 Task 6 round 3, F1).
                 let cmp_signed = matches!(op, BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge)
-                    && (a.signed || b.signed);
+                    && crate::width_rules::joined(a.kind(), b.kind()).signed;
                 self.lower_binop(module, *op, a, b, shl_const_amount, cmp_signed, e.span)
             }
             ExprKind::Unary { op, expr } => {
@@ -719,7 +719,11 @@ impl<'a> LowerCtx<'a> {
                     // Signed(n+1)` growth exactly (previously a known width
                     // divergence, see docs/audit/gaps.md GAP-1).
                     UnOp::Neg => {
-                        let out_w = if a.signed { a.width() + 1 } else { a.width() };
+                        let out_w = if a.signed {
+                            crate::width_rules::unary_result(*op, a.kind()).width
+                        } else {
+                            a.width()
+                        };
                         (CellKind::Neg, out_w)
                     }
                     UnOp::BitNot => (CellKind::Not, a.width()),
@@ -1226,7 +1230,7 @@ impl<'a> LowerCtx<'a> {
                             // two real signals; `||` covers the remaining
                             // case, a literal whose `ConstVal` is always
                             // built unsigned.
-                            let cmp_signed = a.signed || b.signed;
+                            let cmp_signed = crate::width_rules::joined(a.kind(), b.kind()).signed;
                             let a_lt_b = self.push_binary_cell(
                                 module,
                                 CellKind::Lt { signed: cmp_signed },
@@ -1765,7 +1769,9 @@ impl<'a> LowerCtx<'a> {
         cmp_signed: bool,
         span: crate::span::Span,
     ) -> Bits {
-        let in_width = a.width().max(b.width());
+        let joined = crate::width_rules::joined(a.kind(), b.kind());
+        let in_width = joined.width;
+        let lossless = |is_mul| crate::width_rules::lossless_width(a.width(), b.width(), is_mul);
         // An ordering comparison is lowered as SIGNED only when its operands
         // agree on WIDTH as well as sign. Two non-literal operands always do
         // (`checker::widths::ops::matched_ty` rejects a genuinely mixed
@@ -1780,9 +1786,9 @@ impl<'a> LowerCtx<'a> {
         // they are today rather than becoming newly, differently wrong.
         let cmp_signed = cmp_signed && a.width() == b.width();
         let (kind, out_width) = match op {
-            BinOp::Add => (CellKind::Add, in_width + 1),
-            BinOp::Sub => (CellKind::Sub, in_width + 1),
-            BinOp::Mul => (CellKind::Mul, a.width() + b.width()),
+            BinOp::Add => (CellKind::Add, lossless(false)),
+            BinOp::Sub => (CellKind::Sub, lossless(false)),
+            BinOp::Mul => (CellKind::Mul, lossless(true)),
             BinOp::AddWrap => (CellKind::AddWrap, in_width),
             BinOp::SubWrap => (CellKind::SubWrap, in_width),
             BinOp::MulWrap => (CellKind::MulWrap, in_width),
@@ -1922,7 +1928,7 @@ impl<'a> LowerCtx<'a> {
             | BinOp::MulWrap
             | BinOp::BitAnd
             | BinOp::BitOr
-            | BinOp::BitXor => a.signed || b.signed,
+            | BinOp::BitXor => joined.signed,
             BinOp::Shl | BinOp::Shr => a.signed,
             _ => false,
         };
@@ -1948,7 +1954,7 @@ impl<'a> LowerCtx<'a> {
         // A multiply cell's output is twice its operand width; the source type
         // is its low bits.
         let cell_width = match kind {
-            CellKind::Mul => a.width() + b.width(),
+            CellKind::Mul => crate::width_rules::lossless_width(a.width(), b.width(), true),
             _ => out_width,
         };
         let mut out = module.alloc_bits(cell_width, None);
@@ -2329,8 +2335,10 @@ impl<'a> LowerCtx<'a> {
         b: Bits,
         span: crate::span::Span,
     ) -> Bits {
-        let out_width = a.width().max(b.width());
-        let signed = a.signed || b.signed;
+        let crate::width_rules::Kind {
+            width: out_width,
+            signed,
+        } = crate::width_rules::joined(a.kind(), b.kind());
         let a = self.widen_to(module, a, out_width, span);
         let b = self.widen_to(module, b, out_width, span);
         let mut out = module.alloc_bits(out_width, None);

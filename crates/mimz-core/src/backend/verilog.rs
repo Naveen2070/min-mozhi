@@ -257,7 +257,7 @@ impl Emitter<'_> {
         let rd = |s: &Self, pin: &str| s.read(&p[pin]);
         // `ir::exec::arith`: signed when either operand pin is, for both.
         let arith = |s: &Self, op: &str| {
-            let signed = p["a"].signed || p["b"].signed;
+            let signed = crate::width_rules::joined(p["a"].kind(), p["b"].kind()).signed;
             let w = p["out"].width();
             format!(
                 "{} {op} {}",

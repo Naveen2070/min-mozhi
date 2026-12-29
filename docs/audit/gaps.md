@@ -24,7 +24,7 @@ Source: [`review-2026-08-02.md`](review-2026-08-02.md).
 
 | ID                                                                                                                                                            | Gap                                                                              | Severity   | Status |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ---------- | ------ |
-| [GAP-1](#gap-1-high-architectural---no-ir-widthkind-semantics-implemented-three-times)                                                                        | No IR (IR now exists); width/kind semantics still implemented three times        | HIGH       | OPEN   |
+| [GAP-1](#gap-1-high-closed-2026-12-29-architectural---no-ir-widthkind-semantics-implemented-three-times)                                                      | No IR (IR now exists); width/kind rules now have one definition each             | HIGH       | CLOSED |
 | [GAP-2](#gap-2-medium---simulator-is-2-state-with-a-whole-value-unknown-flag-no-xz-no-tri-state)                                                              | 2-state simulator; no X/Z, no tri-state/`inout`                                  | MEDIUM     | OPEN   |
 | [GAP-3](#gap-3-medium---parser-violates-the-projects-own-mandatory-help-contract)                                                                             | Parser violates the mandatory-help contract (14/60 sites)                        | MEDIUM     | CLOSED |
 | [GAP-4](#gap-4-lowmedium---string-keyed-name-resolution-throughout-no-interning)                                                                              | String-keyed name resolution; no interning                                       | LOW→MEDIUM | OPEN   |
@@ -54,7 +54,7 @@ Source: [`review-2026-08-02.md`](review-2026-08-02.md).
 
 ---
 
-## GAP-1 (HIGH, architectural) - No IR; width/kind semantics implemented three times
+## GAP-1 (HIGH, CLOSED 2026-12-29, architectural) - No IR; width/kind semantics implemented three times
 
 **Status:** PARTLY RESOLVED, headline claim stays OPEN. Filed 2026-08-02.
 **Re-checked 2026-12-15:** the title's "No IR" is stale. `ir::lower`, the
@@ -189,6 +189,14 @@ open items (GAP-27), name interning (GAP-4), and the model of Verilog's sizing
 rules in `emit_verilog/self_determined.rs`. The test compares widths at
 parameter default values and does not cover arrays, enums or `fn` calls.
 
+**Closed 2026-12-29 (stage 5).** All three criteria hold. The last copies were
+the lossless growth formula in IR lowering and validation, the join of two
+operand types in the simulator and IR, and negation's extra bit; all call
+`width_rules.rs` now. A second pass found four more (signedness in `ir::exec`
+and the IR Verilog backend, and a constant's width beside a sized value in the
+checker and emitter), which call it too. The checker's demand that two operands or branches have
+the same type stays in the checker: it is type equality, not a width formula.
+
 ---
 
 ## GAP-2 (MEDIUM) - Simulator is 2-state with a whole-value unknown flag; no X/Z, no tri-state
@@ -228,7 +236,7 @@ resolution-function semantics that directly contradict the current single-driver
 rule (E0501).
 
 **Sequencing.** Build on top of
-[GAP-1](#gap-1-high-architectural---no-ir-widthkind-semantics-implemented-three-times),
+[GAP-1](#gap-1-high-closed-2026-12-29-architectural---no-ir-widthkind-semantics-implemented-three-times),
 not before it - otherwise the X rules get written twice.
 
 ---
@@ -335,7 +343,7 @@ the id, and give `Ident` a `Cell<Option<DefId>>` resolved once. Expect 3–10× 
 the checker and a large drop in allocator pressure.
 
 **Sequencing.** Do this as part of
-[GAP-1](#gap-1-high-architectural---no-ir-widthkind-semantics-implemented-three-times),
+[GAP-1](#gap-1-high-closed-2026-12-29-architectural---no-ir-widthkind-semantics-implemented-three-times),
 **not** as a standalone refactor - otherwise the churn is paid twice.
 
 ---
@@ -612,7 +620,7 @@ Manual stage registers only. Given the teaching mission, and that pipelining is
 _the_ concept students struggle with most, a `pipeline` / `stage` form would be
 both high-value and differentiating - and it is a natural fit for a language that
 already owns clock-domain information statically. **Direction:** design after
-[GAP-1](#gap-1-high-architectural---no-ir-widthkind-semantics-implemented-three-times);
+[GAP-1](#gap-1-high-closed-2026-12-29-architectural---no-ir-widthkind-semantics-implemented-three-times);
 a pipeline construct wants an IR to lower into.
 
 ### 8d - No parameterized-type generics
@@ -941,7 +949,7 @@ engines truncate it identically, so the differential agrees and the assert
 passes; nothing structurally prevents the next BUG-30-shaped defect from
 hiding the same way. Two options were on the table: (a) a `#[cfg(test)]`
 accessor exposing the checker's private `infer_ty` for one expression, or
-(b) fold it into [GAP-1](#gap-1-high-architectural---no-ir-widthkind-semantics-implemented-three-times) -
+(b) fold it into [GAP-1](#gap-1-high-closed-2026-12-29-architectural---no-ir-widthkind-semantics-implemented-three-times) -
 once there is one width per IR node, the oracle becomes "walk the IR."
 **Decision: (b).** A test-only hole in the checker's own type boundary is
 exactly the kind of narrow, single-purpose special case GAP-1's whole
@@ -1244,7 +1252,7 @@ self-determined-width class was, verbatim, one of:
 - **(a)** every arm of both matches, on both axes, carries a written reason that
   has been checked against real Icarus **by someone other than its author** - a
   bounded, one-time job of roughly 60 arms; or
-- **(b)** [GAP-1](#gap-1-high-architectural---no-ir-widthkind-semantics-implemented-three-times)
+- **(b)** [GAP-1](#gap-1-high-closed-2026-12-29-architectural---no-ir-widthkind-semantics-implemented-three-times)
   lands and the question stops existing.
 
 Round-4 plan Task 4 executed (a)'s _work_ across eight batches, thoroughly and
@@ -1652,7 +1660,7 @@ all watch the module-body expression emitter.
 Twenty lines, one `debug_assert!` in `emit()`, and it covers the whole axis
 generically rather than the three sites currently known. It would have caught
 the instance site six rounds ago and the `reg` site the day BUG-65 landed. Long
-term, [GAP-1](#gap-1-high-architectural---no-ir-widthkind-semantics-implemented-three-times)
+term, [GAP-1](#gap-1-high-closed-2026-12-29-architectural---no-ir-widthkind-semantics-implemented-three-times)
 removes the axis entirely: with a typed elaborated IR a hoisted node is just a
 node, and there is no buffer to flush at the wrong time.
 
@@ -1830,7 +1838,7 @@ instance-connection change, but a second, Icarus-only oracle path (mirroring
 cannot host as-is. Left for a follow-up round rather than folded into this
 one.
 
-Long term, [GAP-1](#gap-1-high-architectural---no-ir-widthkind-semantics-implemented-three-times)
+Long term, [GAP-1](#gap-1-high-closed-2026-12-29-architectural---no-ir-widthkind-semantics-implemented-three-times)
 removes the window: with a typed elaborated IR there is no pre-declaration
 render phase to be outside of.
 

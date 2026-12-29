@@ -63,7 +63,11 @@ fn unary_known(op: UnOp, v: Val) -> Val {
             // Icarus gets this right for free (a context-determined `-a`
             // sign-extends `a` to the wider destination BEFORE negating),
             // so only the kernel disagreed with its own type system.
-            let out_width = v.width + 1;
+            let x = crate::width_rules::Kind {
+                width: v.width,
+                signed: v.signed,
+            };
+            let out_width = crate::width_rules::unary_result(UnOp::Neg, x).width;
             if narrow {
                 let bits = v.as_i128().wrapping_neg() as u128;
                 Val::new(bits, out_width, true)
@@ -229,36 +233,20 @@ fn mul(l: Val, r: Val, span: crate::span::Span) -> Result<Val, Box<Diag>> {
     }
 }
 
-// Wrapping family: keep operand width. A bare integer literal's `Val`
-// keeps its own minimal natural width (never pre-widened to match the
-// other operand, unlike the checker's compile-time-only "adapting"
-// fiction for `CtInt` — see `matched_ty`), so both operands must be
-// widened to `wmax` here before `matched_result` can find their
-// `Kind`s equal. The `.unwrap_or` reproduces the original
-// `l.signed || r.signed` bookkeeping for the one case
-// `matched_result` can still reject after widening (mismatched
-// signedness) — real fallback code, not a placeholder. `k` is
-// computed from `l.signed`/`r.signed` (field reads, not moves)
-// BEFORE the dispatch below moves `l`/`r` into `extend_bits`/
-// `wide_operands` — `Val` losing `Copy` (Task 2) means the old
-// ordering (widen first, compute `k` after) would no longer
-// compile.
+// Wrapping and bitwise: both operands are extended to the joined width. A bare
+// integer literal's `Val` keeps its own natural width until then.
+/// [`crate::width_rules::joined`] over two values.
+fn joined(l: &Val, r: &Val) -> crate::width_rules::Kind {
+    let kind = |v: &Val| crate::width_rules::Kind {
+        width: v.width,
+        signed: v.signed,
+    };
+    crate::width_rules::joined(kind(l), kind(r))
+}
+
 fn add_wrap(l: Val, r: Val) -> Val {
-    let wmax = l.width.max(r.width);
-    let k = crate::width_rules::matched_result(
-        crate::width_rules::Kind {
-            width: wmax,
-            signed: l.signed,
-        },
-        crate::width_rules::Kind {
-            width: wmax,
-            signed: r.signed,
-        },
-    )
-    .unwrap_or(crate::width_rules::Kind {
-        width: wmax,
-        signed: l.signed || r.signed,
-    });
+    let k = joined(&l, &r);
+    let wmax = k.width;
     if !l.is_wide() && !r.is_wide() && wmax <= 128 {
         let lw = extend_bits(l, wmax);
         let rw = extend_bits(r, wmax);
@@ -270,21 +258,8 @@ fn add_wrap(l: Val, r: Val) -> Val {
 }
 
 fn sub_wrap(l: Val, r: Val) -> Val {
-    let wmax = l.width.max(r.width);
-    let k = crate::width_rules::matched_result(
-        crate::width_rules::Kind {
-            width: wmax,
-            signed: l.signed,
-        },
-        crate::width_rules::Kind {
-            width: wmax,
-            signed: r.signed,
-        },
-    )
-    .unwrap_or(crate::width_rules::Kind {
-        width: wmax,
-        signed: l.signed || r.signed,
-    });
+    let k = joined(&l, &r);
+    let wmax = k.width;
     if !l.is_wide() && !r.is_wide() && wmax <= 128 {
         let lw = extend_bits(l, wmax);
         let rw = extend_bits(r, wmax);
@@ -296,21 +271,8 @@ fn sub_wrap(l: Val, r: Val) -> Val {
 }
 
 fn mul_wrap(l: Val, r: Val) -> Val {
-    let wmax = l.width.max(r.width);
-    let k = crate::width_rules::matched_result(
-        crate::width_rules::Kind {
-            width: wmax,
-            signed: l.signed,
-        },
-        crate::width_rules::Kind {
-            width: wmax,
-            signed: r.signed,
-        },
-    )
-    .unwrap_or(crate::width_rules::Kind {
-        width: wmax,
-        signed: l.signed || r.signed,
-    });
+    let k = joined(&l, &r);
+    let wmax = k.width;
     if !l.is_wide() && !r.is_wide() && wmax <= 128 {
         let lw = extend_bits(l, wmax);
         let rw = extend_bits(r, wmax);
@@ -322,21 +284,8 @@ fn mul_wrap(l: Val, r: Val) -> Val {
 }
 
 fn bitand(l: Val, r: Val) -> Val {
-    let wmax = l.width.max(r.width);
-    let k = crate::width_rules::matched_result(
-        crate::width_rules::Kind {
-            width: wmax,
-            signed: l.signed,
-        },
-        crate::width_rules::Kind {
-            width: wmax,
-            signed: r.signed,
-        },
-    )
-    .unwrap_or(crate::width_rules::Kind {
-        width: wmax,
-        signed: l.signed || r.signed,
-    });
+    let k = joined(&l, &r);
+    let wmax = k.width;
     if !l.is_wide() && !r.is_wide() && wmax <= 128 {
         let lw = extend_bits(l, wmax);
         let rw = extend_bits(r, wmax);
@@ -348,21 +297,8 @@ fn bitand(l: Val, r: Val) -> Val {
 }
 
 fn bitor(l: Val, r: Val) -> Val {
-    let wmax = l.width.max(r.width);
-    let k = crate::width_rules::matched_result(
-        crate::width_rules::Kind {
-            width: wmax,
-            signed: l.signed,
-        },
-        crate::width_rules::Kind {
-            width: wmax,
-            signed: r.signed,
-        },
-    )
-    .unwrap_or(crate::width_rules::Kind {
-        width: wmax,
-        signed: l.signed || r.signed,
-    });
+    let k = joined(&l, &r);
+    let wmax = k.width;
     if !l.is_wide() && !r.is_wide() && wmax <= 128 {
         let lw = extend_bits(l, wmax);
         let rw = extend_bits(r, wmax);
@@ -374,21 +310,8 @@ fn bitor(l: Val, r: Val) -> Val {
 }
 
 fn bitxor(l: Val, r: Val) -> Val {
-    let wmax = l.width.max(r.width);
-    let k = crate::width_rules::matched_result(
-        crate::width_rules::Kind {
-            width: wmax,
-            signed: l.signed,
-        },
-        crate::width_rules::Kind {
-            width: wmax,
-            signed: r.signed,
-        },
-    )
-    .unwrap_or(crate::width_rules::Kind {
-        width: wmax,
-        signed: l.signed || r.signed,
-    });
+    let k = joined(&l, &r);
+    let wmax = k.width;
     if !l.is_wide() && !r.is_wide() && wmax <= 128 {
         let lw = extend_bits(l, wmax);
         let rw = extend_bits(r, wmax);
@@ -644,12 +567,12 @@ pub(super) fn binary_known(
 }
 
 pub(super) fn cmp_lt(l: Val, r: Val) -> bool {
-    let wmax = l.width.max(r.width);
+    let wmax = joined(&l, &r).width;
     // Gate on width, not `is_wide()` alone — same reasoning as
     // `unary_known`: a `Bits::Small` value can still be declared wider than
     // 128 bits, and `as_i128()`/`masked()` are narrow-path-only.
     if !l.is_wide() && !r.is_wide() && l.width <= 128 && r.width <= 128 {
-        if l.signed || r.signed {
+        if joined(&l, &r).signed {
             l.as_i128() < r.as_i128()
         } else {
             l.masked() < r.masked()
@@ -658,7 +581,7 @@ pub(super) fn cmp_lt(l: Val, r: Val) -> bool {
         // Capture `signed` BEFORE `wide_operands` moves `l`/`r` — `Val`
         // losing `Copy` (Task 2) means reading `l.signed`/`r.signed` after
         // the move (as the brief's own draft code did) does not compile.
-        let signed = l.signed || r.signed;
+        let signed = joined(&l, &r).signed;
         let (lw, rw) = wide_operands(l, r, wmax);
         let ord = if signed {
             wide::cmp_signed(&lw, &rw, wmax)
@@ -670,13 +593,13 @@ pub(super) fn cmp_lt(l: Val, r: Val) -> bool {
 }
 pub(super) fn cmp_eq(l: Val, r: Val) -> bool {
     if !l.is_wide() && !r.is_wide() && l.width <= 128 && r.width <= 128 {
-        if l.signed || r.signed {
+        if joined(&l, &r).signed {
             l.as_i128() == r.as_i128()
         } else {
             l.masked() == r.masked()
         }
     } else {
-        let wmax = l.width.max(r.width);
+        let wmax = joined(&l, &r).width;
         let (lw, rw) = wide_operands(l, r, wmax);
         lw == rw
     }

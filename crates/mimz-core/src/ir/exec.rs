@@ -356,7 +356,8 @@ impl<'a> Executor<'a> {
              two's-complement reinterpretation is unsound (see lower.rs's \
              cmp_signed width guard for the same reasoning on comparisons)"
         );
-        let signed = cell.pins["a"].signed || cell.pins["b"].signed;
+        let signed =
+            crate::width_rules::joined(cell.pins["a"].kind(), cell.pins["b"].kind()).signed;
         self.binop_signed(cell, op, signed)
     }
 

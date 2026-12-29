@@ -48,6 +48,13 @@ impl Bits {
     pub fn width(&self) -> u32 {
         self.nets.len() as u32
     }
+    /// The type the width rules take.
+    pub fn kind(&self) -> crate::width_rules::Kind {
+        crate::width_rules::Kind {
+            width: self.width(),
+            signed: self.signed,
+        }
+    }
 }
 
 /// Per-net metadata. `name` is `Some(source_name)` when this net

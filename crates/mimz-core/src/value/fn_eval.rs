@@ -342,7 +342,11 @@ impl Resolver for FnEnv<'_> {
 /// `min`/`max` have one width whichever side wins, so a literal that wins
 /// does not narrow the result.
 fn wider_of(taken: &Val, a: &Val, b: &Val) -> Val {
-    let width = a.width.max(b.width);
+    let kind = |v: &Val| crate::width_rules::Kind {
+        width: v.width,
+        signed: v.signed,
+    };
+    let width = crate::width_rules::joined(kind(a), kind(b)).width;
     let taken = taken.clone();
     if width > taken.width {
         let signed = taken.signed;
