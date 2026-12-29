@@ -551,16 +551,17 @@ pub(super) fn binary_known(
         BinOp::Ge => Val::new((!cmp_lt(l, r)) as u128, 1, false),
         BinOp::LogicAnd => Val::new(l.lsb() & r.lsb(), 1, false),
         BinOp::LogicOr => Val::new(l.lsb() | r.lsb(), 1, false),
-        // `??` is always rewritten to `IfExpr` by `Rw::expr` during
-        // elaboration (crates/mimz-sim/src/sim/elaborate/rewrite.rs) before the
-        // kernel ever calls `binary_known` — so this arm is unreachable in
-        // practice. Still a typed error rather than a panic: this function
-        // returns `Result`, and a future caller of `binary_known` that skips
-        // elaboration must get a diagnosable error, not a crashed process.
+        // Elaboration rewrites `??` in module logic to an `IfExpr`. A `test`
+        // block's expressions are not elaborated, so one written there ends
+        // up here (BUG-140).
         BinOp::Coalesce => {
             return Err(Box::new(
-                Diag::new(span, "?? should have been lowered during elaboration")
-                    .with_code("S0241"),
+                Diag::new(
+                    span,
+                    "`??` does not work in a `test` block — expect on the bundle's \
+                     `_valid` and `_data` signals instead",
+                )
+                .with_code("S0241"),
             ));
         }
     })
