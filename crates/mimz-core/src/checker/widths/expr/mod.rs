@@ -231,8 +231,12 @@ impl<'a> Checker<'a> {
                 // value; an unsigned ConstVal fits if it has ROOM for an
                 // implicit sign bit (width < n), a negative ConstVal fits
                 // if its own tight two's-complement width is <= n.
-                let effective_width = if v.signed { v.width } else { v.width + 1 };
-                if effective_width > n as u32 {
+                let sibling = crate::width_rules::Kind {
+                    width: n as u32,
+                    signed: true,
+                };
+                if crate::width_rules::constant_beside(v.width, v.signed, sibling).width > n as u32
+                {
                     self.err(
                         cx.file,
                         span,

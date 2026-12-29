@@ -454,7 +454,8 @@ impl Emitter<'_> {
             return text;
         };
         if let ExprKind::Int { value, raw } = &operand.kind {
-            let width = kind.width.max(crate::bits::natural_width(value));
+            let natural = crate::bits::natural_width(value);
+            let width = crate::width_rules::constant_beside(natural, false, kind).width;
             // A sibling sized by a parameter may be narrower than the
             // default in some instance, so the literal goes in a wire.
             // Wrapping results are cut to their own width elsewhere.
@@ -474,22 +475,14 @@ impl Emitter<'_> {
             }
         }
         // A parameter has no value here; it takes the sibling's width.
-        let value = consteval::eval(operand, &self.env).map_or(0, |v| v.to_i128_saturating());
-        if value < 0 && !kind.signed {
+        let value = consteval::eval(operand, &self.env).ok();
+        if value.as_ref().is_some_and(|v| v.signed) && !kind.signed {
             return text;
         }
-        let needed = if kind.signed {
-            let magnitude = if value < 0 { !value } else { value };
-            129 - magnitude.leading_zeros()
-        } else {
-            128 - value.leading_zeros()
-        };
-        self.hoist_slice_base_if_needed(
-            format!("({text})"),
-            kind.width.max(needed),
-            kind.signed,
-            sibling,
-        )
+        let width = value.map_or(kind.width, |v| {
+            crate::width_rules::constant_beside(v.width, v.signed, kind).width
+        });
+        self.hoist_slice_base_if_needed(format!("({text})"), width, kind.signed, sibling)
     }
 
     /// Render `child` at a position that is (`allow_shift: true`) or is
