@@ -192,7 +192,9 @@ parameter default values and does not cover arrays, enums or `fn` calls.
 **Closed 2026-12-29 (stage 5).** All three criteria hold. The last copies were
 the lossless growth formula in IR lowering and validation, the join of two
 operand types in the simulator and IR, and negation's extra bit; all call
-`width_rules.rs` now. The checker's demand that two operands or branches have
+`width_rules.rs` now. A second pass found four more (signedness in `ir::exec`
+and the IR Verilog backend, and a constant's width beside a sized value in the
+checker and emitter), which call it too. The checker's demand that two operands or branches have
 the same type stays in the checker: it is type equality, not a width formula.
 
 ---
