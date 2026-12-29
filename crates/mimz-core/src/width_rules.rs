@@ -10,12 +10,12 @@
 //! operator rule; both sides call into it instead of each carrying
 //! their own copy.
 //!
-//! Started narrow — `shift_result`/`slice_result`, the two operators
-//! Stage 4's T3 conformance table begins with — and has since grown:
-//! `lossless_result` and `matched_result` live here too, with
-//! `checker/widths/ops/mod.rs` calling into them. The `concat` family
-//! remains local to `checker/widths/ops/mod.rs`, as explicit follow-up
-//! work — not an oversight, a scoping decision.
+//! Every width and signedness rule for an expression lives here, and the
+//! checker, emitter, simulator and IR call it (GAP-1). `width_agreement.rs`
+//! compares what they answer. Outside its reach: widths written over module
+//! parameters (`emit_verilog/symbolic.rs`), the model of Verilog's own sizing
+//! (`emit_verilog/self_determined.rs`), and the checker's requirement that two
+//! operands or branches have the same type, which is type equality.
 
 use crate::ast::{BinOp, Builtin, Expr, ExprKind, UnOp};
 
@@ -109,6 +109,21 @@ pub fn constant_beside(natural: u32, negative: bool, sibling: Kind) -> Kind {
         width: sibling.width.max(own),
         signed,
     }
+}
+
+/// The type two operands work at once a constant has taken its sibling's: the
+/// wider of the two, signed if either is.
+pub fn joined(a: Kind, b: Kind) -> Kind {
+    Kind {
+        width: a.width.max(b.width),
+        signed: a.signed || b.signed,
+    }
+}
+
+/// The width of `a + b`, `a - b` (`is_mul` false) or `a * b`: enough to lose
+/// nothing.
+pub fn lossless_width(a: u32, b: u32, is_mul: bool) -> u32 {
+    if is_mul { a + b } else { a.max(b) + 1 }
 }
 
 /// The type of a unary operator's result: `-` gains the carry bit and `~`
@@ -274,13 +289,8 @@ pub fn lossless_result(a: Kind, b: Kind, is_mul: bool) -> Result<Kind, RuleError
     if a.signed != b.signed {
         return Err(RuleError::KindMismatch { a, b });
     }
-    let width = if is_mul {
-        a.width + b.width
-    } else {
-        a.width.max(b.width) + 1
-    };
     Ok(Kind {
-        width,
+        width: lossless_width(a.width, b.width, is_mul),
         signed: a.signed,
     })
 }

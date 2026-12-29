@@ -159,12 +159,17 @@ fn expected_widths(
             ("q", pins["d"].width()),
             ("arst", 1),
         ]),
-        CellKind::Add | CellKind::Sub => {
-            Ok(vec![("out", pins["a"].width().max(pins["b"].width()) + 1)])
+        CellKind::Add | CellKind::Sub | CellKind::Mul => {
+            let is_mul = matches!(kind, CellKind::Mul);
+            let (a, b) = (pins["a"].width(), pins["b"].width());
+            Ok(vec![(
+                "out",
+                crate::width_rules::lossless_width(a, b, is_mul),
+            )])
         }
-        CellKind::Mul => Ok(vec![("out", pins["a"].width() + pins["b"].width())]),
         CellKind::AddWrap | CellKind::SubWrap | CellKind::MulWrap => {
-            Ok(vec![("out", pins["a"].width().max(pins["b"].width()))])
+            let width = crate::width_rules::joined(pins["a"].kind(), pins["b"].kind()).width;
+            Ok(vec![("out", width)])
         }
         CellKind::Shl => {
             let a_w = pins["a"].width();

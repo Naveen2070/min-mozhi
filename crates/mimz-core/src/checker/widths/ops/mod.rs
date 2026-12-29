@@ -103,7 +103,13 @@ impl<'a> Checker<'a> {
         }
         match op {
             UnOp::Neg => match t {
-                Ty::Signed(n) => Ty::Signed(n + 1), // lossless: gains the carry bit
+                Ty::Signed(n) => {
+                    let x = crate::width_rules::Kind {
+                        width: n as u32,
+                        signed: true,
+                    };
+                    Ty::Signed(u128::from(crate::width_rules::unary_result(op, x).width))
+                }
                 other => {
                     self.err(
                         cx.file,
