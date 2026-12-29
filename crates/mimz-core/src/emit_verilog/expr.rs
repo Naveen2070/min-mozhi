@@ -3,6 +3,7 @@
 //! and builtin casts. `subst` replaces child-module parameter names with
 //! instance arguments when rendering child port widths.
 
+use super::enum_widths::{binary, fields_width, int, payload_ident, payload_name};
 use super::*;
 use std::borrow::Cow;
 
@@ -712,6 +713,8 @@ impl Emitter<'_> {
         let t = self.hoist_width_effect_operand(then, t, &decls, allow_shift);
         let f = self.expr_subst(els, subst, arrays);
         let f = self.hoist_width_effect_operand(els, f, &decls, allow_shift);
+        let t = self.shift_branch(then, t);
+        let f = self.shift_branch(els, f);
         let t = self.signed_beside(then, els, t, false);
         let f = self.signed_beside(els, then, f, false);
         format!("(({c}) ? ({t}) : ({f}))")
@@ -761,8 +764,11 @@ impl Emitter<'_> {
             // substitution map: binding_name → scrutinee[hi:lo] slice expr.
             // These are merged into `subst` when rendering the arm value.
             let binding_exprs: Vec<(String, Expr)> = self.arm_binding_exprs(arm, scrutinee);
+            let outer = (Rc::clone(&self.cur_decls), self.param_widths.clone());
+            let wires = self.bind_arm(arm, &binding_exprs, subst, arrays);
             let mut arm_subst: HashMap<&str, &Expr> = subst.clone();
             for (name, expr) in &binding_exprs {
+                let expr = wires.get(name).unwrap_or(expr);
                 arm_subst.insert(name.as_str(), expr);
             }
 
@@ -782,10 +788,12 @@ impl Emitter<'_> {
             // `arm.value`, so a shift arm here is self-determined exactly
             // when the `match` itself is (BUG-55).
             let v = self.hoist_width_effect_operand(&value, v, &decls, allow_shift);
+            let v = self.shift_branch(&value, v);
             let v = match sibling {
                 Some(sibling) => self.signed_beside(&value, sibling, v, false),
                 None => v,
             };
+            (self.cur_decls, self.param_widths) = outer;
             let is_last = arm_idx == arms.len() - 1;
             let is_wild = arm.patterns.iter().any(|p| matches!(p, Pattern::Wildcard));
             if is_last || is_wild {
@@ -1906,13 +1914,10 @@ impl Emitter<'_> {
                 args,
             } => {
                 let edecl = self
-                    .project
-                    .first_enum(&enum_name.name)
+                    .enum_in_scope(&enum_name.name)
                     .expect("checker already validated this enum exists");
-                let total_w = edecl
-                    .inferred_total_width
-                    .get()
-                    .expect("checker must run before emit") as u128;
+                let total_w = u128::from(self.enum_total(edecl));
+                let parametric = self.enum_is_parametric(edecl);
                 let tag_w = clog2(edecl.variants.len()) as u128;
                 let max_payload_w = total_w - tag_w;
                 let idx = edecl
@@ -1952,15 +1957,17 @@ impl Emitter<'_> {
                 }
                 let mut used_w = 0u128;
                 for (a, field) in args.iter().zip(decl_v.fields.iter()) {
-                    let field_w: u128 = match &field.ty {
-                        Type::Bit => 1,
-                        Type::Bits(e) | Type::Signed(e) => consteval::eval(e, &self.env)
-                            .map(|x| x.to_i128_saturating())
-                            .unwrap_or(0)
-                            as u128,
-                        Type::Named(_) | Type::Bundle { .. } | Type::Array { .. } => 0,
-                    };
+                    let field_w = u128::from(self.field_total(&field.ty));
                     used_w += field_w;
+                    let sized_by_parameter = matches!(&field.ty, Type::Bits(w) | Type::Signed(w)
+                        if consteval::eval(w, &self.env).is_err());
+                    if sized_by_parameter && consteval::eval(a, &self.env).is_ok() {
+                        // A literal cannot take its width from a parameter,
+                        // so a wire of the field's width holds it.
+                        let text = self.expr(a);
+                        parts.push(self.hoist_field(&field.ty, text));
+                        continue;
+                    }
                     parts.push(match consteval::eval(a, &self.env) {
                         Ok(v) => {
                             let fw = field_w as u32;
@@ -1992,7 +1999,16 @@ impl Emitter<'_> {
                     });
                 }
                 let padding_w = max_payload_w - used_w;
-                if padding_w > 0 {
+                if parametric {
+                    // Padding is what the widest variant has over this one,
+                    // which may be nothing in one instance and not another.
+                    let used = fields_width(decl_v.fields.iter().map(|f| &f.ty), variant.span);
+                    let used = self.expr(&used);
+                    if self.enum_payload_text(edecl) != used {
+                        let payload = payload_name(&edecl.name.name);
+                        parts.push(format!("{{({payload} - ({used})){{1'b0}}}}"));
+                    }
+                } else if padding_w > 0 {
                     parts.push(format!("{padding_w}'d0"));
                 }
                 format!("{{{}}}", parts.join(", "))
@@ -2003,14 +2019,11 @@ impl Emitter<'_> {
     /// Render the condition for a `Pattern::Variant` match arm:
     /// - tag-only enum: `(s == ENUM_VARIANT)` (unchanged from before)
     /// - tagged enum: `(s[total-1:max_payload_w] == tag_w'd<index>)`
-    fn variant_cond(&self, s: &str, enum_name: &str, variant_name: &str) -> String {
-        let Some(edecl) = self.project.first_enum(enum_name) else {
+    fn variant_cond(&mut self, s: &str, enum_name: &str, variant_name: &str) -> String {
+        let Some(edecl) = self.enum_in_scope(enum_name) else {
             return format!("({s} == {})", self.enum_const(enum_name, variant_name));
         };
-        let total_w = match edecl.inferred_total_width.get() {
-            Some(w) => w as u128,
-            None => return format!("({s} == {})", self.enum_const(enum_name, variant_name)),
-        };
+        let total_w = u128::from(self.enum_total(edecl));
         let tag_w = clog2(edecl.variants.len()) as u128;
         let max_payload_w = total_w - tag_w;
         if max_payload_w == 0 {
@@ -2023,10 +2036,82 @@ impl Emitter<'_> {
                 .iter()
                 .position(|v| v.name.name == variant_name)
                 .expect("variant not found — checker must run before emitter");
-            let hi = total_w - 1;
-            let lo = max_payload_w;
+            let (hi, lo) = if self.enum_is_parametric(edecl) {
+                let lo = payload_name(&edecl.name.name);
+                (format!("{lo} + {}", tag_w - 1), lo)
+            } else {
+                ((total_w - 1).to_string(), max_payload_w.to_string())
+            };
             format!("({s}[{hi}:{lo}] == {tag_w}'d{idx})")
         }
+    }
+
+    /// `text`, in a wire of its own width if it is a `>>` of a `signed`
+    /// value: a literal in the other branch is 32 bits, and the operand would
+    /// be sign-extended to that before the logical shift (BUG-151).
+    fn shift_branch(&mut self, branch: &Expr, text: String) -> String {
+        let signed_shift = matches!(&branch.kind, ExprKind::Binary { op: BinOp::Shr, lhs, .. }
+            if self.symbolic_signed(lhs));
+        if !signed_shift {
+            return text;
+        }
+        let decls = Rc::clone(&self.cur_decls);
+        match crate::emit_verilog::kinds::infer_kind(branch, &decls, &self.env) {
+            Some(k) => self.hoist_slice_base_if_needed(text, k.width, true, branch),
+            // No width at the defaults: it is over the parameters.
+            None => format!("$signed({text})"),
+        }
+    }
+
+    /// Declares the names `arm` binds, for as long as its value is rendered.
+    /// A slice is unsigned Verilog, so a `signed` field gets a signed wire
+    /// (BUG-150): returned as the name's replacement.
+    fn bind_arm(
+        &mut self,
+        arm: &Arm,
+        bindings: &[(String, Expr)],
+        subst: &HashMap<&str, &Expr>,
+        arrays: &ArrayScope,
+    ) -> HashMap<String, Expr> {
+        let decls = crate::emit_verilog::kinds::arm_decls(arm, &self.cur_decls).into_owned();
+        self.cur_decls = Rc::new(decls);
+        let mut wires = HashMap::new();
+        for (name, slice) in bindings {
+            let Some(kind) = self.cur_decls.get(name).copied() else {
+                continue;
+            };
+            let ident = |n: &str| Expr {
+                kind: ExprKind::Ident(n.to_string()),
+                span: slice.span,
+            };
+            // A width over the parameters is the slice's, in Verilog text.
+            if let Some(width) = self.binding_width(slice) {
+                self.param_widths.insert(name.clone(), width);
+            }
+            if !kind.signed {
+                continue;
+            }
+            let text = self.expr_subst(slice, subst, arrays);
+            let wire = self.hoist_slice_base_if_needed(text, kind.width, true, &ident(name));
+            Rc::make_mut(&mut self.cur_decls).insert(wire.clone(), kind);
+            if let Some(width) = self.param_widths.get(name).cloned() {
+                self.param_widths.insert(wire.clone(), width);
+            }
+            wires.insert(name.clone(), ident(&wire));
+        }
+        wires
+    }
+
+    /// The width of a payload slice over the parameters, if it names one.
+    fn binding_width(&mut self, slice: &Expr) -> Option<String> {
+        let ExprKind::Slice { hi, lo, .. } = &slice.kind else {
+            return None;
+        };
+        if consteval::eval(hi, &self.env).is_ok() && consteval::eval(lo, &self.env).is_ok() {
+            return None;
+        }
+        let (hi, lo) = (self.expr(hi), self.expr(lo));
+        Some(format!("(({hi}) - ({lo})) + 1"))
     }
 
     /// For a tagged enum match arm, build a list of `(binding_name, slice_expr)`
@@ -2045,13 +2130,11 @@ impl Emitter<'_> {
             if bindings.is_empty() {
                 continue;
             }
-            let Some(edecl) = self.project.first_enum(&enum_name.name) else {
+            let Some(edecl) = self.enum_in_scope(&enum_name.name) else {
                 continue;
             };
-            let total_w = match edecl.inferred_total_width.get() {
-                Some(w) => w as u128,
-                None => continue,
-            };
+            let total_w = u128::from(self.enum_total(edecl));
+            let parametric = self.enum_is_parametric(edecl);
             let tag_w = clog2(edecl.variants.len()) as u128;
             let max_payload_w = total_w - tag_w;
             if max_payload_w == 0 {
@@ -2069,21 +2152,7 @@ impl Emitter<'_> {
                 "E0806 should have rejected this"
             );
             for (field, binding) in vdecl.fields.iter().zip(bindings.iter()) {
-                let field_w: u128 = match &field.ty {
-                    Type::Bit => 1,
-                    Type::Bits(e) | Type::Signed(e) => consteval::eval(e, &self.env)
-                        .map(|x| x.to_i128_saturating())
-                        .unwrap_or(0)
-                        as u128,
-                    Type::Named(_) => 0, // E0807: already rejected by checker
-                    // Bundles are not valid enum payload fields (checker enforces).
-                    Type::Bundle { .. } => 0,
-                    // Arrays sit in the SAME category as bundles here: neither is a
-                    // scalar bit-vector payload field. An array field folds to 0
-                    // (skipped below, like a bundle), matching the sibling arm
-                    // exactly rather than inventing new behavior.
-                    Type::Array { .. } => 0,
-                };
+                let field_w = u128::from(self.field_total(&field.ty));
                 debug_assert!(
                     field_w > 0,
                     "E0807 should have rejected zero-width payload fields before emit/sim"
@@ -2095,23 +2164,27 @@ impl Emitter<'_> {
                 let lo = cursor - field_w;
                 cursor -= field_w;
                 let sp = scrutinee.span;
+                let (hi, lo) = if parametric {
+                    // Counted down from the top of the payload, over the
+                    // parameters.
+                    let payload = payload_ident(&edecl.name.name, sp);
+                    let done = vdecl.fields.iter().take(out.len() + 1).map(|f| &f.ty);
+                    let below = binary(BinOp::Sub, payload, fields_width(done, sp));
+                    let width = fields_width(std::iter::once(&field.ty), sp);
+                    let hi = binary(
+                        BinOp::Sub,
+                        binary(BinOp::Add, below.clone(), width),
+                        int(1, sp),
+                    );
+                    (hi, below)
+                } else {
+                    (int(hi as u32, sp), int(lo as u32, sp))
+                };
                 let slice_expr = Expr {
                     kind: ExprKind::Slice {
                         base: Box::new(scrutinee.clone()),
-                        hi: Box::new(Expr {
-                            kind: ExprKind::Int {
-                                value: hi.into(),
-                                raw: hi.to_string(),
-                            },
-                            span: sp,
-                        }),
-                        lo: Box::new(Expr {
-                            kind: ExprKind::Int {
-                                value: lo.into(),
-                                raw: lo.to_string(),
-                            },
-                            span: sp,
-                        }),
+                        hi: Box::new(hi),
+                        lo: Box::new(lo),
                     },
                     span: sp,
                 };

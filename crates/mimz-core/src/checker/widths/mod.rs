@@ -290,41 +290,45 @@ impl<'a> Checker<'a> {
     pub(super) fn check_widths(&mut self) {
         let files = self.files;
 
-        // Function bodies are monomorphic: check each canonical fn once.
-        // Also check top-level enum payload field types (E0807).
+        // Every enum gets its width before any body is checked: `encoding`
+        // and tagged patterns may name an enum declared further down
+        // (BUG-146). Top-level enums also report their E0807 here; a
+        // module's are reported when its body is walked, under the
+        // parameter values in use.
         for (file, f) in files.iter().enumerate() {
             for item in &f.items {
                 match item {
-                    TopItem::Func(func) => {
-                        let canonical = self
-                            .funcs
-                            .get(&func.name.name)
-                            .is_some_and(|&(_, c)| std::ptr::eq(c, func));
-                        if canonical {
-                            self.check_func_body_widths(file, func);
-                        }
-                    }
                     TopItem::Enum(e) => {
-                        let env = self.file_consts[file].clone();
-                        let mut cx = Wcx {
-                            inst_slots: HashMap::new(),
-                            loop_vars: Vec::new(),
-                            file,
-                            sc: Rc::new(Scope {
-                                names: HashMap::new(),
-                            }),
-                            env,
-                            sigs: HashMap::new(),
-                        };
-                        let (tag_w, max_payload_w) = self.enum_tag_and_payload_widths(&mut cx, e);
-                        let total_w = if max_payload_w == 0 {
-                            tag_w
-                        } else {
-                            tag_w + max_payload_w
-                        };
-                        e.inferred_total_width.set(Some(total_w as u32));
+                        let mut cx = self.bare_wcx(file);
+                        self.size_enum(&mut cx, e);
+                    }
+                    TopItem::Module(m) => {
+                        let mut cx = self.bare_wcx(file);
+                        for p in &m.params {
+                            if let Some(d) = &p.default
+                                && let Ok(v) = consteval::eval(d, &cx.env)
+                            {
+                                cx.env.insert(p.name.name.clone(), v);
+                            }
+                        }
+                        self.size_module_enums(&mut cx, &m.items);
                     }
                     _ => {}
+                }
+            }
+        }
+
+        // Function bodies are monomorphic: check each canonical fn once.
+        for (file, f) in files.iter().enumerate() {
+            for item in &f.items {
+                if let TopItem::Func(func) = item {
+                    let canonical = self
+                        .funcs
+                        .get(&func.name.name)
+                        .is_some_and(|&(_, c)| std::ptr::eq(c, func));
+                    if canonical {
+                        self.check_func_body_widths(file, func);
+                    }
                 }
             }
         }
@@ -430,9 +434,55 @@ impl<'a> Checker<'a> {
         };
         self.collect_sigs(&mut cx, &m.items);
         self.collect_inst_slots(&mut cx, &m.items, false);
+        self.size_module_enums(&mut cx, &m.items);
         let mut found = Vec::new();
         self.walk_width_items(&mut cx, &m.items, &mut found);
         found
+    }
+
+    /// A context holding only `file`'s constants, for what is sized outside
+    /// any module body.
+    fn bare_wcx(&self, file: usize) -> Wcx<'a> {
+        Wcx {
+            inst_slots: HashMap::new(),
+            loop_vars: Vec::new(),
+            file,
+            sc: Rc::new(Scope {
+                names: HashMap::new(),
+            }),
+            env: self.file_consts[file].clone(),
+            sigs: HashMap::new(),
+        }
+    }
+
+    /// Records the on-wire width of `e`: its tag plus its widest payload.
+    fn size_enum(&mut self, cx: &mut Wcx<'a>, e: &'a EnumDecl) {
+        let (tag_w, max_payload_w) = self.enum_tag_and_payload_widths(cx, e);
+        e.inferred_total_width
+            .set(Some((tag_w + max_payload_w) as u32));
+    }
+
+    /// Sizes every enum declared in `items`, without reporting anything.
+    fn size_module_enums(&mut self, cx: &mut Wcx<'a>, items: &'a [ModuleItem]) {
+        for item in items {
+            match item {
+                ModuleItem::Enum(e) => {
+                    let before = self.diags.len();
+                    self.size_enum(cx, e);
+                    self.diags.truncate(before);
+                }
+                ModuleItem::ConstIf { then, els, .. } => {
+                    // Both arms: a skipped one must still not be left unsized.
+                    // The arm that is taken is sized again when walked.
+                    self.size_module_enums(cx, then);
+                    if let Some(els) = els {
+                        self.size_module_enums(cx, els);
+                    }
+                }
+                ModuleItem::Repeat(r) => self.size_module_enums(cx, &r.items),
+                _ => {}
+            }
+        }
     }
 
     fn unshadow(&mut self, cx: &mut Wcx<'a>, name: &str, shadowed: Option<consteval::ConstVal>) {

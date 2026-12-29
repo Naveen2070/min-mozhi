@@ -405,6 +405,11 @@ fn extend_to(e: Expr, width: u32, span: crate::span::Span) -> Expr {
     }
 }
 
+/// Bits of `e`'s values under this instance's constants and parameters.
+fn enum_total(e: &crate::ast::EnumDecl, consts: &BTreeMap<String, i128>) -> u32 {
+    crate::enum_layout::total_width(e, &|w| const_eval(w, consts).ok().map(|v| v as u32))
+}
+
 /// `clog2` matching the Verilog emitter and the `clog2` const-builtin: the bit
 /// width of an `n`-variant enum encoding (one source of truth, so they agree).
 fn clog2(n: usize) -> u32 {

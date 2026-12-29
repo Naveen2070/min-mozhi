@@ -249,7 +249,8 @@ pub(crate) fn verilog_self_determined_kind(
         ExprKind::Match { arms, .. } => {
             let mut w = 0u32;
             for a in arms {
-                w = w.max(self_determined_operand_width(&a.value, decls, env)?);
+                let decls = crate::emit_verilog::kinds::arm_decls(a, decls);
+                w = w.max(self_determined_operand_width(&a.value, &decls, env)?);
             }
             Some(Kind {
                 width: w,

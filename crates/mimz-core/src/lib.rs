@@ -29,6 +29,7 @@ pub mod comb;
 pub mod diag;
 pub mod elaborate;
 pub mod emit_verilog;
+mod enum_layout;
 pub mod explain;
 pub mod ir;
 pub mod lexer;

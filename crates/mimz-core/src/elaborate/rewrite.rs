@@ -288,10 +288,7 @@ impl<'d, 's> Rw<'d, 's> {
                     .with_code("S0116"),
                 )
             })?;
-        let total_w = edecl
-            .inferred_total_width
-            .get()
-            .expect("checker must run before elaborate") as u128;
+        let total_w = u128::from(enum_total(edecl, self.consts));
         let tag_w = clog2(edecl.variants.len()) as u128;
         let max_payload_w = total_w - tag_w;
         if max_payload_w == 0 {
@@ -359,7 +356,7 @@ impl<'d, 's> Rw<'d, 's> {
                             .with_code("S0116"),
                         )
                     })?;
-                return Ok(variant_value(edecl, idx, e.span));
+                return Ok(variant_value(edecl, idx, self.consts, e.span));
             }
             // `inst.port` → flat wire `inst_port`.
             if self.insts.contains(b) {
@@ -421,18 +418,7 @@ impl<'d, 's> Rw<'d, 's> {
                             .with_code("S0116"),
                         )
                     })?;
-                // note: fallback only correct for tag-only enums
-                let total_w = edecl
-                    .inferred_total_width
-                    .get()
-                    .unwrap_or_else(|| {
-                        debug_assert!(
-                            edecl.variants.iter().all(|v| v.fields.is_empty()),
-                            "tagged enum reached pattern fallback without inferred_total_width — run checker first"
-                        );
-                        clog2(edecl.variants.len())
-                    })
-                    as u128;
+                let total_w = u128::from(enum_total(edecl, self.consts));
                 let tag_w = clog2(edecl.variants.len()) as u128;
                 let max_payload_w = total_w - tag_w;
                 if max_payload_w == 0 {
@@ -481,16 +467,7 @@ impl<'d, 's> Rw<'d, 's> {
             let Some(edecl) = self.enums.get(&enum_name.name) else {
                 continue;
             };
-            let total_w = edecl
-                .inferred_total_width
-                .get()
-                .unwrap_or_else(|| {
-                    debug_assert!(
-                        edecl.variants.iter().all(|v| v.fields.is_empty()),
-                        "tagged enum reached pattern fallback without inferred_total_width — run checker first"
-                    );
-                    clog2(edecl.variants.len())
-                }) as u128;
+            let total_w = u128::from(enum_total(edecl, self.consts));
             let tag_w = clog2(edecl.variants.len()) as u128;
             let max_payload_w = total_w - tag_w;
             if max_payload_w == 0 {
@@ -527,17 +504,25 @@ impl<'d, 's> Rw<'d, 's> {
                 cursor -= field_w;
                 let span = binding.span;
                 // binding → scrutinee[hi:lo]
-                out.insert(
-                    binding.name.clone(),
-                    Expr {
-                        kind: ExprKind::Slice {
-                            base: Box::new(scrutinee.clone()),
-                            hi: Box::new(int_expr(hi as i128, span)),
-                            lo: Box::new(int_expr(lo as i128, span)),
+                let mut value = Expr {
+                    kind: ExprKind::Slice {
+                        base: Box::new(scrutinee.clone()),
+                        hi: Box::new(int_expr(hi as i128, span)),
+                        lo: Box::new(int_expr(lo as i128, span)),
+                    },
+                    span,
+                };
+                // A slice is unsigned whatever the field is (BUG-150).
+                if matches!(field.ty, ast::Type::Signed(_)) {
+                    value = Expr {
+                        kind: ExprKind::Call {
+                            func: crate::ast::Builtin::SignedCast,
+                            args: vec![value],
                         },
                         span,
-                    },
-                );
+                    };
+                }
+                out.insert(binding.name.clone(), value);
             }
             return Ok(out);
         }
@@ -633,9 +618,14 @@ impl<'d, 's> Rw<'d, 's> {
 
 /// The value of a variant named without arguments: the tag sits above the
 /// payload bits of the widest variant, which read as zero.
-fn variant_value(e: &ast::EnumDecl, idx: usize, span: crate::span::Span) -> Expr {
+fn variant_value(
+    e: &ast::EnumDecl,
+    idx: usize,
+    consts: &BTreeMap<String, i128>,
+    span: crate::span::Span,
+) -> Expr {
     let tag_w = clog2(e.variants.len());
-    let total_w = e.inferred_total_width.get().unwrap_or(tag_w);
+    let total_w = enum_total(e, consts);
     let payload_w = total_w.saturating_sub(tag_w);
     if payload_w == 0 {
         return int_expr(idx as i128, span);

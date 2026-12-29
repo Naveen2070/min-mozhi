@@ -212,15 +212,7 @@ impl<'a> Checker<'a> {
                         }
                     }
                 }
-                ModuleItem::Enum(e) => {
-                    let (tag_w, max_payload_w) = self.enum_tag_and_payload_widths(cx, e);
-                    let total_w = if max_payload_w == 0 {
-                        tag_w
-                    } else {
-                        tag_w + max_payload_w
-                    };
-                    e.inferred_total_width.set(Some(total_w as u32));
-                }
+                ModuleItem::Enum(e) => self.size_enum(cx, e),
                 ModuleItem::ConstIf {
                     cond, then, els, ..
                 } => {
