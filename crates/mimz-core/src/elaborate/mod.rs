@@ -39,6 +39,7 @@ use registry::{
     resolve_bundle_fields_sim,
 };
 use rewrite::Rw;
+pub use rewrite::resolve_test_enums;
 
 // Max `repeat` iterations the simulator will unroll — the same crate-root
 // constant the emitter uses, so a design that compiles also elaborates (the

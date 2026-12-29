@@ -132,6 +132,15 @@ fn drive_then_tick_feeds_an_input() {
 }
 
 #[test]
+fn a_test_can_name_an_enum_variant_bug_166() {
+    let src = "enum State { A, B, C }\nmodule M {\n  in st: State\n  out q: bit\n  \
+             q = st == State.C\n}\ntest \"variants\" for M {\n  st = State.C\n  expect q == 1\n  \
+             st = State.A\n  expect q == (st == State.C)\n}\n";
+    let outs = run(src);
+    assert!(passes(&outs[0]));
+}
+
+#[test]
 fn sync_double_flop_settles_after_two_dst_clock_cycles() {
     // `fast_reg` lives in `clk_src`'s own domain (via its `on rise`
     // block) rather than a bare domain-free `in` port — closer to real

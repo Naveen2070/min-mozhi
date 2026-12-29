@@ -406,7 +406,8 @@ pub fn emit_testbench(
                                 }
                             }
                         }
-                        Type::Named(_) => String::new(),
+                        // An enum port is as wide as the module declares it.
+                        Type::Named(_) => em.width(ty),
                         Type::Bundle { .. } => String::new(), // split above
                         Type::Array { .. } => unreachable!(
                             "array types are rejected by the checker (E0416) for module \
@@ -538,7 +539,12 @@ pub fn emit_testbench(
         // reported FAIL at time 0 without this.
         em.out.push_str("    #1;\n");
 
-        emit_test_stmts(&mut em, &test.body, "    ");
+        let consts = test_env
+            .iter()
+            .map(|(k, v)| (k.clone(), v.to_i128_saturating()))
+            .collect();
+        let body = crate::elaborate::resolve_test_enums(files, &dut.name.name, &consts, &test.body);
+        emit_test_stmts(&mut em, &body, "    ");
 
         em.out.push_str("    $display(\"PASS\");\n");
         // Task 8 #2: the DUT's `__cover_N_count` registers were incremented and read by
@@ -768,6 +774,15 @@ test \"edge_case\" for Buf {
         let src = "bundle P { v: bit, dd: bits[8] }\nmodule M {\n  in p: P\n  out y: P\n  y = p\n}\ntest \"t\" for M {\n  p_v = 1\n  p_dd = 7\n  expect y_dd == 7\n}\n";
         let tb = compile_tb(src).unwrap_or_else(|d| panic!("expected this to compile: {d:?}"));
         for line in ["reg p_v;", "reg [8-1:0] p_dd;", ".p_dd(p_dd)", ".y_v(y_v)"] {
+            assert!(tb.contains(line), "missing `{line}` in:\n{tb}");
+        }
+    }
+
+    #[test]
+    fn an_enum_port_and_variant_reach_the_testbench_bug_166() {
+        let src = "enum State { A, B, C }\nmodule M {\n  in st: State\n  out q: bit\n  q = st == State.C\n}\ntest \"t\" for M {\n  st = State.C\n  expect q == 1\n}\n";
+        let tb = compile_tb(src).unwrap_or_else(|d| panic!("expected this to compile: {d:?}"));
+        for line in ["reg [1:0] st;", "st <= 2;"] {
             assert!(tb.contains(line), "missing `{line}` in:\n{tb}");
         }
     }
