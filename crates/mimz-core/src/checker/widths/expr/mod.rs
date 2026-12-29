@@ -552,7 +552,7 @@ impl<'a> Checker<'a> {
                     {
                         let (elem_width, elem_signed, expected) =
                             (*elem_width, *elem_signed, *expected);
-                        self.infer_ty(cx, arg);
+                        let inferred = self.infer_ty(cx, arg);
                         let actual = elems.len() as u128;
                         if actual != expected {
                             self.err(
@@ -568,33 +568,18 @@ impl<'a> Checker<'a> {
                                  parameter's declared length",
                             );
                         }
-                        // Each literal element's own fit against the param's
-                        // declared elem type (e.g. `f([300, 1, 1, 1])` into a
-                        // `bits[8][4]` param) — the length check above only
-                        // compares element *count*. `self.infer_ty(cx, arg)`
-                        // above already walked every element once for the
-                        // array literal's OWN internal consistency (E0411/
-                        // E0412/E0414), so this matches on the raw `Int`
-                        // literal directly (via `fit`) instead of re-running
-                        // `infer_ty`/`check_expr` on each element, which would
-                        // double-report any inner error a non-literal element
-                        // has.
-                        let elem_ty = if elem_signed {
-                            Ty::Signed(elem_width)
-                        } else {
-                            bits(elem_width)
-                        };
-                        for el in elems {
-                            if let ExprKind::Int { value, .. } = &el.kind {
-                                let w = crate::bits::natural_width(value);
-                                if w <= crate::width_rules::MAX_WIDTH as u32 {
-                                    let cv = consteval::ConstVal {
-                                        bits: crate::bits::retag(value, w),
-                                        width: w,
-                                        signed: false,
-                                    };
-                                    self.fit(cx, el.span, &cv, elem_ty.clone());
-                                }
+                        // Every element must be the parameter's element type
+                        // (BUG-141). An `Unknown` array has its errors
+                        // already; otherwise each element typed cleanly, so
+                        // checking it again reports only the mismatch.
+                        if !matches!(inferred, Ty::Unknown) {
+                            let elem_ty = if elem_signed {
+                                Ty::Signed(elem_width)
+                            } else {
+                                bits(elem_width)
+                            };
+                            for el in elems {
+                                self.check_expr(cx, el, elem_ty.clone());
                             }
                         }
                         continue;

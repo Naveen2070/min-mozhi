@@ -604,6 +604,20 @@ impl<'a> LowerCtx<'a> {
                 bits.signed = value.signed;
                 bits
             }
+            // A left shift over a right shift is one fixed-width chain: the
+            // base takes the final width, sign and all, before the first
+            // step, as the simulator and Verilog do (BUG-142).
+            ExprKind::Binary {
+                op: BinOp::Shl,
+                lhs,
+                ..
+            } if crate::value::collect_shift_chain(lhs)
+                .1
+                .iter()
+                .any(|(op, _)| *op == BinOp::Shr) =>
+            {
+                self.lower_shift_chain(module, e, locals, arrays)
+            }
             ExprKind::Binary { op, lhs, rhs } => {
                 let (c_lhs, c_rhs) = (
                     self.is_const_foldable(lhs, locals),
@@ -1752,6 +1766,46 @@ impl<'a> LowerCtx<'a> {
             span,
         });
         out
+    }
+
+    /// Every step of a `<<`/`>>` chain at the chain's final width (see
+    /// `value::binary::eval_shift_chain`).
+    fn lower_shift_chain(
+        &mut self,
+        module: &mut Module,
+        e: &Expr,
+        locals: Option<&HashMap<String, Bits>>,
+        arrays: Option<&HashMap<String, u32>>,
+    ) -> Bits {
+        let (base, chain) = crate::value::collect_shift_chain(e);
+        let base = self.lower_expr(module, base, locals, arrays);
+        let mut width = base.width();
+        let mut steps = Vec::with_capacity(chain.len());
+        for (op, rhs) in chain {
+            let amount = crate::value::const_eval(rhs, &self.design.consts)
+                .ok()
+                .and_then(|v| u128::try_from(v).ok());
+            let rhs = self.lower_expr(module, rhs, locals, arrays);
+            width = crate::width_rules::shift_result(
+                crate::width_rules::Kind {
+                    width,
+                    signed: false,
+                },
+                rhs.kind(),
+                amount,
+                op == BinOp::Shl,
+            )
+            .expect("the checker sized this chain the same way")
+            .width;
+            steps.push((op, rhs, amount));
+        }
+        let mut value = self.widen_to(module, base, width, e.span);
+        for (op, rhs, amount) in steps {
+            let amount = amount.filter(|_| op == BinOp::Shl);
+            value = self.lower_binop(module, op, value, rhs, amount, false, e.span);
+            value.nets.truncate(width as usize);
+        }
+        value
     }
 
     // `shl_const_amount` and `cmp_signed` are both facts read off the SOURCE

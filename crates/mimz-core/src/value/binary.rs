@@ -440,7 +440,7 @@ fn shr(l: Val, r: Val, span: crate::span::Span) -> Result<Val, Box<Diag>> {
 /// special case, just the chain-of-one case `eval_shift_chain` below
 /// still has to handle correctly (and does, identically to plain `shl`/
 /// `shr`, since extending a value to its own unchanged width is a no-op).
-fn collect_shift_chain(e: &Expr) -> (&Expr, Vec<(BinOp, &Expr)>) {
+pub(crate) fn collect_shift_chain(e: &Expr) -> (&Expr, Vec<(BinOp, &Expr)>) {
     if let ExprKind::Binary { op, lhs, rhs } = &e.kind
         && matches!(op, BinOp::Shl | BinOp::Shr)
     {

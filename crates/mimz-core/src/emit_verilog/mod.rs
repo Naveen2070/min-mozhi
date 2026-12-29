@@ -35,6 +35,8 @@ mod expr;
 mod kinds;
 #[cfg(test)]
 pub(crate) use kinds::infer_kind as infer_kind_for_agreement;
+#[cfg(test)]
+pub(crate) use kinds::{enum_decl_key, fn_ret_decl_key};
 mod module;
 mod self_determined;
 mod symbolic;
