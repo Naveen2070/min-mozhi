@@ -124,6 +124,44 @@ fn check_naming(diags: &mut Vec<Diag>, file_idx: usize, module: &ast::Module) {
     }
 }
 
+/// A `reset` is never named where it is used: registers load on it, and an
+/// instance takes a same-named `clock` or `reset` without saying so (BUG-164).
+fn mark_implicit_uses(
+    items: &[ast::ModuleItem],
+    all: &[ast::ModuleItem],
+    referenced: &mut HashSet<String>,
+) {
+    for item in items {
+        let (resets, clocks) = match item {
+            ast::ModuleItem::Reg { .. } | ast::ModuleItem::SyncLoop(_) => (true, false),
+            ast::ModuleItem::Inst(_) => (true, true),
+            ast::ModuleItem::Repeat(r) => {
+                mark_implicit_uses(&r.items, all, referenced);
+                continue;
+            }
+            ast::ModuleItem::ConstIf { then, els, .. } => {
+                mark_implicit_uses(then, all, referenced);
+                if let Some(els) = els {
+                    mark_implicit_uses(els, all, referenced);
+                }
+                continue;
+            }
+            _ => continue,
+        };
+        for other in all {
+            match other {
+                ast::ModuleItem::Reset { name, .. } if resets => {
+                    referenced.insert(name.name.clone());
+                }
+                ast::ModuleItem::Clock(name) if clocks => {
+                    referenced.insert(name.name.clone());
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
 /// Collect every declared name (mapped to its declaration span) and every
 /// referenced name in a module. A name present in `spans` but absent from
 /// `referenced` is declared-but-unused — that gap drives the W0004 lint.
@@ -136,6 +174,7 @@ fn collect_names(module: &ast::Module) -> (HashMap<String, Span>, HashSet<String
     for item in &module.items {
         collect_item(item, &mut spans, &mut referenced);
     }
+    mark_implicit_uses(&module.items, &module.items, &mut referenced);
     (spans, referenced)
 }
 
@@ -447,5 +486,12 @@ mod tests {
         }];
         let diags = lint(&files);
         assert!(diags.is_empty());
+    }
+
+    #[test]
+    fn a_reset_that_registers_load_on_is_used_bug_164() {
+        let src = "module M {\n  clock clk\n  reset rst\n  in d: bit\n  out q: bit\n  reg x: bit = 0\n  on rise(clk) {\n    x <- d\n  }\n  q = x\n}\n";
+        let file = crate::parser::parse(crate::lexer::lex(src).unwrap()).unwrap();
+        assert!(lint(&[file]).iter().all(|d| d.code != Some("W0004")));
     }
 }
