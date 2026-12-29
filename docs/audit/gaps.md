@@ -49,7 +49,7 @@ Source: [`review-2026-08-02.md`](review-2026-08-02.md).
 | [GAP-23](#gap-23-low-language-open---pipeline-v1-limits)                                                                                                      | `pipeline` v1 limits                                                             | LOW        | OPEN   |
 | [GAP-24](#gap-24-medium-process-open---the-synthesis-flow-has-never-run-on-real-hardware)                                                                     | The synthesis flow has never run on real hardware                                | MEDIUM     | OPEN   |
 | [GAP-25](#gap-25-low-language-open---mimz-build-allows-one-write-per-memory-per-edge)                                                                         | `mimz build` allows one write per memory per edge                                | LOW        | OPEN   |
-| [GAP-26](#gap-26-medium-architectural-open---widths-over-parameters-are-a-second-copy-of-the-rules)                                                           | Widths over parameters are a second copy of the rules                            | MEDIUM     | OPEN   |
+| [GAP-26](#gap-26-medium-architectural-closed-2026-12-29---widths-over-parameters-are-a-second-copy-of-the-rules)                                              | Widths over parameters are a second copy of the rules                            | MEDIUM     | CLOSED |
 | [GAP-27](#gap-27-medium-architectural-open---open-items-of-the-ir-its-optimizer-and-backends)                                                                 | Open items of the IR, its optimizer and backends                                 | MEDIUM     | OPEN   |
 
 ---
@@ -1971,9 +1971,15 @@ priority, then lift the refusal.
 
 ---
 
-## GAP-26 (MEDIUM, architectural, OPEN) - widths over parameters are a second copy of the rules
+## GAP-26 (MEDIUM, architectural, CLOSED 2026-12-29) - widths over parameters are a second copy of the rules
 
-**Status:** OPEN. Split from GAP-1 on 2026-12-28.
+**Status:** CLOSED 2026-12-29. Split from GAP-1 on 2026-12-28.
+
+**Closed by** the second route:
+`parameter_widths` in `tests/verilog_vs_sim.rs` builds each expression in a child,
+instantiates it at several values of the parameter and compares Icarus with the
+simulator. `MIMZ_PARAM_WIDTH_N` sets how many two-operator expressions it
+samples (300 by default, 40000 when closing). It found BUG-143 to BUG-145.
 
 **What.** `emit_verilog/symbolic.rs` writes a width that names a module
 parameter as Verilog text (`W + 1`), applying the width rules again on strings.
