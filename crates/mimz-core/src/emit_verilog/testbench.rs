@@ -38,6 +38,36 @@ fn sanitize_verilog_ident(name: &str) -> String {
     safe
 }
 
+/// `items` with each bundle-typed port replaced by one port per field.
+fn split_bundle_ports(em: &Emitter, items: Vec<ModuleItem>) -> Vec<ModuleItem> {
+    let mut out = Vec::new();
+    for item in items {
+        if let ModuleItem::Port { dir, name, ty } = &item {
+            let fields = match ty {
+                Type::Bundle { name, args } => Some(em.resolve_bundle_fields(name, args)),
+                Type::Named(id) if em.project.resolve_bundle(id).is_some() => {
+                    Some(em.resolve_bundle_fields(id, &[]))
+                }
+                _ => None,
+            };
+            if let Some(fields) = fields {
+                out.extend(fields.into_iter().map(|(field, ty)| {
+                    let mut part = name.clone();
+                    part.name = format!("{}_{field}", name.name);
+                    ModuleItem::Port {
+                        dir: *dir,
+                        name: part,
+                        ty,
+                    }
+                }));
+                continue;
+            }
+        }
+        out.push(item);
+    }
+    out
+}
+
 /// Recursively emits test statements.
 fn emit_test_stmts(em: &mut Emitter, stmts: &[TestStmt], indent: &str) {
     for stmt in stmts {
@@ -334,6 +364,9 @@ pub fn emit_testbench(
         // this function's single source of truth for the DUT's item list
         // from here on; `dut.items` itself must not be read again below.
         let flat_dut_items = em.flatten_items(&dut.items);
+        // The module's header has one port per field of a bundle port, so the
+        // testbench declares, zeroes and connects the same (BUG-165).
+        let flat_dut_items = split_bundle_ports(&em, flat_dut_items);
         // Installs the DUT's own local enums the same way `module()` does
         // (`mod.rs::Emitter::cur_module_enums`), so a `build_decls` call
         // below that hits a `State`-typed field resolves against THIS DUT's
@@ -373,8 +406,9 @@ pub fn emit_testbench(
                                 }
                             }
                         }
-                        Type::Named(_) => String::new(),
-                        Type::Bundle { .. } => String::new(), // bundle ports are pre-flattened by emit_ports
+                        // An enum port is as wide as the module declares it.
+                        Type::Named(_) => em.width(ty),
+                        Type::Bundle { .. } => String::new(), // split above
                         Type::Array { .. } => unreachable!(
                             "array types are rejected by the checker (E0416) for module \
                              ports — a DUT's port list can never legitimately contain one"
@@ -505,7 +539,12 @@ pub fn emit_testbench(
         // reported FAIL at time 0 without this.
         em.out.push_str("    #1;\n");
 
-        emit_test_stmts(&mut em, &test.body, "    ");
+        let consts = test_env
+            .iter()
+            .map(|(k, v)| (k.clone(), v.to_i128_saturating()))
+            .collect();
+        let body = crate::elaborate::resolve_test_enums(files, &dut.name.name, &consts, &test.body);
+        emit_test_stmts(&mut em, &body, "    ");
 
         em.out.push_str("    $display(\"PASS\");\n");
         // Task 8 #2: the DUT's `__cover_N_count` registers were incremented and read by
@@ -728,5 +767,23 @@ test \"edge_case\" for Buf {
             diags.iter().any(|d| d.msg.contains("edge_case_tb")),
             "expected a collision diagnostic naming `edge_case_tb`, got: {diags:?}"
         );
+    }
+
+    #[test]
+    fn a_bundle_port_is_declared_and_connected_per_field_bug_165() {
+        let src = "bundle P { v: bit, dd: bits[8] }\nmodule M {\n  in p: P\n  out y: P\n  y = p\n}\ntest \"t\" for M {\n  p_v = 1\n  p_dd = 7\n  expect y_dd == 7\n}\n";
+        let tb = compile_tb(src).unwrap_or_else(|d| panic!("expected this to compile: {d:?}"));
+        for line in ["reg p_v;", "reg [8-1:0] p_dd;", ".p_dd(p_dd)", ".y_v(y_v)"] {
+            assert!(tb.contains(line), "missing `{line}` in:\n{tb}");
+        }
+    }
+
+    #[test]
+    fn an_enum_port_and_variant_reach_the_testbench_bug_166() {
+        let src = "enum State { A, B, C }\nmodule M {\n  in st: State\n  out q: bit\n  q = st == State.C\n}\ntest \"t\" for M {\n  st = State.C\n  expect q == 1\n}\n";
+        let tb = compile_tb(src).unwrap_or_else(|d| panic!("expected this to compile: {d:?}"));
+        for line in ["reg [1:0] st;", "st <= 2;"] {
+            assert!(tb.contains(line), "missing `{line}` in:\n{tb}");
+        }
     }
 }

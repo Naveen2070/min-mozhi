@@ -1,6 +1,6 @@
 # Min-Mozhi - Syntax & Grammar
 
-> **Spec v0.2.39.** English flavor shown; see `03-keywords-trilingual.md` for
+> **Spec v0.2.40.** English flavor shown; see `03-keywords-trilingual.md` for
 > Tanglish/Tamil keyword equivalents. The grammar is identical across all
 > three flavors. File extension: **`.mimz`** · CLI: **`mimz`**.
 
@@ -1651,7 +1651,8 @@ because the `_` alternative provides no binding for `x`.
 6. **Combinational cycles:** rejected (wire graph must be a DAG).
 7. **Const-ness:** widths, params, `const` and `repeat` bounds fold at compile
    time. A `reg` reset value and a `mem` initial value are fixed before the
-   hardware runs, so they cannot read a signal or an instance (E0201).
+   hardware runs, so they cannot read a signal or an instance (E0201). The bit
+   index of a `=` drive is fixed the same way.
 8. **No signed/unsigned mixing:** conversion only via `signed()`/`unsigned()`.
 
 ## 7. Deferred Features (explicitly out of v0.2)
@@ -1669,6 +1670,9 @@ because the `_` alternative provides no binding for `x`.
 
 ## Changelog
 
+- **v0.2.40 (2026-12-29):** a module's own registers use its first `reset`; a
+  later `reset` that no instance uses is E0305. Section 6 rule 7: a `=` drive
+  cannot use a runtime index (E0201).
 - **v0.2.39 (2026-12-28):** section 1.8: what a runtime index past the end does
   (BUG-133).
 - **v0.2.38 (2026-12-26):** section 6 rule 7: a `mem` initial value is constant

@@ -20,10 +20,11 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::ast::{Expr, ExprKind, LValue, Module, ModuleItem, OnBlock, SeqStmt, TopItem};
+use crate::ast::{Expr, ExprKind, LValue, ModuleItem, OnBlock, SeqStmt, TopItem};
 use crate::span::Span;
 
 use super::Checker;
+use super::consteval;
 
 /// Per-module state for the domain coloring. Owns its `String`/`Expr` data
 /// (not `&'a`) — a `ForEach` body reaches `collect` through a LOWERED
@@ -57,18 +58,34 @@ impl<'a> Checker<'a> {
     /// so there is no cache to re-key here.
     pub(super) fn check_clocks(&mut self) {
         let files = self.files;
+        let start = self.diags.len();
         for (file, f) in files.iter().enumerate() {
             for item in &f.items {
                 let TopItem::Module(m) = item else { continue };
-                self.check_module_clocks(file, m);
+                for binding in self.bindings_of(file, &m.name.name) {
+                    let mut env = self.file_consts[file].clone();
+                    for (name, v) in binding.into_iter().flatten() {
+                        env.insert(name, consteval::ConstVal::from_i128(v));
+                    }
+                    for item in &m.items {
+                        if let ModuleItem::Const(c) = item
+                            && let Ok(v) = consteval::eval(&c.value, &env)
+                        {
+                            env.insert(c.name.name.clone(), v);
+                        }
+                    }
+                    let items = flatten(&m.items, &env);
+                    self.check_module_clocks(file, &items);
+                }
             }
         }
+        self.dedupe_diags_from(start);
     }
 
-    fn check_module_clocks(&mut self, file: usize, m: &'a Module) {
+    fn check_module_clocks(&mut self, file: usize, items: &[ModuleItem]) {
         // Fast path: fewer than two clocks means every domain agrees.
         let mut clocks = 0usize;
-        count_clocks(&m.items, &mut clocks);
+        count_clocks(items, &mut clocks);
         if clocks < 2 {
             return;
         }
@@ -79,7 +96,7 @@ impl<'a> Checker<'a> {
             decl_spans: HashMap::new(),
             domains: HashMap::new(),
         };
-        collect(&m.items, &mut cx);
+        collect(items, &mut cx);
 
         // A wire/out whose own derivation mixes two domains is already a
         // crossing, before anyone reads it.
@@ -104,11 +121,11 @@ impl<'a> Checker<'a> {
         }
 
         // Reads inside an `on` block must stay in that block's domain.
-        for item in &m.items {
+        for item in items {
             let ModuleItem::On(on) = item else { continue };
             let mut reported: HashSet<String> = HashSet::new();
             let mut reads: Vec<(String, Span)> = Vec::new();
-            body_reads(&on.body, &m.items, &mut reads);
+            body_reads(&on.body, items, &mut reads);
             for (name, span) in reads {
                 if reported.contains(&name) {
                     continue;
@@ -134,7 +151,7 @@ impl<'a> Checker<'a> {
             }
         }
 
-        self.check_sync_prim_calls(file, m, &mut cx);
+        self.check_sync_prim_calls(file, items, &mut cx);
     }
 
     /// Pass 9's own carve-out: validates every `sync.double_flop`/
@@ -142,7 +159,7 @@ impl<'a> Checker<'a> {
     /// `expr_reads`'s `ExprKind::Call` arm already excludes these calls'
     /// arguments from the generic E0701 read-collector (this is the ONLY
     /// place their signal argument's domain gets checked).
-    fn check_sync_prim_calls(&mut self, file: usize, m: &'a Module, cx: &mut Ccx) {
+    fn check_sync_prim_calls(&mut self, file: usize, items: &[ModuleItem], cx: &mut Ccx) {
         use crate::ast::Builtin;
 
         // Every legally-placed call site found below, by span — used at the
@@ -153,7 +170,7 @@ impl<'a> Checker<'a> {
         // `.contains()` scan below is fine.
         let mut legal_spans: Vec<Span> = Vec::new();
 
-        for item in &m.items {
+        for item in items {
             match item {
                 ModuleItem::On(on) => {
                     for stmt in &on.body {
@@ -191,7 +208,7 @@ impl<'a> Checker<'a> {
         // above (nested in a bigger expression, a `Drive` rhs, a `fn` body,
         // etc.).
         let mut all_spans: Vec<Span> = Vec::new();
-        collect_all_sync_prim_calls(&m.items, &mut all_spans);
+        collect_all_sync_prim_calls(items, &mut all_spans);
         for span in all_spans {
             if !legal_spans.contains(&span) {
                 self.err(
@@ -251,10 +268,7 @@ impl<'a> Checker<'a> {
             return;
         }
 
-        let ExprKind::Ident(signal_name) = &signal.kind else {
-            return; // not a bare signal reference: nothing to domain-check
-        };
-        let doms = self.domains_of_any(cx, signal_name);
+        let (doms, shown) = self.domains_of_expr(cx, signal);
         if !doms.is_empty() && !(doms.len() == 1 && doms.contains(src_name)) {
             let mut list: Vec<&str> = doms.iter().map(String::as_str).collect();
             list.sort_unstable();
@@ -263,17 +277,33 @@ impl<'a> Checker<'a> {
                 signal.span,
                 "E0704",
                 format!(
-                    "`{signal_name}`'s actual domain (`{}`) doesn't match the \
+                    "{shown}'s actual domain (`{}`) doesn't match the \
                      src_clock argument `{src_name}`",
                     list.join("`, `")
                 ),
                 format!(
-                    "pass the clock `{signal_name}` actually belongs to as the \
+                    "pass the clock {shown} actually belongs to as the \
                      second argument, or leave it domain-free (no owning `on` \
                      block) if it's an external/async source"
                 ),
             );
         }
+    }
+
+    /// The domains everything `e` reads derives from, and a name for it in a
+    /// message (BUG-155: a source like `x & z` used to go unchecked).
+    fn domains_of_expr(&mut self, cx: &mut Ccx, e: &Expr) -> (HashSet<String>, String) {
+        let mut reads: Vec<(String, Span)> = Vec::new();
+        expr_reads(e, &mut reads);
+        let mut doms = HashSet::new();
+        for (name, _) in reads {
+            doms.extend(self.domains_of_any(cx, &name));
+        }
+        let shown = match &e.kind {
+            ExprKind::Ident(name) => format!("`{name}`"),
+            _ => "the source expression".to_string(),
+        };
+        (doms, shown)
     }
 
     /// E0704 for `pulse`: unlike `double_flop`, the signal must be EXACTLY
@@ -287,10 +317,7 @@ impl<'a> Checker<'a> {
         let ExprKind::Ident(src_name) = &src_arg.kind else {
             return;
         };
-        let ExprKind::Ident(signal_name) = &signal.kind else {
-            return;
-        };
-        let doms = self.domains_of_any(cx, signal_name);
+        let (doms, signal_name) = self.domains_of_expr(cx, signal);
         if doms.len() != 1 || !doms.contains(src_name) {
             let desc = if doms.is_empty() {
                 "domain-free (an async/external source)".to_string()
@@ -304,7 +331,7 @@ impl<'a> Checker<'a> {
                 signal.span,
                 "E0704",
                 format!(
-                    "`sync.pulse`'s signal `{signal_name}` is {desc}, but must be \
+                    "`sync.pulse`'s signal {signal_name} is {desc}, but must be \
                      exactly the src_clock argument `{src_name}`"
                 ),
                 "`sync.pulse` samples the signal synchronously in its OWN \
@@ -353,6 +380,33 @@ impl<'a> Checker<'a> {
         cx.domains.insert(name.to_string(), Some(acc.clone()));
         acc
     }
+}
+
+/// The items as they are built under `env`: the live `const if` branch
+/// (both, if its condition cannot be evaluated) and each `sync loop` as the
+/// registers and `on` block it stands for (BUG-153, BUG-154).
+fn flatten(items: &[ModuleItem], env: &consteval::Env) -> Vec<ModuleItem> {
+    let mut out = Vec::new();
+    for item in items {
+        match item {
+            ModuleItem::ConstIf {
+                cond, then, els, ..
+            } => {
+                let taken = consteval::eval(cond, env).map(|v| !v.is_zero());
+                if taken.as_ref().map_or(true, |t| *t) {
+                    out.extend(flatten(then, env));
+                }
+                if taken.map_or(true, |t| !t)
+                    && let Some(els) = els
+                {
+                    out.extend(flatten(els, env));
+                }
+            }
+            ModuleItem::SyncLoop(sl) => out.extend(crate::ast::lower_sync_loop(sl)),
+            _ => out.push(item.clone()),
+        }
+    }
+    out
 }
 
 /// Count `clock` declarations (recursing into `repeat` for robustness —
@@ -581,7 +635,9 @@ fn lvalue_index_reads(lhs: &LValue, out: &mut Vec<(String, Span)>) {
 fn expr_reads(e: &Expr, out: &mut Vec<(String, Span)>) {
     match &e.kind {
         ExprKind::Ident(name) => out.push((name.clone(), e.span)),
-        ExprKind::Field { .. } => {} // Enum.Variant or inst.out: no domain
+        // A bundle's field carries the bundle's domain (BUG-152). The base
+        // of `Enum.Variant` or `inst.out` is not a signal, so has none.
+        ExprKind::Field { base, .. } => expr_reads(base, out),
         ExprKind::Int { .. } | ExprKind::Bool(_) => {}
         ExprKind::Unary { expr, .. } => expr_reads(expr, out),
         ExprKind::Binary { lhs, rhs, .. } => {

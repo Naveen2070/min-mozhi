@@ -29,7 +29,7 @@ use mimz_core::ast::{self, BinOp, Expr, ExprKind, TestDecl, TestStmt};
 use mimz_core::span::Span;
 
 use super::Diag;
-use super::elaborate::{Signal, SimMode, Width, elaborate_project_with_mode};
+use super::elaborate::{Signal, SimMode, Width, elaborate_project_with_mode, resolve_test_enums};
 use super::host::{Direction, EmulationHost};
 use super::kernel::{self, Sim};
 use super::run::{Frame, MAX_SIM_CYCLES, Timeline};
@@ -151,6 +151,7 @@ pub fn run_test_with_mode(
     let params = params(decl)?;
     let design = elaborate_project_with_mode(files, Some(&decl.module.name.name), &params, mode)?;
 
+    let body = resolve_test_enums(files, &design.module, &design.consts, &decl.body);
     let module = design.module.clone();
     let clocks = design.clocks.clone();
     let default_scope: Vec<String> = design
@@ -207,7 +208,7 @@ pub fn run_test_with_mode(
             .map_err(|msg| Box::new(Diag::new(decl.span, msg)))?;
     }
 
-    let (result, quit_from_exec) = match run.exec(&decl.body) {
+    let (result, quit_from_exec) = match run.exec(&body) {
         Ok(()) => (TestResult::Pass, false),
         Err(Stop::Fail(m)) => (TestResult::Fail(m), false),
         Err(Stop::Skip(m)) => (TestResult::Skipped(m), false),

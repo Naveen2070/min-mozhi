@@ -38,7 +38,7 @@ impl<'a> Emitter<'a> {
     }
 
     /// Verilog range like `[WIDTH-1:0] ` (with trailing space), or "" for bit.
-    pub(super) fn width(&mut self, ty: &Type) -> String {
+    pub(in crate::emit_verilog) fn width(&mut self, ty: &Type) -> String {
         self.width_subst(ty, &HashMap::new())
     }
 

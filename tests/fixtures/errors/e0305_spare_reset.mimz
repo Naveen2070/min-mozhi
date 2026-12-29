@@ -1,0 +1,13 @@
+// expect: E0305
+module M {
+  clock clk
+  reset rst
+  async reset spare
+  in d: bit
+  out q: bit
+  reg x: bit = 0
+  on rise(clk) {
+    x <- d
+  }
+  q = x
+}

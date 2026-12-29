@@ -2,6 +2,18 @@ use super::funcs::substitute_expr;
 use super::*;
 
 impl Emitter<'_> {
+    /// [`Self::sized_field_expr`] for a field pushed through an `if`: each
+    /// branch is sized, or an unsized literal widens the whole choice.
+    pub(super) fn sized_bundle_branch(&mut self, e: &Expr, fty: &Type) -> String {
+        if let ExprKind::IfExpr { cond, then, els } = &e.kind {
+            let c = self.expr(cond);
+            let t = self.sized_bundle_branch(then, fty);
+            let f = self.sized_bundle_branch(els, fty);
+            return format!("(({c}) ? {t} : {f})");
+        }
+        self.sized_field_expr(e, fty)
+    }
+
     pub(super) fn sized_field_expr(&mut self, e: &Expr, fty: &Type) -> String {
         if let ExprKind::Int { value, .. } = &e.kind {
             match fty {

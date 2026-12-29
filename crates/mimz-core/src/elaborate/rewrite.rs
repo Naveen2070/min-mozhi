@@ -236,7 +236,7 @@ impl<'d, 's> Rw<'d, 's> {
                         self.consts,
                     )?;
                     for (fname, _) in fields {
-                        out.push(self.expr(&bundle_field_expr(arg, &fname, arg.span))?);
+                        out.push(self.expr(&crate::ast::bundle_field_of(arg, &fname, arg.span))?);
                     }
                 }
                 None => out.push(self.expr(arg)?),
@@ -645,4 +645,88 @@ fn variant_value(
         },
         span,
     }
+}
+
+/// A `test` block of `module` with each `Enum.Variant` replaced by its value,
+/// for the two readers that run a test from outside the module: `mimz test`
+/// and the testbench emitter (BUG-166).
+pub fn resolve_test_enums(
+    files: &[ast::File],
+    module: &str,
+    consts: &BTreeMap<String, i128>,
+    body: &[ast::TestStmt],
+) -> Vec<ast::TestStmt> {
+    let mut enums = build_enum_registry(files);
+    let local = files.iter().flat_map(|f| &f.items).find_map(|i| match i {
+        ast::TopItem::Module(m) if m.name.name == module => Some(m),
+        _ => None,
+    });
+    for item in local.iter().flat_map(|m| &m.items) {
+        if let ModuleItem::Enum(e) = item {
+            enums.insert(e.name.name.clone(), e);
+        }
+    }
+    test_stmts(body, &enums, consts)
+}
+
+fn test_stmts(
+    body: &[ast::TestStmt],
+    enums: &EnumRegistry<'_>,
+    consts: &BTreeMap<String, i128>,
+) -> Vec<ast::TestStmt> {
+    let expr = |e: &Expr| test_expr(e, enums, consts);
+    body.iter()
+        .map(|stmt| match stmt {
+            ast::TestStmt::Tick { clock, count } => ast::TestStmt::Tick {
+                clock: clock.clone(),
+                count: count.as_ref().map(expr),
+            },
+            ast::TestStmt::Expect(e) => ast::TestStmt::Expect(expr(e)),
+            ast::TestStmt::Drive { name, value } => ast::TestStmt::Drive {
+                name: name.clone(),
+                value: expr(value),
+            },
+            ast::TestStmt::If { cond, then, els } => ast::TestStmt::If {
+                cond: expr(cond),
+                then: test_stmts(then, enums, consts),
+                els: els.as_ref().map(|e| test_stmts(e, enums, consts)),
+            },
+            other => other.clone(),
+        })
+        .collect()
+}
+
+fn test_expr(e: &Expr, enums: &EnumRegistry<'_>, consts: &BTreeMap<String, i128>) -> Expr {
+    if let ExprKind::Field { base, field } = &e.kind
+        && let ExprKind::Ident(name) = &base.kind
+        && let Some(decl) = enums.get(name)
+        && let Some(idx) = decl.variants.iter().position(|v| v.name.name == field.name)
+    {
+        return variant_value(decl, idx, consts, e.span);
+    }
+    let sub = |e: &Expr| Box::new(test_expr(e, enums, consts));
+    let all = |es: &[Expr]| es.iter().map(|e| test_expr(e, enums, consts)).collect();
+    let kind = match &e.kind {
+        ExprKind::Unary { op, expr } => ExprKind::Unary {
+            op: *op,
+            expr: sub(expr),
+        },
+        ExprKind::Binary { op, lhs, rhs } => ExprKind::Binary {
+            op: *op,
+            lhs: sub(lhs),
+            rhs: sub(rhs),
+        },
+        ExprKind::IfExpr { cond, then, els } => ExprKind::IfExpr {
+            cond: sub(cond),
+            then: sub(then),
+            els: sub(els),
+        },
+        ExprKind::Concat(parts) => ExprKind::Concat(all(parts)),
+        ExprKind::Call { func, args } => ExprKind::Call {
+            func: *func,
+            args: all(args),
+        },
+        other => other.clone(),
+    };
+    Expr { kind, span: e.span }
 }

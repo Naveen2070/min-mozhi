@@ -165,3 +165,44 @@ fn a_pipeline_whose_wire_type_does_not_fit_the_value_is_a_width_error() {
         "{d:?}"
     );
 }
+
+/// Two clocks, `x` owned by `a`; `rest` reads it from `b`.
+fn crossing(rest: &str) -> String {
+    format!(
+        "module M {{\n  clock a\n  clock b\n  reset rst\n  in d: bits[8]\n  out q: bits[8]\n  reg x: bits[8] = 0\n  reg y: bits[8] = 0\n  on rise(a) {{\n    x <- d\n  }}\n{rest}  q = y\n}}\n"
+    )
+}
+
+#[test]
+fn a_bundle_field_keeps_its_clock_domain_bug_152() {
+    first_err(
+        &crossing(
+            "  wire p: bits[8]? = { valid: 1, data: x }\n  on rise(b) {\n    y <- p.data\n  }\n",
+        ),
+        "E0701",
+    );
+}
+
+#[test]
+fn a_crossing_inside_const_if_is_e0701_bug_153() {
+    first_err(
+        &crossing("  const if (1 == 1) {\n    on rise(b) {\n      y <- x\n    }\n  }\n"),
+        "E0701",
+    );
+}
+
+#[test]
+fn a_crossing_inside_sync_loop_is_e0701_bug_154() {
+    first_err(
+        &crossing(
+            "  on rise(b) {\n    y <- d\n  }\n  sync loop acc on rise(b) (i: 0..4) -> r: bits[8] = 0 {\n    r <- r +% x\n  }\n",
+        ),
+        "E0701",
+    );
+}
+
+#[test]
+fn a_synchronizer_source_mixing_a_third_clock_is_e0704_bug_155() {
+    let src = "module M {\n  clock a\n  clock b\n  clock c\n  reset rst\n  in d: bit\n  out q: bit\n  reg x: bit = 0\n  reg z: bit = 0\n  reg y: bit = 0\n  on rise(a) {\n    x <- d\n  }\n  on rise(c) {\n    z <- d\n  }\n  on rise(b) {\n    y <- sync.double_flop(x & z, a, b)\n  }\n  q = y\n}\n";
+    first_err(src, "E0704");
+}

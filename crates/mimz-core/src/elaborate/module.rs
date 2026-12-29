@@ -486,8 +486,10 @@ impl<'a> Elaboration<'a> {
                 // roadmap in docs/plan/phase-1.5-simulator.md (currently Tier 3:
                 // delegate timing-faithful runs to the Verilog/Icarus oracle).
                 ModuleItem::Reset { name: n, is_async } => {
+                    if self.resets.is_empty() {
+                        self.async_reset = *is_async;
+                    }
                     self.resets.push(n.name.clone());
-                    self.async_reset |= *is_async;
                 }
                 ModuleItem::Wire { name, ty, init, .. } => {
                     // Bundle wire → N scalar wires, each driven by the corresponding
@@ -508,7 +510,7 @@ impl<'a> Elaboration<'a> {
                                 width: fwidth,
                             });
                             // The driver for each scalar field comes from the BundleLit init.
-                            let field_init = bundle_field_expr(init, &fname, init.span);
+                            let field_init = crate::ast::bundle_field_of(init, &fname, init.span);
                             let driver = self.rw0().expr(&field_init)?;
                             self.comb.insert(flat_name, driver);
                         }
@@ -585,7 +587,7 @@ impl<'a> Elaboration<'a> {
                                 let flat_lhs = format!("{}_{}", lhs.base.name, fname);
                                 // The RHS field: either `rhs.fname` (if rhs is a bundle ident)
                                 // or a BundleLit field extraction.
-                                let field_rhs = bundle_field_expr(rhs, fname, rhs.span);
+                                let field_rhs = crate::ast::bundle_field_of(rhs, fname, rhs.span);
                                 let driver = self.rw0().expr(&field_rhs)?;
                                 self.comb.insert(flat_lhs, driver);
                             }
@@ -770,8 +772,8 @@ impl<'a> Elaboration<'a> {
         let unknown_signals: HashSet<String> = flat.unknown.iter().cloned().collect();
         let extern_instances = flat.extern_instances;
         wires.extend(flat.wires);
-        // This module's own registers: first declared reset, async when any
-        // reset here is `async` (emit_verilog's per-module rule). Child
+        // This module's own registers: first declared reset, and async when
+        // that one is (emit_verilog's per-module rule). Child
         // registers in `flat.regs` already carry their own module's reset.
         let own_reset = resets.first().map(|n| RegReset {
             signal: n.clone(),

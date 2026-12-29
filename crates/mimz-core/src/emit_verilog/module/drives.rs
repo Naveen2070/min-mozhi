@@ -59,6 +59,18 @@ impl Emitter<'_> {
                                     name.name
                                 ));
                             }
+                        } else if matches!(
+                            init.kind,
+                            ExprKind::IfExpr { .. } | ExprKind::Match { .. }
+                        ) {
+                            for (fname, fty) in &fields {
+                                let value = crate::ast::bundle_field_of(init, fname, init.span);
+                                let r = self.sized_bundle_branch(&value, fty);
+                                self.out.push_str(&format!(
+                                    "    assign {}_{fname} = {r};\n",
+                                    name.name
+                                ));
+                            }
                         } else {
                             // RHS is a plain signal: emit signame_field = rhs_field.
                             let r = self.expr(init);
@@ -99,6 +111,18 @@ impl Emitter<'_> {
                         {
                             for (fname, _) in &fields {
                                 let r = self.coalesce_field_expr(clhs, crhs, fname);
+                                self.out.push_str(&format!(
+                                    "    assign {}_{fname} = {r};\n",
+                                    lhs.base.name
+                                ));
+                            }
+                        } else if matches!(
+                            rhs.kind,
+                            ExprKind::IfExpr { .. } | ExprKind::Match { .. }
+                        ) {
+                            for (fname, fty) in &fields {
+                                let value = crate::ast::bundle_field_of(rhs, fname, rhs.span);
+                                let r = self.sized_bundle_branch(&value, fty);
                                 self.out.push_str(&format!(
                                     "    assign {}_{fname} = {r};\n",
                                     lhs.base.name

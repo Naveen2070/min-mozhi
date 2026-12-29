@@ -153,6 +153,7 @@ impl Sim {
             Some(w) if self.leaves.contains_key(name) => {
                 let val = remask_to_width(value, w.bits, w.signed);
                 self.leaves.insert(name.to_string(), val);
+                self.apply_async_reset(name);
                 Ok(())
             }
             _ => Err(self.not_a_leaf(name)),
@@ -176,9 +177,30 @@ impl Sim {
                     value::Bits::Wide(limbs) => Val::new_wide(limbs, w.bits, w.signed),
                 };
                 self.leaves.insert(name.to_string(), val);
+                self.apply_async_reset(name);
                 Ok(())
             }
             _ => Err(self.not_a_leaf(name)),
+        }
+    }
+
+    /// An `async reset` clears its registers the instant it is raised, with
+    /// no clock edge (BUG-159).
+    fn apply_async_reset(&mut self, name: &str) {
+        if self.leaves.get(name).is_none_or(|v| v.lsb() != 1) {
+            return;
+        }
+        for reg in &self.design.regs {
+            if reg
+                .reset_by
+                .as_ref()
+                .is_some_and(|rr| rr.is_async && rr.signal == name)
+            {
+                self.regs.insert(
+                    reg.name.clone(),
+                    value::from_const_at_width(&reg.reset, reg.width.bits, reg.width.signed),
+                );
+            }
         }
     }
 
@@ -1078,6 +1100,15 @@ mod tests {
         s.set("rst", Bits::Small(0)).unwrap();
         s.set("d", Bits::Small(9)).unwrap();
         s.tick("clk").unwrap();
+        assert_eq!(s.peek("q").unwrap(), Bits::Small(5));
+    }
+
+    #[test]
+    fn an_async_reset_clears_without_a_clock_edge_bug_159() {
+        let mut s = sim_module(TWO_RESETS, "Child");
+        s.set("d", Bits::Small(9)).unwrap();
+        s.tick("clk").unwrap();
+        s.set("rst", Bits::Small(1)).unwrap();
         assert_eq!(s.peek("q").unwrap(), Bits::Small(5));
     }
 

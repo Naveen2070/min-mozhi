@@ -270,7 +270,7 @@ pub(super) fn flatten_instance(
                 )
             })?;
         let driver = match &field {
-            Some(fname) => bundle_field_expr(&conn.signal, fname, inst.span),
+            Some(fname) => crate::ast::bundle_field_of(&conn.signal, fname, inst.span),
             None => conn.signal.clone(),
         };
         flat.wires.push(Signal {

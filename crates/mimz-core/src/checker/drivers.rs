@@ -106,6 +106,25 @@ impl Node {
 /// `out port -> the input ports it depends on combinationally`.
 type Summary = Rc<HashMap<String, HashSet<String>>>;
 
+/// A field read `x.f` with no edges of its own reads the whole of `x`.
+fn link_fields(dcx: &mut Dcx<'_>) {
+    let whole: Vec<(Node, Node)> = dcx
+        .edges
+        .values()
+        .flatten()
+        .filter(|n| !dcx.edges.contains_key(*n))
+        .filter_map(|n| match n {
+            Node::Sig(s) => s
+                .split_once('.')
+                .map(|(base, _)| (n.clone(), Node::Sig(base.to_string()))),
+            _ => None,
+        })
+        .collect();
+    for (field, base) in whole {
+        dcx.edges.entry(field).or_default().insert(base);
+    }
+}
+
 /// State for one module's driver analysis.
 struct Dcx<'a> {
     file: usize,
@@ -152,19 +171,28 @@ impl<'a> Checker<'a> {
         let files = self.files;
         let mut summaries: HashMap<(usize, String), Summary> = HashMap::new();
         let mut in_progress: HashSet<(usize, String)> = HashSet::new();
+        let start = self.diags.len();
         for (file, f) in files.iter().enumerate() {
             for item in &f.items {
                 let TopItem::Module(m) = item else { continue };
-                self.check_module_drivers(file, m, &mut summaries, &mut in_progress);
+                for binding in self.bindings_of(file, &m.name.name) {
+                    self.check_module_drivers(file, m, binding, &mut summaries, &mut in_progress);
+                }
             }
         }
+        self.dedupe_diags_from(start);
     }
 
     /// file consts + default binding (if any) + module consts. The bool
     /// says whether a binding exists (extent precision).
-    fn driver_env(&mut self, file: usize, m: &'a Module) -> (Env, bool) {
+    fn driver_env(
+        &mut self,
+        file: usize,
+        m: &'a Module,
+        binding: Option<Vec<(String, i128)>>,
+    ) -> (Env, bool) {
         let mut env = self.file_consts[file].clone();
-        let bound = match self.default_binding(file, m, false) {
+        let bound = match binding.or_else(|| self.default_binding(file, m, false)) {
             Some(binding) => {
                 for (k, v) in binding {
                     env.insert(k, consteval::ConstVal::from_i128(v));
@@ -187,13 +215,14 @@ impl<'a> Checker<'a> {
         &mut self,
         file: usize,
         m: &'a Module,
+        binding: Option<Vec<(String, i128)>>,
         summaries: &mut HashMap<(usize, String), Summary>,
         in_progress: &mut HashSet<(usize, String)>,
     ) {
         let Some(sc) = self.scopes.get(&(file, m.name.name.clone())).cloned() else {
             return;
         };
-        let (env, bound) = self.driver_env(file, m);
+        let (env, bound) = self.driver_env(file, m, binding);
         let mut dcx = Dcx {
             file,
             sc,
@@ -215,6 +244,7 @@ impl<'a> Checker<'a> {
         self.report_coverage(&mut dcx);
         self.report_reg_blocks(&dcx);
         self.report_mem_blocks(&dcx);
+        link_fields(&mut dcx);
         self.find_cycles(&mut dcx);
     }
 
@@ -253,7 +283,21 @@ impl<'a> Checker<'a> {
                     let node = Node::Sig(name.name.clone());
                     dcx.node_spans.entry(node.clone()).or_insert(name.span);
                     let mut reads = Vec::new();
-                    self.expr_reads(dcx, init, &mut reads);
+                    if let ExprKind::BundleLit(fields) = &init.kind {
+                        for f in fields {
+                            let part = Node::Sig(format!("{}.{}", name.name, f.name.name));
+                            dcx.node_spans.entry(part.clone()).or_insert(name.span);
+                            let mut part_reads = Vec::new();
+                            self.expr_reads(dcx, &f.value, &mut part_reads);
+                            dcx.edges
+                                .entry(part.clone())
+                                .or_default()
+                                .extend(part_reads);
+                            reads.push(part);
+                        }
+                    } else {
+                        self.expr_reads(dcx, init, &mut reads);
+                    }
                     dcx.edges.entry(node).or_default().extend(reads);
                 }
                 ModuleItem::Drive { lhs, rhs } => self.drive(dcx, lhs, rhs),
@@ -555,7 +599,12 @@ impl<'a> Checker<'a> {
                         out: field.name.clone(),
                     });
                 }
-                // Enum variants are constants — no edge.
+                // A field of a bundle signal. Enum variants are constants.
+                else if let ExprKind::Ident(name) = &base.kind
+                    && let Some(Bind::Wire | Bind::Out | Bind::In) = dcx.sc.names.get(name)
+                {
+                    out.push(Node::Sig(format!("{name}.{}", field.name)));
+                }
             }
             ExprKind::Unary { expr, .. } => self.expr_reads(dcx, expr, out),
             ExprKind::Binary { lhs, rhs, .. } => {
@@ -851,7 +900,7 @@ impl<'a> Checker<'a> {
             return Rc::new(HashMap::new());
         };
         in_progress.insert(key.clone());
-        let (env, bound) = self.driver_env(mfile, m);
+        let (env, bound) = self.driver_env(mfile, m, None);
         let mut dcx = Dcx {
             file: mfile,
             sc,
@@ -870,6 +919,7 @@ impl<'a> Checker<'a> {
         };
         self.collect_items(&mut dcx, &m.items, summaries, in_progress);
         in_progress.remove(&key);
+        link_fields(&mut dcx);
 
         let ins: HashSet<&str> = dcx
             .sc

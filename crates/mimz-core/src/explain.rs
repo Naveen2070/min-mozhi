@@ -223,6 +223,14 @@ const EXPLANATIONS: &[(&str, &str)] = &[
     ),
     // ----- E04xx: width & type rules -----
     (
+        "E0305",
+        "E0305 — a reset that clears nothing\n\n\
+         A module's own registers are cleared by the FIRST `reset` it declares.\n\
+         A later `reset` only does something when it is connected to an instance.\n\
+         One that is not is a reset you believe in and the hardware ignores.\n\n\
+         Fix: delete it, or connect it at a `let` (`rst: sys_rst`).",
+    ),
+    (
         "E0401",
         "E0401 — assignment / connection width mismatch\n\n\
          The two sides of an `=`, `<-`, init, or port connection are different\n\

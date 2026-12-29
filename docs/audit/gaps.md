@@ -51,6 +51,7 @@ Source: [`review-2026-08-02.md`](review-2026-08-02.md).
 | [GAP-25](#gap-25-low-language-open---mimz-build-allows-one-write-per-memory-per-edge)                                                                         | `mimz build` allows one write per memory per edge                                | LOW        | OPEN   |
 | [GAP-26](#gap-26-medium-architectural-closed-2026-12-29---widths-over-parameters-are-a-second-copy-of-the-rules)                                              | Widths over parameters are a second copy of the rules                            | MEDIUM     | CLOSED |
 | [GAP-27](#gap-27-medium-architectural-open---open-items-of-the-ir-its-optimizer-and-backends)                                                                 | Open items of the IR, its optimizer and backends                                 | MEDIUM     | OPEN   |
+| [GAP-28](#gap-28-medium-language-open---hazards-the-checker-does-not-yet-look-for)                                                                            | Hazards the checker does not yet look for                                        | MEDIUM     | OPEN   |
 
 ---
 
@@ -3881,3 +3882,35 @@ module_name`, so `extern module Foo = "Foo"` was romanized too. Now
   `tests/synth_flow.rs::an_async_reset_clears_the_synthesized_register_between_edges`:
   on the synthesized ACounter, `arst` rising between edges clears `q` at once
   (Verilog semantics, which `ir::exec` cannot express).
+
+---
+
+## GAP-28 (MEDIUM, language, OPEN) - Hazards the checker does not yet look for
+
+**Status:** OPEN. Filed 2026-12-29.
+
+**What.** Each row below passes `mimz check` today, confirmed with a small probe
+unless the row is an output change. The rules that exist but can be bypassed are
+bugs (BUG-152 to BUG-164), not part of this entry.
+
+| Hazard                                                                      | Level                          | Size            | Target |
+| --------------------------------------------------------------------------- | ------------------------------ | --------------- | ------ |
+| Clock crossing through an instance output                                   | Error                          | Medium to large | 0.5.0  |
+| Logic, not a register or input, feeding a synchroniser                      | Error                          | Small           | 0.5.0  |
+| One raw async reset released into two clocks; needs a writable `sync.reset` | Warning                        | Medium          | 0.5.0  |
+| A test that passes only because of power-on values                          | Error for ASIC, else warning   | Medium          | 0.5.0  |
+| Two writes that can hit one address on one edge                             | Error if certain, else warning | Small           | 0.5.0  |
+| `.data` read without `.valid`                                               | Warning                        | Medium          | 0.5.0  |
+| Unused inputs, unread child outputs, write-only memories                    | Warning                        | Small           | 0.5.0  |
+| `assert(1 == 0)`, `a >= 0`, a test with no `expect`                         | Warning                        | Small           | 0.5.0  |
+| Mark synchroniser flip-flops so tools keep them together                    | Attribute in the output        | Small           | 0.5.0  |
+| Unreachable states and unused state codes                                   | Warning                        | Medium          | later  |
+| An `extern module` declaration that does not match its Verilog              | Error                          | Medium          | later  |
+| A possible loop through an `extern module`                                  | Warning                        | Medium          | later  |
+| Related bits synchronised separately, then combined                         | Warning                        | Medium          | later  |
+| One input read by two clocks                                                | Warning                        | Medium          | later  |
+
+**Rejected.** Banning `rise`/`fall` mixing or wrapping operators: both are legal
+and explicit. Gated and derived clocks are already errors.
+
+**Closes when** each row is built or recorded as a non-goal.

@@ -125,3 +125,30 @@ fn defaultless_module_with_param_indexed_drives_is_not_e0501() {
     let src = "module C(W: int) {\n  in a: bits[W]\n  out y: bits[W]\n  y[W - 1] = a[0]\n  y[0] = a[1]\n}\nmodule M {\n  in x: bits[2]\n  out y: bits[2]\n  let c = C(W: 2) { a: x }\n  y = c.y\n}\n";
     check_one(src).expect("unevaluable extents never conflict (no false positives)");
 }
+
+#[test]
+fn a_loop_through_a_bundle_field_is_e0504_bug_156() {
+    let src = "module M {\n  in a: bit\n  out y: bits[8]\n  wire x: bits[8]? = { valid: a, data: w ^ 1 }\n  wire w: bits[8] = x.data & 3\n  y = w\n}\n";
+    first_err(src, "E0504");
+}
+
+#[test]
+fn one_field_of_a_bundle_may_feed_another_bug_156() {
+    let src = "module M {\n  in d: bits[8]\n  out y: bits[8]\n  wire x: bits[8]? = { valid: w, data: d }\n  wire w: bit = x.data == 0\n  y = x.data\n}\n";
+    check_one(src).expect("`data` does not depend on `valid`");
+}
+
+#[test]
+fn a_child_is_checked_under_the_parameters_in_use_bug_157() {
+    let child =
+        "module I(W: int = 2) {\n  in a: bit\n  out q: bits[W]\n  q[0] = a\n  q[1] = a\n}\n";
+    let top =
+        "module M {\n  in a: bit\n  out y: bits[4]\n  let u = I(W: 4) { a: a }\n  y = u.q\n}\n";
+    first_err(&format!("{child}{top}"), "E0502");
+}
+
+#[test]
+fn a_runtime_index_cannot_be_driven_bug_162() {
+    let src = "module M {\n  in a: bits[2]\n  in d: bit\n  out q: bits[4]\n  q[a] = d\n}\n";
+    first_err(src, "E0201");
+}

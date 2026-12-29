@@ -15,7 +15,7 @@
 | [`plan/`](plan/)                                         | **Detailed per-phase plans** (source of truth for execution)                                                                                                           |
 | [`log/`](log/)                                           | **Dev log** - dated, append-only record of decisions and progress                                                                                                      |
 | [`archive/`](archive/)                                   | Closed working documents (e.g. the answered 2026-06-10 design-review register)                                                                                         |
-| [`../spec/`](../spec/)                                   | Language specification - philosophy **v0.3.3**, grammar **v0.2.39**, keywords **v0.2.28**, grammar engine **v0.2.6**, simulator **v0.2**, editions **v0.1.0**          |
+| [`../spec/`](../spec/)                                   | Language specification - philosophy **v0.3.3**, grammar **v0.2.40**, keywords **v0.2.28**, grammar engine **v0.2.6**, simulator **v0.2**, editions **v0.1.0**          |
 | [`../examples/`](../examples/)                           | Example `.mimz` programs                                                                                                                                               |
 | [`../ROADMAP.md`](../ROADMAP.md)                         | High-level roadmap summary (kept in sync with `plan/`)                                                                                                                 |
 
@@ -32,5 +32,7 @@
 | 6     | 3              | [`plan/phase-3-native-backend.md`](plan/phase-3-native-backend.md)             | ⚪ Not started                                                                                                                                                                                                                                                                                                                                                                               |
 | 7     | 4              | [`plan/phase-4-ecosystem.md`](plan/phase-4-ecosystem.md)                       | 🟡 **In progress / ongoing** - WASM playground, docs site, `mimz repl`, stdlib v1, LSP features shipped; SPI/I2C/AXI-Lite, package manager, community outreach still open                                                                                                                                                                                                                    |
 | -     | 4 (pulled fwd) | [`plan/phase-4-web-presence.md`](plan/phase-4-web-presence.md)                 | 🟢 **Shipped** - Astro site + WASM playground + waveform viewer live (see `plan/phase-4-ecosystem.md`); DNS/Vercel wiring was the only open item and the site is deployed                                                                                                                                                                                                                    |
+
+Feature plan for 0.5.0: [`plan/asic-memory.md`](plan/asic-memory.md) (ASIC memories and SRAM).
 
 Status legend: ⚪ not started · 🟡 in progress · 🟢 done (per exit criteria in each plan)
