@@ -33,4 +33,6 @@
 | 7     | 4              | [`plan/phase-4-ecosystem.md`](plan/phase-4-ecosystem.md)                       | 🟡 **In progress / ongoing** - WASM playground, docs site, `mimz repl`, stdlib v1, LSP features shipped; SPI/I2C/AXI-Lite, package manager, community outreach still open                                                                                                                                                                                                                    |
 | -     | 4 (pulled fwd) | [`plan/phase-4-web-presence.md`](plan/phase-4-web-presence.md)                 | 🟢 **Shipped** - Astro site + WASM playground + waveform viewer live (see `plan/phase-4-ecosystem.md`); DNS/Vercel wiring was the only open item and the site is deployed                                                                                                                                                                                                                    |
 
+Feature plan for 0.5.0: [`plan/asic-memory.md`](plan/asic-memory.md) (ASIC memories and SRAM).
+
 Status legend: ⚪ not started · 🟡 in progress · 🟢 done (per exit criteria in each plan)
