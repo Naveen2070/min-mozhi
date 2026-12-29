@@ -16,6 +16,8 @@ Compiler versions follow [SemVer](https://semver.org).
 
 ### Fixed
 
+- `encoding` used above the `enum` it names no longer crashes the compiler
+  (BUG-146).
 - A constant expression beside a `signed` value, such as `s * (1 << 2)`, no
   longer turns the Verilog operation unsigned (BUG-145).
 - A `const` beside a parameter-sized signal is no longer cut to the signal's
