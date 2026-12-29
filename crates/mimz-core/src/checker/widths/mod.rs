@@ -52,9 +52,9 @@ use crate::ast::{
 use crate::span::Span;
 use crate::width_rules::MAX_WIDTH;
 
-use super::Checker;
 use super::consteval::{self, Env};
 use super::names::Scope;
+use super::{Checker, Config};
 
 /// Memory depth ceiling (number of cells). Like [`MAX_WIDTH`], a sanity bound
 /// far above any real design — keeps `initial`-seed emission and the kernel's
@@ -278,12 +278,6 @@ struct Wcx<'a> {
 /// Instance array name -> declared indices (`None`: not enumerable).
 type InstSlots = HashMap<String, Option<HashSet<i128>>>;
 
-/// A (file, module name, parameter binding) triple waiting to be checked.
-/// The file index disambiguates same-named modules from different files
-/// (spec/02 section 1.5b) — a bare-name key would conflate two distinct
-/// modules that happen to share a name and a binding.
-type Config = (usize, String, Vec<(String, i128)>);
-
 impl<'a> Checker<'a> {
     /// Pass 7 entry: check every module under its default binding, then
     /// every distinct binding discovered at instantiation sites.
@@ -363,6 +357,7 @@ impl<'a> Checker<'a> {
             else {
                 continue;
             };
+            self.configs.push(cfg.clone());
             let found = self.check_module_widths(cfg.0, m, &cfg.2);
             if done.len() < MAX_CONFIGS {
                 work.extend(found);

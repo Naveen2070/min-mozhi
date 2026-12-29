@@ -51,6 +51,34 @@ pub fn check(files: &[ast::File]) -> Result<(), Vec<Diag>> {
     }
 }
 
+impl Checker<'_> {
+    /// The parameter bindings `name` of `file` is checked under; one `None`
+    /// (the defaults, if any) when the width pass recorded none.
+    pub(super) fn bindings_of(&self, file: usize, name: &str) -> Vec<Option<Vec<(String, i128)>>> {
+        let found: Vec<_> = self
+            .configs
+            .iter()
+            .filter(|(f, n, _)| *f == file && n == name)
+            .map(|(_, _, b)| Some(b.clone()))
+            .collect();
+        if found.is_empty() { vec![None] } else { found }
+    }
+
+    /// Drop repeats: two bindings of one module usually fail the same way.
+    pub(super) fn dedupe_diags_from(&mut self, start: usize) {
+        let mut seen = std::collections::HashSet::new();
+        let tail = self.diags.split_off(start);
+        self.diags.extend(
+            tail.into_iter()
+                .filter(|d| seen.insert((d.file, d.span.start, d.code, d.msg.clone()))),
+        );
+    }
+}
+
+/// A (file, module name, parameter binding) triple. The file index tells
+/// apart same-named modules of different files (spec/02 section 1.5b).
+type Config = (usize, String, Vec<(String, i128)>);
+
 /// Shared state for one checker run. `mod.rs` owns the struct and the
 /// diagnostic plumbing; each pass lives in its own file as a
 /// `pub(super)` impl (house pattern, see docs/code/03-parser.md).
@@ -87,6 +115,10 @@ pub(super) struct Checker<'a> {
     /// while still reporting through `&mut self`.
     scopes: HashMap<(usize, String), Rc<names::Scope<'a>>>,
     diags: Vec<Diag>,
+    /// Every (file, module, parameter binding) the width pass checked: the
+    /// default one plus one per distinct instantiation. The driver and clock
+    /// passes check each of them (BUG-157).
+    configs: Vec<Config>,
 }
 
 impl<'a> Checker<'a> {
@@ -100,6 +132,7 @@ impl<'a> Checker<'a> {
             externs: HashMap::new(),
             file_consts: vec![HashMap::new(); files.len() + 1],
             scopes: HashMap::new(),
+            configs: Vec::new(),
             diags: Vec::new(),
         }
     }
