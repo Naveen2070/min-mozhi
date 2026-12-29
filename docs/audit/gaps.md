@@ -184,6 +184,9 @@ are in `width_rules::builtin_result`; stage 4 done 2026-12-29: `if`/`match` are
 typed by `width_rules::branches_result` and the list is empty); 2, unary, concatenation and replication; 3, builtins;
 4, `if` and `match`; 5, close.
 
+The test also covers enum constructors, `fn` calls and array arguments, and
+that each accepted expression compiles (2026-12-29; BUG-141, BUG-142).
+
 Out of scope: widths written over module parameters (GAP-26), the IR's own
 open items (GAP-27), name interning (GAP-4), and the model of Verilog's sizing
 rules in `emit_verilog/self_determined.rs`. The test compares widths at

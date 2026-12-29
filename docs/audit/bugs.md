@@ -26,6 +26,7 @@ entries to the last range file and a row here.**
 | BUG-111–120 | [`bugs/bug-111-120.md`](bugs/bug-111-120.md) | 10      |
 | BUG-121–130 | [`bugs/bug-121-130.md`](bugs/bug-121-130.md) | 10      |
 | BUG-131–140 | [`bugs/bug-131-140.md`](bugs/bug-131-140.md) | 10      |
+| BUG-141–150 | [`bugs/bug-141-150.md`](bugs/bug-141-150.md) | 2       |
 
 ## Every bug
 
@@ -173,6 +174,8 @@ records.
 | **BUG-138** | 🟠 HIGH     | FIXED 2026-12-28                                                                      | [Yosys before 0.69 miscompiles narrow signed comparisons with a negative value](bugs/bug-131-140.md#bug-138-high-fixed-2026-12-28---yosys-before-069-miscompiles-narrow-signed-comparisons-with-a-negative-value)                                                                                                                                                                                                |
 | **BUG-139** | 🟠 HIGH     | FIXED 2026-12-29                                                                      | [An `if`/`match` over constants of both signs reads as a negative number in `mimz sim`](bugs/bug-131-140.md#bug-139-high-fixed-2026-12-29---an-ifmatch-over-constants-of-both-signs-reads-as-a-negative-number-in-mimz-sim)                                                                                                                                                                                      |
 | **BUG-140** | ⚪ LOW      | OPEN                                                                                  | [A `??` in a `test` expectation fails with an internal lowering message](bugs/bug-131-140.md#bug-140-low-open---a--in-a-test-expectation-fails-with-an-internal-lowering-message)                                                                                                                                                                                                                                |
+| **BUG-141** | 🟠 HIGH     | FIXED 2026-12-29                                                                      | [An array literal argument truncates its elements silently](bugs/bug-141-150.md#bug-141-high-fixed-2026-12-29---an-array-literal-argument-truncates-its-elements-silently)                                                                                                                                                                                                                                       |
+| **BUG-142** | 🟠 HIGH     | FIXED 2026-12-29                                                                      | [`mimz ir` and `mimz build` shift a `signed` value right then left at the wrong width](bugs/bug-141-150.md#bug-142-high-fixed-2026-12-29---mimz-ir-and-mimz-build-shift-a-signed-value-right-then-left-at-the-wrong-width)                                                                                                                                                                                       |
 
 ## Still open
 

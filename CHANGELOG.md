@@ -16,6 +16,11 @@ Compiler versions follow [SemVer](https://semver.org).
 
 ### Fixed
 
+- `check` rejects an array literal argument whose elements are wider than, or
+  signed differently from, the parameter's element type. It used to truncate
+  them silently (BUG-141).
+- `mimz ir` and `mimz build` give the right value for a `signed` value shifted
+  right and then left (BUG-142).
 - `mimz eval` handles enum signals and variants (BUG-38).
 - An enum constructor or variant behind `if`/`match` compiles inside a
   concatenation or `encoding()` (BUG-74), and a wrapping payload argument no
