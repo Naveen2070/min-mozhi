@@ -21,7 +21,8 @@ Compiler versions follow [SemVer](https://semver.org).
 - A `const` beside a parameter-sized signal is no longer cut to the signal's
   width in a narrower instance (BUG-143).
 - Selecting from or truncating a `bit` compiles (BUG-144).
-- `??` in a `test` block reports what to write instead (BUG-140).
+- `??` in a `test` block still does not work, but the error now says what to
+  write instead (BUG-140).
 - `check` rejects an array literal argument whose elements are wider than, or
   signed differently from, the parameter's element type. It used to truncate
   them silently (BUG-141).
