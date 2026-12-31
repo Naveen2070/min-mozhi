@@ -473,6 +473,7 @@ fn emit_lowered<'a>(project: &'a Project<'a>, files: &'a [File]) -> Result<Strin
         cover_ordinals: HashMap::new(),
         declared_signal_names: std::collections::HashSet::new(),
         source_names: std::collections::HashSet::new(),
+        fn_taken: Default::default(),
         cur_module_enums: HashMap::new(),
     };
     em.out.push_str(&format!(
@@ -1014,6 +1015,8 @@ struct Emitter<'a> {
     /// Every name the current module's source gives something, which the
     /// constants of an enum must not take (BUG-101).
     source_names: std::collections::HashSet<String>,
+    /// The current module's names a `fn` must not be printed as (BUG-168).
+    fn_taken: module::TakenNames,
     /// The CURRENT module's own `enum` declarations, by name — checked
     /// BEFORE `Project::resolve_enum`'s project-wide table by
     /// `Emitter::resolve_enum` (`module/ports.rs`). Two sibling modules in

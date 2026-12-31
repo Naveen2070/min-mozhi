@@ -235,6 +235,7 @@ pub fn emit_testbench(
         cover_ordinals: HashMap::new(),
         declared_signal_names: std::collections::HashSet::new(),
         source_names: std::collections::HashSet::new(),
+        fn_taken: Default::default(),
         cur_module_enums: HashMap::new(),
     };
 

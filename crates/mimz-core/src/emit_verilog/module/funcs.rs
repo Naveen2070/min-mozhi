@@ -132,7 +132,8 @@ impl Emitter<'_> {
         self.cur_decls = std::rc::Rc::new(fn_decls);
 
         let ret_w = self.width(&decl.ret);
-        let mut s = format!("    function automatic {ret_w}{};\n", decl.name.name);
+        let fn_name = self.fn_ident(&decl.name.name);
+        let mut s = format!("    function automatic {ret_w}{fn_name};\n");
         for param in &decl.params {
             match &param.ty {
                 Type::Array { elem, len } => {
@@ -226,15 +227,9 @@ impl Emitter<'_> {
         let regs_pos = s.len();
         s.push_str("        begin\n");
         let (tail_prefix, tail) = self.render_fn_operand(&decl.tail, &arrays, "            ");
-        let tail_code = format!("{tail_prefix}            {} = {};\n", decl.name.name, tail);
-        let body_code = self.emit_fn_stmts(
-            &decl.stmts,
-            &tail_code,
-            &decl.name.name,
-            3,
-            &arrays,
-            &decl.params,
-        );
+        let tail_code = format!("{tail_prefix}            {fn_name} = {tail};\n");
+        let body_code =
+            self.emit_fn_stmts(&decl.stmts, &tail_code, &fn_name, 3, &arrays, &decl.params);
         s.push_str(&body_code);
         if !self.fn_hoisted_regs.is_empty() {
             s.insert_str(regs_pos, &self.fn_hoisted_regs);
@@ -560,7 +555,7 @@ pub(super) fn collect_assigned(
 /// lowered `foreach` produces a temporary `Vec<FnStmt>` that doesn't
 /// outlive this call — same reason `collect_assigned` returns owned
 /// `String`s instead of borrowing.
-fn fn_all_locals(stmts: &[FnStmt], params: &[FnParam], env: &Env) -> Vec<LocalLet> {
+pub(super) fn fn_all_locals(stmts: &[FnStmt], params: &[FnParam], env: &Env) -> Vec<LocalLet> {
     let mut out = Vec::new();
     for stmt in stmts {
         match stmt {

@@ -1441,3 +1441,57 @@ fn a_finished_test_does_not_end_the_other_tests() {
     assert_eq!(stdout.matches("PASS").count(), 1, "{stdout}");
     assert_eq!(stdout.matches("FAIL").count(), 2, "{stdout}");
 }
+
+/// Run `path`'s one `test` block in `mimz test` and as a generated testbench;
+/// both must pass.
+fn sim_and_testbench_pass(path: &Path) {
+    let out = mimz().arg("test").arg(path).output().unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stdout)
+    );
+    let Some(bin) = require_iverilog() else {
+        return;
+    };
+    let Some((v, tb)) = compile_example_tb(path) else {
+        panic!("no testbench was generated");
+    };
+    let stem = path.file_stem().unwrap().to_string_lossy();
+    let vvp_out = scratch().join(format!("mimz_fn_{stem}.vvp"));
+    let build = tool(&bin, "iverilog")
+        .args(["-g2005", "-o"])
+        .arg(&vvp_out)
+        .arg(&tb)
+        .arg(&v)
+        .output()
+        .unwrap();
+    assert!(
+        build.status.success(),
+        "{}",
+        String::from_utf8_lossy(&build.stderr)
+    );
+    let sim = tool(&bin, "vvp")
+        .current_dir(scratch_cwd())
+        .arg(&vvp_out)
+        .output()
+        .unwrap();
+    let _ = std::fs::remove_file(scratch_cwd().join("t_tb.vcd"));
+    let stdout = String::from_utf8_lossy(&sim.stdout);
+    assert!(
+        stdout.contains("PASS") && !stdout.contains("FAIL"),
+        "{stdout}"
+    );
+}
+
+/// BUG-169: an imported `fn` reads its own file's constants, not the importer's.
+#[test]
+fn an_imported_fn_reads_its_own_files_constants() {
+    sim_and_testbench_pass(&repo().join("tests/fixtures/fn_consts/top.mimz"));
+}
+
+/// BUG-168: a `fn` may share a name with a signal of the module calling it.
+#[test]
+fn a_fn_named_like_a_signal_builds() {
+    sim_and_testbench_pass(&repo().join("tests/fixtures/ir_sim/fn_name_clash.mimz"));
+}

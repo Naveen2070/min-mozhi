@@ -22,6 +22,7 @@ pub use foreach_lower::{
 };
 mod builtin_bundles;
 mod bundle_lower;
+mod fn_const_lower;
 pub use builtin_bundles::builtin_valid_bundles;
 pub use bundle_lower::{bundle_field_of, lower_bundle_state, lower_destructures};
 

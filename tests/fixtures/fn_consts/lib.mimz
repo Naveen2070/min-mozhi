@@ -1,0 +1,16 @@
+const SCALE: int = 3
+const W: int = 8
+const NEG: int = -3
+const K: int = W - 4
+fn sc(a: bits[W]) -> bits[W] { a >> SCALE }
+fn hi(a: bits[W]) -> bits[K] { a[W - 1:K] }
+fn off(a: signed[W]) -> signed[W] { a +% NEG }
+fn acc(a: bits[W]) -> bits[W] {
+  loop i: 0..SCALE { let a = a +% 1 }
+  let t = extend(a, W + 1)
+  trunc(t, W)
+}
+fn hide(a: bits[W]) -> bits[W] {
+  loop SCALE: 0..2 { let a = a +% SCALE }
+  a
+}

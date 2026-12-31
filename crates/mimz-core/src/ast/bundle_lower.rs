@@ -68,10 +68,14 @@ pub fn bundle_field_of(expr: &Expr, field: &str, span: Span) -> Expr {
     }
 }
 
-/// The files with bundle registers and destructures rewritten, or `None` when
-/// there is nothing to rewrite.
+/// The files with every rewrite a backend needs before it sees them (each
+/// `fn`'s own constants (BUG-169), then bundle registers and destructures), or
+/// `None` when there is nothing to rewrite.
 pub fn lower_bundle_state(files: &[File]) -> Option<Vec<File>> {
-    lower(files, true)
+    match super::fn_const_lower::fold_fn_consts(files) {
+        Some(folded) => Some(lower(&folded, true).unwrap_or(folded)),
+        None => lower(files, true),
+    }
 }
 
 /// Only the destructures, for the checker: it judges a register as written.

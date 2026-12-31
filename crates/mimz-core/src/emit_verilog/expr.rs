@@ -1517,7 +1517,7 @@ impl Emitter<'_> {
                         }
                     }
                 }
-                format!("{}({})", name.name, args_str.join(", "))
+                format!("{}({})", self.fn_ident(&name.name), args_str.join(", "))
             }
             ExprKind::Call { func, args } => match func {
                 Builtin::SignedCast => {

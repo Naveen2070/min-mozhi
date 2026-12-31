@@ -1,0 +1,37 @@
+// BUG-168: `fn`s named like a signal, a parameter, a bundle field's wire, an
+// instance's output wire, a `fn` parameter and an enum constant.
+bundle P { v: bit, d: bits[8] }
+enum S { A, B }
+fn mk(a: bits[8]) -> bits[8] { a +% 1 }
+fn w_d(a: bits[8]) -> bits[8] { a +% 2 }
+fn c_q(a: bits[8]) -> bits[8] { a +% 3 }
+fn N(a: bits[8]) -> bits[8] { a +% 4 }
+fn f(f: bits[8]) -> bits[8] { f +% 5 }
+fn g(a: bits[8]) -> bits[8] {
+  let mk = a
+  f(mk)
+}
+fn S_B(a: bits[8]) -> bits[8] { a +% 6 }
+module Src {
+  in a: bits[8]
+  out q: bits[8]
+  q = a
+}
+module M(N: int = 1) {
+  in a: bits[8]
+  out z: bits[8]
+  out y: bits[8]
+  out k: bit
+  wire mk: bits[8] = a
+  wire w: P = { v: 1, d: a }
+  let c = Src() { a: a }
+  y = mk(mk)
+  z = w_d(w.d) +% c_q(c.q) +% N(a) +% f(a) +% g(a) +% S_B(a)
+  k = (if a == 0 { S.B } else { S.A }) == S.B
+}
+test "t" for M {
+  a = 1
+  expect y == 2
+  expect z == 31
+  expect k == 0
+}

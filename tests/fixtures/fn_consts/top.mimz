@@ -1,0 +1,27 @@
+// BUG-169: a library `fn` reads its own file's constants, not the importer's.
+import lib
+const K: int = 1
+module M(SCALE: int = 1, W: int = 16) {
+  in a: bits[8]
+  out z: bits[8]
+  out h: bits[4]
+  out o: bits[8]
+  out c: bits[8]
+  out d: bits[8]
+  out p: bits[16]
+  z = sc(a)
+  h = hi(a)
+  o = unsigned(off(signed(a)))
+  c = acc(a)
+  d = hide(a)
+  p = extend(sc(a), W)
+}
+test "t" for M {
+  a = 200
+  expect z == 25
+  expect h == 12
+  expect o == 197
+  expect c == 203
+  expect d == 201
+  expect p == 25
+}

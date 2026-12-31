@@ -98,6 +98,7 @@ impl<'a> Emitter<'a> {
             names.insert(n.to_string());
         });
         names.extend(m.params.iter().map(|p| p.name.name.clone()));
+        self.fn_taken = self.taken_names(m);
         self.cur_module_enums = m
             .items
             .iter()
@@ -768,6 +769,44 @@ impl<'a> Emitter<'a> {
         self.env = file_env;
     }
 
+    /// Every name `m` or a `fn` body gives something that a `fn` of the same
+    /// name would collide with.
+    fn taken_names(&self, m: &Module) -> TakenNames {
+        let mut taken = TakenNames {
+            exact: self.source_names.clone(),
+            prefixes: Vec::new(),
+        };
+        taken.add_parts(&m.items);
+        for e in self.project.enums.keys() {
+            if let Some(e) = self.project.first_enum(e) {
+                for v in &e.variants {
+                    taken
+                        .exact
+                        .insert(self.enum_const(&e.name.name, &v.name.name));
+                }
+            }
+        }
+        for f in self.project.funcs.values() {
+            taken
+                .exact
+                .extend(f.params.iter().map(|p| p.name.name.clone()));
+            for local in funcs::fn_all_locals(&f.stmts, &f.params, &self.env) {
+                taken.exact.insert(local.name.name.clone());
+            }
+        }
+        taken
+    }
+
+    /// The Verilog name of `fn` `name` in the current module. A `$` cannot
+    /// occur in a user name, so the renamed one is free (BUG-168).
+    pub(super) fn fn_ident(&self, name: &str) -> String {
+        if self.fn_taken.has(name) {
+            format!("{name}$fn")
+        } else {
+            name.to_string()
+        }
+    }
+
     /// Mark `name` (and all its transitive callees) as used by the current
     /// module. Post-order DFS — callees are added before the caller — so
     /// `funcs_used` ends up in topological order ready for injection.
@@ -789,11 +828,54 @@ impl<'a> Emitter<'a> {
     }
 }
 
-#[cfg(test)]
-mod tests;
-
 /// Whether `text` uses `word` as a whole identifier.
 fn names_word(text: &str, word: &str) -> bool {
     text.split(|c: char| !(c.is_alphanumeric() || c == '_'))
         .any(|w| w == word)
 }
+
+/// The names in one module that a `fn` may not be printed as.
+#[derive(Default)]
+pub(super) struct TakenNames {
+    exact: std::collections::HashSet<String>,
+    /// Bundle signals and instances, each of which makes `name_part` wires.
+    prefixes: Vec<String>,
+}
+
+impl TakenNames {
+    fn has(&self, name: &str) -> bool {
+        self.exact.contains(name)
+            || self.prefixes.iter().any(|p| {
+                name.strip_prefix(p.as_str())
+                    .is_some_and(|rest| rest.starts_with('_'))
+            })
+    }
+
+    fn add_parts(&mut self, items: &[ModuleItem]) {
+        for item in items {
+            match item {
+                ModuleItem::Port { name, ty, .. }
+                | ModuleItem::Wire { name, ty, .. }
+                | ModuleItem::Reg { name, ty, .. }
+                    if matches!(ty, Type::Bundle { .. } | Type::Named(_)) =>
+                {
+                    self.exact.insert(name.name.clone());
+                    self.prefixes.push(name.name.clone());
+                }
+                ModuleItem::Inst(i) => self.prefixes.push(i.name.name.clone()),
+                ModuleItem::Repeat(r) => self.add_parts(&r.items),
+                ModuleItem::ForEach(f) => self.add_parts(&f.items),
+                ModuleItem::ConstIf { then, els, .. } => {
+                    self.add_parts(then);
+                    if let Some(els) = els {
+                        self.add_parts(els);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;
