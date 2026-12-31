@@ -14,6 +14,11 @@ Compiler versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
+### Fixed
+
+- A `fn` can return a bundle, and a bundle literal or `if` can be passed to a
+  bundle parameter (BUG-10).
+
 ---
 
 ## [0.4.1] - 2026-12-31 · Language edition: Wingless Butterfly `wingless-butterfly-2026-1`

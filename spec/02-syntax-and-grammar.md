@@ -1,6 +1,6 @@
 # Min-Mozhi - Syntax & Grammar
 
-> **Spec v0.2.41.** English flavor shown; see `03-keywords-trilingual.md` for
+> **Spec v0.2.42.** English flavor shown; see `03-keywords-trilingual.md` for
 > Tanglish/Tamil keyword equivalents. The grammar is identical across all
 > three flavors. File extension: **`.mimz`** · CLI: **`mimz`**.
 
@@ -878,10 +878,8 @@ Rules:
   mux (ternary / `IfExpr`) - never a Verilog `z`/`x` literal - matching
   the "no uninitialized state" guarantee the rest of the spec holds
   elsewhere (`mem` init, reset).
-- A `T?` used as an `fn` **return** type inherits the pre-existing,
-  unrelated bundle-return gap: the checker accepts it, but the emitter
-  cannot flatten ANY bundle-typed `fn` return yet, `?`-sugar or not
-  (`docs/audit/bugs.md` BUG-10). Not addressed by this feature.
+- A `fn` may return a `T?` or any other bundle: it is built as one function per
+  field.
 
 **Verilog emission:** `T?` flattens exactly like any other bundle (`section 1.12`)
 
@@ -1671,6 +1669,8 @@ because the `_` alternative provides no binding for `x`.
 
 ## Changelog
 
+- **v0.2.42 (2026-12-31):** a bundle-typed `fn` return builds, in every
+  backend (BUG-10).
 - **v0.2.41 (2026-12-31):** `E0813` also refuses a `fn` `let` that re-binds an
   outer block's name with a different signedness (BUG-173), and one whose width
   changes with the loop variable (BUG-186). A constant `let` that an `if` or
