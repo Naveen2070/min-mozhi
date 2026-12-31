@@ -36,6 +36,8 @@ refused.
   (E0813, BUG-186).
 - May break: a constant `let` that a branch or loop re-binds has a width and sign
   of its own, so mixing it with other widths or `signed` is refused (BUG-187).
+  `let k = 5`, then `let k = 6` in an `if`, is `bits[3]`: returning it as
+  `bits[8]` now needs `extend(k, 8)`.
 
 ### Fixed
 
@@ -57,6 +59,8 @@ refused.
 - Smaller `fn` faults (BUG-183..185).
 - Re-bound constants, `let k = i`, tagged enums over 128 bits, and array and
   bundle arguments of a `fn` (BUG-187..190).
+- A re-bound array that reads itself, loop variables in `mimz test`, and wide
+  `fn` parameters (BUG-195, 196).
 - The clock-crossing, combinational-loop and driver checks can no longer be
   bypassed through a bundle field, `const if`, `sync loop`, a synchronizer
   expression or non-default parameters (BUG-152..157).
