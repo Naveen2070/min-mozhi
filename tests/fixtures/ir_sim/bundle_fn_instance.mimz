@@ -1,0 +1,23 @@
+// BUG-170: an instance's bundle output, plain or from a `repeat` array, passed to a
+// `fn`.
+bundle P { v: bit, d: bits[8] }
+fn use(p: P) -> bits[8] { p.d }
+fn pass(p: P) -> P { { v: p.v, d: p.d +% 1 } }
+module Src(N: int = 0) {
+  in a: bits[8]
+  out q: P
+  q = { v: 1, d: a +% N }
+}
+module M {
+  in a: bits[8]
+  out z: bits[8]
+  out y: P
+  out s: bits[8]
+  let c = Src() { a: a }
+  repeat i: 0..2 {
+    let arr[i] = Src(N: i + 1) { a: a }
+  }
+  z = use(c.q)
+  y = pass(c.q)
+  s = use(arr[0].q) +% use(arr[1].q)
+}

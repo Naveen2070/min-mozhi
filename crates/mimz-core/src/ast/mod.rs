@@ -27,7 +27,7 @@ mod fn_lower;
 mod unique_names;
 pub use builtin_bundles::builtin_valid_bundles;
 pub use bundle_lower::{bundle_field_of, lower_destructures, lower_for_backend};
-pub use fn_bundle_lower::lower_bundle_fns;
+pub use fn_bundle_lower::{lower_bundle_fns, lowered_test};
 
 use std::cell::Cell;
 

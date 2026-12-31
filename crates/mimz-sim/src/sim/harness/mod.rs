@@ -25,7 +25,9 @@
 
 use std::collections::BTreeMap;
 
-use mimz_core::ast::{self, BinOp, Expr, ExprKind, TestDecl, TestStmt};
+use mimz_core::ast::{
+    self, BinOp, Expr, ExprKind, TestDecl, TestStmt, lower_for_backend, lowered_test,
+};
 use mimz_core::span::Span;
 
 use super::Diag;
@@ -151,7 +153,9 @@ pub fn run_test_with_mode(
     let params = params(decl)?;
     let design = elaborate_project_with_mode(files, Some(&decl.module.name.name), &params, mode)?;
 
-    let body = resolve_test_enums(files, &design.module, &design.consts, &decl.body);
+    let lowered = lower_for_backend(files);
+    let body = &lowered_test(lowered.as_deref(), decl).body;
+    let body = resolve_test_enums(files, &design.module, &design.consts, body);
     let module = design.module.clone();
     let clocks = design.clocks.clone();
     let default_scope: Vec<String> = design

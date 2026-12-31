@@ -706,45 +706,16 @@ impl<'a> Emitter<'a> {
         // callees before callers, so each function is declared before use).
         // Both must live in the module body — clog2 first so user functions
         // that happen to use clog2() in a width find it already declared.
-        let fns_to_inject = self.funcs_used.clone();
-        let mut user_fn_inject = String::new();
-        for name in &fns_to_inject {
-            if let Some(decl) = self.project.funcs.get(name.as_str()).copied() {
-                user_fn_inject.push_str(&self.render_fn_decl(decl, &file_env));
-            }
-        }
-        let mut inject = String::new();
-        if self.clog2_fn_used {
-            inject.push_str(CLOG2_FN);
-        }
-        inject.push_str(&user_fn_inject);
-        // A file-level enum has no item in this module, so it is declared
-        // only when the text emitted so far names one of its constants.
-        let mut file_enums: Vec<&EnumDecl> = self
-            .project
-            .enums
-            .keys()
-            .filter(|name| !enums.iter().any(|e| &e.name.name == *name))
-            .filter_map(|name| self.project.first_enum(name))
-            .collect();
-        file_enums.sort_by(|a, b| a.name.name.cmp(&b.name.name));
-        for e in file_enums {
-            let text = [
-                &self.out[fn_pos..],
-                &self.hoisted_decls,
-                &self.pre_decl_hoisted_decls,
-                &inject,
-            ];
-            let used = e.variants.iter().any(|v| {
-                let constant = self.enum_const(&e.name.name, &v.name.name);
-                // A signal the module declared under that name is not a use.
-                !self.declared_signal_names.contains(&constant)
-                    && text.iter().any(|t| names_word(t, &constant))
-            });
-            if used {
-                inject.push_str(&self.enum_localparams(e));
-            }
-        }
+        let mut inject = self.fn_decls_used(&file_env);
+        let text = [
+            &self.out[fn_pos..],
+            &self.hoisted_decls,
+            &self.pre_decl_hoisted_decls,
+            &inject,
+        ]
+        .concat();
+        let localparams = self.file_enum_decls(&enums, &text);
+        inject.push_str(&localparams);
         // Insert LARGEST offset first — `fn_pos <= pre_decl_hoist_pos <=
         // hoist_pos` always (nothing/`mem`+`reg`+instances/everything else
         // stand between them respectively) — so an earlier insertion never
@@ -767,6 +738,49 @@ impl<'a> Emitter<'a> {
         // Peel this module's consts back off; the next module in the file
         // sees only the file-level env.
         self.env = file_env;
+    }
+
+    /// The declarations of every `fn` marked used, after the clog2 helper.
+    pub(super) fn fn_decls_used(&mut self, file_env: &Env) -> String {
+        let fns_to_inject = self.funcs_used.clone();
+        let mut user_fn_inject = String::new();
+        for name in &fns_to_inject {
+            if let Some(decl) = self.project.funcs.get(name.as_str()).copied() {
+                user_fn_inject.push_str(&self.render_fn_decl(decl, file_env));
+            }
+        }
+        let mut inject = String::new();
+        if self.clog2_fn_used {
+            inject.push_str(CLOG2_FN);
+        }
+        inject.push_str(&user_fn_inject);
+        inject
+    }
+
+    /// The constants of each file-level enum `text` names, `local` ones aside:
+    /// a file-level enum has no item in the module, so it is declared only when
+    /// used.
+    pub(super) fn file_enum_decls(&mut self, local: &[&EnumDecl], text: &str) -> String {
+        let mut file_enums: Vec<&EnumDecl> = self
+            .project
+            .enums
+            .keys()
+            .filter(|name| !local.iter().any(|e| &e.name.name == *name))
+            .filter_map(|name| self.project.first_enum(name))
+            .collect();
+        file_enums.sort_by(|a, b| a.name.name.cmp(&b.name.name));
+        let mut out = String::new();
+        for e in file_enums {
+            let used = e.variants.iter().any(|v| {
+                let constant = self.enum_const(&e.name.name, &v.name.name);
+                // A signal the module declared under that name is not a use.
+                !self.declared_signal_names.contains(&constant) && names_word(text, &constant)
+            });
+            if used {
+                out.push_str(&self.enum_localparams(e));
+            }
+        }
+        out
     }
 
     /// Every name `m` or a `fn` body gives something that a `fn` of the same

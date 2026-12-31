@@ -13,7 +13,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use super::bundle_lower::{Signals, fields_of};
 use super::{
     Arm, BinOp, Builtin, Expr, ExprKind, FieldInit, File, FnParam, FnStmt, FuncDecl, Ident,
-    ModuleItem, Pattern, SeqStmt, TopItem, Type,
+    ModuleItem, Pattern, SeqStmt, TestDecl, TestStmt, TopItem, Type,
 };
 use crate::checker::consteval::{self, Env};
 use crate::span::Span;
@@ -47,6 +47,8 @@ struct Scope<'a> {
     packed: HashMap<String, Layout>,
     /// Bundle-typed signals of a module, which every backend reads by field.
     signals: HashSet<String>,
+    /// Per instance of the module, its child's bundle-typed ports (BUG-170).
+    ports: HashMap<String, HashSet<String>>,
 }
 
 /// The files with every bundle-typed `fn` rewritten, or `None` when there is
@@ -79,6 +81,7 @@ pub fn lower_bundle_fns(files: &[File]) -> Option<Vec<File>> {
                 helpers: &helpers,
                 packed: HashMap::new(),
                 signals: HashSet::new(),
+                ports: HashMap::new(),
             };
             match item {
                 TopItem::Func(f) => rewrite_fn(f, scope),
@@ -86,8 +89,10 @@ pub fn lower_bundle_fns(files: &[File]) -> Option<Vec<File>> {
                     let mut signals = Signals::default();
                     signals.collect(&m.items, files, fi, false);
                     scope.signals = signals.bundles.into_keys().collect();
+                    instance_ports(&m.items, files, &mut scope.ports);
                     rewrite_items(&mut m.items, &scope);
                 }
+                TopItem::Test(t) => rewrite_test(&mut t.body, &scope),
                 _ => {}
             }
         }
@@ -95,6 +100,103 @@ pub fn lower_bundle_fns(files: &[File]) -> Option<Vec<File>> {
     let helpers = helpers.into_inner().into_values().map(TopItem::Func);
     out.first_mut()?.items.extend(helpers);
     Some(out)
+}
+
+/// Each instance's name, with its child module's bundle-typed ports.
+fn instance_ports(
+    items: &[ModuleItem],
+    files: &[File],
+    out: &mut HashMap<String, HashSet<String>>,
+) {
+    for item in items {
+        match item {
+            ModuleItem::Inst(inst) => {
+                let child = files.iter().enumerate().find_map(|(fi, file)| {
+                    file.items.iter().find_map(|i| {
+                        let ports = match i {
+                            TopItem::Module(m) if m.name.name == inst.module.name.name => &m.items,
+                            _ => return None,
+                        };
+                        Some((fi, ports))
+                    })
+                });
+                let Some((fi, ports)) = child else { continue };
+                let bundles = ports.iter().filter_map(|p| match p {
+                    ModuleItem::Port { name, ty, .. } => {
+                        fields_of(ty, files, fi).map(|_| name.name.clone())
+                    }
+                    _ => None,
+                });
+                out.insert(inst.name.name.clone(), bundles.collect());
+            }
+            ModuleItem::Repeat(r) => instance_ports(&r.items, files, out),
+            ModuleItem::ConstIf { then, els, .. } => {
+                instance_ports(then, files, out);
+                if let Some(els) = els {
+                    instance_ports(els, files, out);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// `c.q`, a bundle output of instance `c` (or of `c[i]`): field `field` of it
+/// is the child's split port `c.q_field`.
+fn instance_field(e: &Expr, field: &str, scope: &Scope) -> Option<Expr> {
+    let ExprKind::Field { base, field: port } = &e.kind else {
+        return None;
+    };
+    let inst = match &base.kind {
+        ExprKind::Ident(n) => n,
+        ExprKind::Index { base, .. } => match &base.kind {
+            ExprKind::Ident(n) => n,
+            _ => return None,
+        },
+        _ => return None,
+    };
+    if !scope.ports.get(inst)?.contains(&port.name) {
+        return None;
+    }
+    let mut base = base.clone();
+    scalar(&mut base, scope);
+    let field = Ident {
+        name: format!("{}_{field}", port.name),
+        span: port.span,
+    };
+    Some(expr(ExprKind::Field { base, field }, e.span))
+}
+
+/// Rewrites the expressions of a `test` block (BUG-167).
+fn rewrite_test(stmts: &mut [TestStmt], scope: &Scope) {
+    for stmt in stmts {
+        match stmt {
+            TestStmt::Drive { value, .. } => scalar(value, scope),
+            TestStmt::Expect(e) => scalar(e, scope),
+            TestStmt::If { cond, then, els } => {
+                scalar(cond, scope);
+                rewrite_test(then, scope);
+                if let Some(els) = els {
+                    rewrite_test(els, scope);
+                }
+            }
+            TestStmt::Tick { .. } | TestStmt::Sim(_) | TestStmt::Error(_) => {}
+        }
+    }
+}
+
+/// The body of `test` with its bundle `fn` calls rewritten, when `lowered`
+/// holds it (BUG-167).
+pub fn lowered_test<'a>(lowered: Option<&'a [File]>, test: &'a TestDecl) -> &'a TestDecl {
+    lowered
+        .into_iter()
+        .flatten()
+        .flat_map(|f| &f.items)
+        .find_map(|i| match i {
+            TopItem::Test(t) if t.span == test.span && t.name == test.name => Some(t),
+            _ => None,
+        })
+        .unwrap_or(test)
 }
 
 /// The layout of a bundle type whose field widths are all constants; `None`
@@ -411,7 +513,7 @@ fn field_of(e: &Expr, field: &str, scope: &Scope) -> Expr {
             field_of(lhs, field, scope),
             field_of(rhs, field, scope),
         ),
-        _ => access(plain(e)),
+        _ => instance_field(e, field, scope).unwrap_or_else(|| access(plain(e))),
     }
 }
 

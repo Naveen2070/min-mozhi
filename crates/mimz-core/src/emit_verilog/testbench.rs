@@ -208,6 +208,23 @@ pub fn emit_testbench(
     files: &[File],
     tests: &[&TestDecl],
 ) -> Result<String, Vec<Diag>> {
+    match crate::ast::lower_for_backend(files) {
+        Some(lowered) => {
+            let tests: Vec<&TestDecl> = tests
+                .iter()
+                .map(|t| crate::ast::lowered_test(Some(&lowered), t))
+                .collect();
+            emit_lowered(&Project::from_files(&lowered)?, &lowered, &tests)
+        }
+        None => emit_lowered(project, files, tests),
+    }
+}
+
+fn emit_lowered(
+    project: &Project,
+    files: &[File],
+    tests: &[&TestDecl],
+) -> Result<String, Vec<Diag>> {
     let mut em = Emitter {
         project,
         out: String::new(),
@@ -315,7 +332,7 @@ pub fn emit_testbench(
         // `sim::elaborate::elaborate_module`. Without this, a width expression
         // like `bits[W]` fails to resolve whenever a test omits a parameter
         // that has a module-level default.
-        let mut test_env = em.eval_consts_items(&dut.items, dut_file_consts);
+        let mut test_env = em.eval_consts_items(&dut.items, dut_file_consts.clone());
         for a in &test.args {
             match consteval::eval(&a.value, &test_env) {
                 Ok(v) => {
@@ -387,6 +404,9 @@ pub fn emit_testbench(
             })
             .collect();
         em.cur_decls = std::rc::Rc::new(em.build_decls(&flat_dut_items));
+        em.cur_file = dut_file;
+        em.funcs_used.clear();
+        em.clog2_fn_used = false;
 
         let mut dut_connections = Vec::new();
 
@@ -606,10 +626,17 @@ pub fn emit_testbench(
         }
         em.out.push_str("    __mimz_done = 1;\n");
         em.out.push_str("  end\n");
+        // A `fn` an `expect` or a drive calls is declared here too (BUG-167).
+        let enums: Vec<&crate::ast::EnumDecl> = em.cur_module_enums.values().copied().collect();
+        let mut inject = em.fn_decls_used(&dut_file_consts);
+        em.env = test_env.clone();
+        let text = [&em.out[hoist_pos..], &inject].concat();
+        inject.push_str(&em.file_enum_decls(&enums, &text));
         if !em.hoisted_decls.is_empty() {
             em.out.insert_str(hoist_pos, &em.hoisted_decls);
             em.hoisted_decls.clear();
         }
+        em.out.insert_str(hoist_pos, &inject);
         em.hoist_counter = 0;
         em.out.push_str("endmodule\n\n");
     }
@@ -625,6 +652,14 @@ pub fn emit_testbench(
 mod tests {
     use super::*;
     use crate::{checker, lexer, parser};
+
+    #[test]
+    fn a_fn_an_expect_calls_is_declared_with_the_enum_it_names() {
+        let src = "enum S { Idle, Run }\nfn run(s: S) -> bit { s == S.Run }\nmodule M {\n  out y: bit\n  y = 1\n}\ntest \"t\" for M {\n  expect y == run(S.Run)\n}\n";
+        let tb = compile_tb(src).unwrap_or_else(|d| panic!("expected this to compile: {d:?}"));
+        assert!(tb.contains("function automatic run;"), "{tb}");
+        assert!(tb.contains("localparam"), "{tb}");
+    }
 
     #[test]
     fn sanitize_verilog_ident_replaces_invalid_chars() {

@@ -1,0 +1,40 @@
+// BUG-167: `fn`s called from a `test` block.
+const STEP: int = 3
+bundle P { v: bit, d: bits[8] }
+fn use(p: P) -> bits[8] { p.d }
+fn mk(a: bits[8]) -> P { { v: 1, d: a } }
+fn pass(p: P) -> P { { v: p.v, d: p.d +% 1 } }
+fn bump(a: bits[8]) -> bits[8] { a +% STEP }
+fn twice(a: bits[8]) -> bits[8] { bump(bump(a)) }
+module Src(N: int = 0) {
+  in a: bits[8]
+  out q: P
+  q = { v: 1, d: a +% N }
+}
+module M {
+  in a: bits[8]
+  in go: bit
+  out z: bits[8]
+  out y: P
+  out s: bits[8]
+  out r: bit
+  let c = Src() { a: a }
+  repeat i: 0..2 {
+    let arr[i] = Src(N: i + 1) { a: a }
+  }
+  z = use(c.q)
+  y = pass(c.q)
+  s = use(arr[0].q) +% use(arr[1].q)
+  r = go
+}
+test "first" for M {
+  a = 5
+  expect z == use(mk(5))
+  expect y_d == use(pass(mk(5)))
+  expect s == twice(7)
+}
+test "second" for M {
+  a = twice(1)
+  go = 1
+  expect z == twice(1)
+}

@@ -1565,3 +1565,48 @@ fn fn_variables_and_arguments_match_the_verilog() {
         sim_and_testbench_pass(&repo().join(format!("tests/fixtures/fn_values/{name}.mimz")));
     }
 }
+
+/// BUG-167: a `test` block's `fn` calls, bundle ones included, are declared in
+/// the generated testbench and give the verdict `mimz test` gives.
+#[test]
+fn testbench_declares_the_fns_its_test_blocks_call() {
+    let path = repo().join("tests/fixtures/testbench_fn_calls.mimz");
+    let out = mimz().arg("test").arg(&path).output().unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stdout)
+    );
+    let Some(bin) = require_iverilog() else {
+        return;
+    };
+    let Some((v, tb)) = compile_example_tb(&path) else {
+        panic!("no testbench was generated");
+    };
+    for name in ["first_tb", "second_tb"] {
+        let vvp_out = scratch().join(format!("mimz_bug167_{name}.vvp"));
+        let build = tool(&bin, "iverilog")
+            .args(["-g2005", "-s", name, "-o"])
+            .arg(&vvp_out)
+            .arg(&tb)
+            .arg(&v)
+            .output()
+            .unwrap();
+        assert!(
+            build.status.success(),
+            "{}",
+            String::from_utf8_lossy(&build.stderr)
+        );
+        let sim = tool(&bin, "vvp")
+            .current_dir(scratch_cwd())
+            .arg(&vvp_out)
+            .output()
+            .unwrap();
+        let _ = std::fs::remove_file(scratch_cwd().join(format!("{name}.vcd")));
+        let stdout = String::from_utf8_lossy(&sim.stdout);
+        assert!(
+            stdout.contains("PASS") && !stdout.contains("FAIL"),
+            "{stdout}"
+        );
+    }
+}
