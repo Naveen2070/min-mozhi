@@ -112,6 +112,7 @@ fn flatten_bundle_refs_stmt(s: &ast::FnStmt, bundle_params: &HashSet<String>) ->
             value: flatten_bundle_refs_expr(&local.value, bundle_params),
             span: local.span,
             inferred_width: local.inferred_width.clone(),
+            inferred_signed: local.inferred_signed.clone(),
         }),
         ast::FnStmt::If { cond, then, els } => ast::FnStmt::If {
             cond: flatten_bundle_refs_expr(cond, bundle_params),

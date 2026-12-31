@@ -71,9 +71,14 @@ impl Emitter<'_> {
                 // `inferred_width` to the array's ELEMENT width for an
                 // array-typed `let` (widths/mod.rs `FnStmt::Let` arm). Mirror
                 // `self.width`'s convention: a 1-bit element has no `[..]` range.
+                let sign = if local.inferred_signed.get() {
+                    "signed "
+                } else {
+                    ""
+                };
                 let ew = match local.inferred_width.get() {
-                    Some(1) => String::new(),
-                    Some(w) => format!("[{}:0] ", w - 1),
+                    Some(1) => sign.to_string(),
+                    Some(w) => format!("{sign}[{}:0] ", w - 1),
                     None => unreachable!(
                         "array-typed let `{}` has no element width — checker must run first",
                         local.name.name
@@ -100,15 +105,13 @@ impl Emitter<'_> {
                 continue;
             }
             if let Some(w) = local.inferred_width.get() {
-                // `signed: false` matches the `reg` declaration loop below
-                // exactly — a fn-local `let` is never declared `signed`
-                // (only cast to `$signed` at use sites, same as `Trunc`'s
-                // own part-select, BUG-44's note).
+                // As the `reg` declaration below: signed when the value is
+                // (BUG-173).
                 fn_decls.insert(
                     local.name.name.clone(),
                     crate::width_rules::Kind {
                         width: w,
-                        signed: false,
+                        signed: local.inferred_signed.get(),
                     },
                 );
             }
@@ -207,9 +210,14 @@ impl Emitter<'_> {
             if !declared.insert(local.name.name.clone()) {
                 continue;
             }
+            let sign = if local.inferred_signed.get() {
+                "signed "
+            } else {
+                ""
+            };
             let decl_line = match local.inferred_width.get() {
-                Some(1) => format!("        reg {};\n", local.name.name),
-                Some(w) => format!("        reg [{}:0] {};\n", w - 1, local.name.name),
+                Some(1) => format!("        reg {sign}{};\n", local.name.name),
+                Some(w) => format!("        reg {sign}[{}:0] {};\n", w - 1, local.name.name),
                 None => unreachable!(
                     "LocalLet `{}` has no inferred_width — checker must run before emitter",
                     local.name.name
@@ -590,6 +598,9 @@ pub(super) fn fn_all_locals(stmts: &[FnStmt], params: &[FnParam], env: &Env) -> 
                         synth
                             .inferred_width
                             .set(Some(bundle_fields::elem_width(&elem_ty, env)));
+                        synth
+                            .inferred_signed
+                            .set(matches!(elem_ty, Type::Signed(_)));
                     }
                     out.extend(fn_all_locals(&lowered, params, env));
                 }

@@ -744,6 +744,36 @@ impl Emitter<'_> {
         }
     }
 
+    /// A tagged enum's tag and payload are cut from the scrutinee, and
+    /// Verilog cuts only from a name: a value built or returned in place gets
+    /// a wire first (BUG-172).
+    fn name_payload_scrutinee(
+        &mut self,
+        scrutinee: &Expr,
+        arms: &[crate::ast::Arm],
+        text: &str,
+    ) -> Option<Expr> {
+        if !matches!(
+            scrutinee.kind,
+            ExprKind::EnumConstruct { .. } | ExprKind::FnCall { .. }
+        ) {
+            return None;
+        }
+        let total = arms.iter().flat_map(|a| &a.patterns).find_map(|p| {
+            let Pattern::Variant { enum_name, .. } = p else {
+                return None;
+            };
+            let edecl = self.enum_in_scope(&enum_name.name)?;
+            let total = self.enum_total(edecl);
+            (total > clog2(edecl.variants.len())).then_some(total)
+        })?;
+        let name = self.hoist_slice_base_if_needed(text.to_string(), total, false, scrutinee);
+        Some(Expr {
+            kind: ExprKind::Ident(name),
+            span: scrutinee.span,
+        })
+    }
+
     /// `ExprKind::Match`'s own rendering, factored out for the same reason
     /// as `if_expr_subst` immediately above — see its doc comment.
     fn match_subst(
@@ -756,7 +786,11 @@ impl Emitter<'_> {
     ) -> String {
         // Nested ternaries; the final arm becomes the default.
         let s = self.expr_subst(scrutinee, subst, arrays);
-        let s = self.cut_scrutinee(scrutinee, s);
+        let named = self.name_payload_scrutinee(scrutinee, arms, &s);
+        let (s, scrutinee) = match &named {
+            Some(wire) => (self.expr(wire), wire),
+            None => (self.cut_scrutinee(scrutinee, s), scrutinee),
+        };
         let mut out = String::new();
         let mut closing = 0usize;
         for (arm_idx, arm) in arms.iter().enumerate() {

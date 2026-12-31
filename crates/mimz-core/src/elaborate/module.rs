@@ -1,3 +1,4 @@
+use super::fn_enum::lower_enums_in_func;
 use super::*;
 use crate::diag::Diag;
 
@@ -134,6 +135,17 @@ impl<'a> Elaboration<'a> {
             }
         }
 
+        // Enums visible to this module: file-scoped ones from `enum_reg` (spec/02
+        // §1.5b — `enum Name { ... }` declared alongside the module, not inside
+        // it) plus any declared INSIDE this module body (`ModuleItem::Enum`,
+        // still supported), the latter taking priority on a name clash.
+        let mut enums: HashMap<String, &'a ast::EnumDecl> = enum_reg.clone();
+        for it in &m.items {
+            if let ModuleItem::Enum(e) = it {
+                enums.insert(e.name.name.clone(), e);
+            }
+        }
+
         // User-defined functions from ALL project files (D3: functions are
         // project-wide) — collected from `func_reg` so the kernel's expression
         // evaluator can call any fn regardless of which imported file defines it.
@@ -145,22 +157,27 @@ impl<'a> Elaboration<'a> {
         let funcs: HashMap<String, FuncDecl> = func_reg
             .values()
             .map(|f| {
-                let flat =
-                    flatten_bundle_params_in_func(f, bundle_reg, enum_reg, &file.imports, &consts)?;
+                let rw = Rw {
+                    insts: &HashSet::new(),
+                    enums: &enums,
+                    bundle_sigs: &HashSet::new(),
+                    consts: &consts,
+                    subst: &HashMap::new(),
+                    func_reg,
+                    bundle_reg,
+                    imports: &file.imports,
+                };
+                let f = lower_enums_in_func(f, &rw);
+                let flat = flatten_bundle_params_in_func(
+                    &f,
+                    bundle_reg,
+                    enum_reg,
+                    &file.imports,
+                    &consts,
+                )?;
                 Ok((flat.name.name.clone(), flat))
             })
             .collect::<Result<_, Box<Diag>>>()?;
-
-        // Enums visible to this module: file-scoped ones from `enum_reg` (spec/02
-        // §1.5b — `enum Name { ... }` declared alongside the module, not inside
-        // it) plus any declared INSIDE this module body (`ModuleItem::Enum`,
-        // still supported), the latter taking priority on a name clash.
-        let mut enums: HashMap<String, &'a ast::EnumDecl> = enum_reg.clone();
-        for it in &m.items {
-            if let ModuleItem::Enum(e) = it {
-                enums.insert(e.name.name.clone(), e);
-            }
-        }
 
         // Instance names (top-level AND inside `repeat`), so `inst.port` and the
         // array form `arr[i].port` rewrite to their flat wire names.

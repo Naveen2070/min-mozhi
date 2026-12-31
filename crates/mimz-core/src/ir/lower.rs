@@ -1726,6 +1726,7 @@ impl<'a> LowerCtx<'a> {
                         },
                         span: *span,
                         inferred_width: std::cell::Cell::new(None),
+                        inferred_signed: Default::default(),
                     }));
                     unrolled.extend(body.iter().cloned());
                     i += 1;

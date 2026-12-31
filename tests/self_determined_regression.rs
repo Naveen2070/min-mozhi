@@ -3172,6 +3172,17 @@ const HOIST_CALL_SITES: &[HoistCallSite] = &[
             width-effect match arm specifically.",
     },
     HoistCallSite {
+        name: "match on a built or returned tagged value",
+        via: "hoist_slice_base_if_needed",
+        coverage: "Position: `name_payload_scrutinee`, a `match` whose \
+            scrutinee is an enum construction or a `fn` call. Contexts: \
+            module body and `fn` body. Fires: \
+            `tests/fixtures/fn_values/enum_values.mimz` (`inline`, \
+            `matched`, `built`; BUG-175). Doesn't fire: a named scrutinee \
+            (`get`'s own `match e`), or a tag-only enum, which is compared \
+            whole. None branch: none, the width is the enum's own.",
+    },
+    HoistCallSite {
         name: "extend of a named constant",
         via: "hoist_slice_base_if_needed",
         coverage: "Position: `call`'s own `Builtin::Extend` arm, any \

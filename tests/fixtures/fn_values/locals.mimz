@@ -1,0 +1,75 @@
+// BUG-173 and BUG-174: the `reg` of a `let` or `foreach` variable has the
+// sign and width of its own value.
+fn negative(a: signed[8]) -> bit {
+  let k = a
+  k < 0
+}
+
+fn second(a: signed[8]) -> signed[16] {
+  let v = [a, a]
+  let w = v[1]
+  extend(w, 16)
+}
+
+fn branches(a: bits[8], w: bits[16], c: bit) -> bits[16] {
+  if c {
+    let t = a
+    return extend(t, 16)
+  }
+  if !c {
+    let t = w
+    let u = t
+    return u
+  }
+  w
+}
+
+fn loops(v: bits[8][2], w: bits[16][2]) -> bits[16] {
+  foreach x in v {
+    let q = x
+  }
+  foreach x in w {
+    return x
+  }
+  0
+}
+
+fn outer(v: bits[8][2], a: bits[8]) -> bits[8] {
+  let x = a
+  foreach x in v {
+    let q = x
+  }
+  x
+}
+
+module M {
+  in a: signed[8]
+  in low: bits[8]
+  in w: bits[16]
+  in c: bit
+  out neg: bit
+  out sec: signed[16]
+  out br: bits[16]
+  out lp: bits[16]
+  out keep: bits[8]
+
+  neg = negative(a)
+  sec = second(a)
+  br = branches(low, w, c)
+  lp = loops([1, 2], [w, w])
+  keep = outer([1, 2], low)
+}
+
+test "locals keep their shape" for M {
+  a = 0 - 4
+  low = 5
+  w = 500
+  c = 0
+  expect neg == 1
+  expect sec == 0 - 4
+  expect br == 500
+  expect lp == 500
+  expect keep == 5
+  c = 1
+  expect br == 5
+}

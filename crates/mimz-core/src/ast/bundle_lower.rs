@@ -72,7 +72,7 @@ pub fn bundle_field_of(expr: &Expr, field: &str, span: Span) -> Expr {
 /// `fn`'s own constants (BUG-169), then bundle registers and destructures), or
 /// `None` when there is nothing to rewrite.
 pub fn lower_bundle_state(files: &[File]) -> Option<Vec<File>> {
-    match super::fn_const_lower::fold_fn_consts(files) {
+    match super::fn_lower::lower_fns(files) {
         Some(folded) => Some(lower(&folded, true).unwrap_or(folded)),
         None => lower(files, true),
     }

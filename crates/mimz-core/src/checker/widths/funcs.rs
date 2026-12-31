@@ -97,7 +97,7 @@ impl<'a> Checker<'a> {
                     // lowers to N scalar `reg`s of the ELEMENT width. Record
                     // the element width so the emitter can size each
                     // `<name>_<i>` reg (emit_verilog `render_fn_decl`).
-                    let w = scalar_width(&ty);
+                    let w = reg_width(&ty);
                     // BUG-9: a `let` that shadows an existing name — an
                     // earlier `let` in this same straight-line body, or a
                     // `fn` parameter — at a DIFFERENT width can't share one
@@ -107,8 +107,27 @@ impl<'a> Checker<'a> {
                     // shadowing stays legal — it's the common fold/
                     // accumulator idiom (`foreach_sum.mimz`'s `let acc = acc
                     // +% v`), which the emitter safely dedupes to one `reg`.
+                    // Likewise a `signed` value cannot re-bind an unsigned
+                    // name, or the other way round (BUG-173).
+                    if let Some(prev) = cx.sigs.get(&local.name.name)
+                        && let (Some(was), Some(now)) = (is_signed(prev), is_signed(&ty))
+                        && was != now
+                        && reg_width(prev) == w
+                    {
+                        self.err(
+                            cx.file,
+                            local.span,
+                            "E0813",
+                            format!(
+                                "`{}` is re-bound here with a different signedness",
+                                local.name.name
+                            ),
+                            "give this binding a different name: both share one Verilog \
+                             declaration, which is `signed` or not",
+                        );
+                    }
                     if let (Some(new_w), Some(prev_ty)) = (w, cx.sigs.get(&local.name.name))
-                        && let Some(prev_w) = scalar_width(prev_ty)
+                        && let Some(prev_w) = reg_width(prev_ty)
                         && prev_w != new_w
                     {
                         self.err(
@@ -131,6 +150,10 @@ impl<'a> Checker<'a> {
                     }
                     if let Some(w) = w {
                         local.inferred_width.set(Some(w));
+                        let negative = matches!(&ty, Ty::CtInt(v) if v.signed);
+                        local
+                            .inferred_signed
+                            .set(negative || is_signed(&ty) == Some(true));
                     }
                     cx.sigs.insert(local.name.name.clone(), ty);
                 }
@@ -370,5 +393,25 @@ impl<'a> Checker<'a> {
             sigs: HashMap::new(),
         };
         self.resolve_ty_silent(&mut fcx, ty)
+    }
+}
+
+/// Whether a value of type `ty` is `signed`; `None` for a constant, which
+/// takes the signedness of what it meets.
+fn is_signed(ty: &Ty) -> Option<bool> {
+    match ty {
+        Ty::Signed(_) => Some(true),
+        Ty::Bit | Ty::Bits(_) => Some(false),
+        Ty::Array { elem_signed, .. } => Some(*elem_signed),
+        _ => None,
+    }
+}
+
+/// The width of the `reg` that holds a `let` of type `ty`; an enum's is its
+/// tag and widest payload (BUG-172).
+fn reg_width(ty: &Ty) -> Option<u32> {
+    match ty {
+        Ty::Enum(e) => e.inferred_total_width.get(),
+        _ => scalar_width(ty),
     }
 }

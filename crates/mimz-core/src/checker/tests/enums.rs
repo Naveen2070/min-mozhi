@@ -541,3 +541,13 @@ fn bug146_a_module_written_twice_is_a_duplicate_name_not_a_panic() {
              y = encoding(s)\n}\n";
     assert!(any_code(&format!("{m}{m}"), "E0001"));
 }
+
+#[test]
+fn fn_let_rebound_with_another_signedness_is_e0813() {
+    // BUG-173: one Verilog `reg` is `signed` or not.
+    first_err(
+        "fn f(a: bits[8]) -> bits[8] {\n  let x = a\n  let x = signed(x)\n  unsigned(x)\n}\n\
+         module M {\n  in a: bits[8]\n  out y: bits[8]\n  y = f(a)\n}\n",
+        "E0813",
+    );
+}

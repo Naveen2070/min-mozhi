@@ -614,6 +614,7 @@ pub fn lower_foreach_fn(
                 value: index_expr(&arr.name, &idx_name, span),
                 span,
                 inferred_width: Cell::new(None),
+                inferred_signed: Cell::new(false),
             });
             let mut new_body = vec![binding];
             new_body.extend(body.iter().cloned());

@@ -139,6 +139,7 @@ fn let_binding_in_fn_body_is_pure_substitution_no_extra_cell() {
             name: id("y"),
             value: add_expr(ident("x"), ident("x")),
             span: Span::default(),
+            inferred_signed: Default::default(),
             inferred_width: StdCell::new(None),
         })],
         tail: ident("y"),

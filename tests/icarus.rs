@@ -1495,3 +1495,15 @@ fn an_imported_fn_reads_its_own_files_constants() {
 fn a_fn_named_like_a_signal_builds() {
     sim_and_testbench_pass(&repo().join("tests/fixtures/ir_sim/fn_name_clash.mimz"));
 }
+
+/// BUG-172, BUG-175: an enum value built, returned, passed and matched.
+#[test]
+fn enum_values_cross_fn_boundaries() {
+    sim_and_testbench_pass(&repo().join("tests/fixtures/fn_values/enum_values.mimz"));
+}
+
+/// BUG-173, BUG-174: a `fn` local keeps the sign and width of its value.
+#[test]
+fn a_fn_local_keeps_its_own_shape() {
+    sim_and_testbench_pass(&repo().join("tests/fixtures/fn_values/locals.mimz"));
+}

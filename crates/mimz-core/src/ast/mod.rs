@@ -22,7 +22,7 @@ pub use foreach_lower::{
 };
 mod builtin_bundles;
 mod bundle_lower;
-mod fn_const_lower;
+mod fn_lower;
 pub use builtin_bundles::builtin_valid_bundles;
 pub use bundle_lower::{bundle_field_of, lower_bundle_state, lower_destructures};
 
@@ -203,6 +203,9 @@ pub struct LocalLet {
     /// Set via interior mutability so the checker can annotate through a
     /// shared `&FuncDecl` reference. `None` until the checker runs.
     pub inferred_width: Cell<Option<u32>>,
+    /// Whether the value is `signed` (of an array, its elements), so its
+    /// Verilog `reg` is too (BUG-173). Set beside `inferred_width`.
+    pub inferred_signed: Cell<bool>,
 }
 
 /// A name with its source location. Used everywhere a user-written name

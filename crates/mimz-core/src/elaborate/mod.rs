@@ -442,6 +442,7 @@ fn assigns(body: &[SeqStmt], name: &str) -> bool {
 }
 
 mod bundle;
+mod fn_enum;
 mod instance;
 mod module;
 mod registry;
