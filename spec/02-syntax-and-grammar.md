@@ -815,12 +815,9 @@ Rules:
 
 **Verilog emission:** a bundle-typed port `in req: MemBus(WIDTH: 32)` lowers to
 `input wire req_valid; input wire [31:0] req_data;` - one signal per field,
-prefixed `portname_fieldname`. Wires and regs flatten the same way. A
-bundle-typed `fn` PARAMETER flattens the same way too (one `input` per
-field). A bundle-typed `fn` RETURN does not yet - a Verilog `function` can
-only return one value, so flattening a return the way ports/wires/params do
-isn't applicable; this is a real, open gap (`docs/audit/bugs.md` BUG-10),
-not yet supported.
+prefixed `portname_fieldname`. Wires and regs flatten the same way. A `fn` takes
+and returns a bundle as one packed value, the first field in the top bits, since a
+Verilog `function` returns one value.
 
 ### 1.12a Valid-bundle sugar: `T?` and `??`
 
@@ -878,8 +875,7 @@ Rules:
   mux (ternary / `IfExpr`) - never a Verilog `z`/`x` literal - matching
   the "no uninitialized state" guarantee the rest of the spec holds
   elsewhere (`mem` init, reset).
-- A `fn` may return a `T?` or any other bundle: it is built as one function per
-  field.
+- A `fn` may return a `T?` or any other bundle.
 
 **Verilog emission:** `T?` flattens exactly like any other bundle (`section 1.12`)
 
@@ -1670,7 +1666,8 @@ because the `_` alternative provides no binding for `x`.
 ## Changelog
 
 - **v0.2.42 (2026-12-31):** a bundle-typed `fn` return builds, in every
-  backend (BUG-10).
+  backend (BUG-10). A bundle literal in a `fn` `let` takes the bundle type of
+  the result or of a parameter with the same fields.
 - **v0.2.41 (2026-12-31):** `E0813` also refuses a `fn` `let` that re-binds an
   outer block's name with a different signedness (BUG-173), and one whose width
   changes with the loop variable (BUG-186). A constant `let` that an `if` or

@@ -18,6 +18,9 @@ Compiler versions follow [SemVer](https://semver.org).
 
 - A `fn` can return a bundle, and a bundle literal or `if` can be passed to a
   bundle parameter (BUG-10).
+- May break: the fields of a bundle literal in a `fn` `let`, or under an `if` or
+  `match` in its result, are now width-checked.
+- `??` with a literal or `if` operand no longer emits invalid Verilog.
 
 ---
 
