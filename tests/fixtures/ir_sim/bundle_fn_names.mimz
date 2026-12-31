@@ -1,0 +1,15 @@
+// BUG-10: file constants named like a bundle's fields, and a field named like a
+// Verilog keyword, do not reach the generated `fn`s.
+const d: int = 2
+const x: int = 5
+bundle P { d: bits[8] }
+bundle K { begin: bit, task: bits[8] }
+fn use(p: P) -> bits[8] { p.d }
+fn tk(p: K) -> bits[8] { p.task }
+module M {
+  in a: bits[8]
+  out y: bits[8]
+  out z: bits[8]
+  y = use({ d: a })
+  z = tk({ begin: 1, task: a })
+}

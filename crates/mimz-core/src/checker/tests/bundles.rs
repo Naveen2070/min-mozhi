@@ -523,3 +523,23 @@ fn a_literal_let_matching_no_bundle_of_the_fn_is_e0901() {
                let t = { v: 1 }\n  t\n}\n";
     assert!(any_code(src, "E0901"));
 }
+
+#[test]
+fn rebinding_a_bundle_let_to_another_parameter_width_is_e0813() {
+    let src = "bundle G(W: int = 8) { v: bit, d: bits[W] }\nfn d8(p: G(W: 8)) -> bits[8] { p.d }\n\
+               fn h(p: G(W: 8), q: G(W: 4), c: bit) -> bits[8] {\n  let r = p\n  \
+               if c { let r = q }\n  d8(r)\n}\n";
+    assert!(any_code(src, "E0813"));
+}
+
+// A `match` binding with a bundle parameter's name is its own value.
+#[test]
+fn a_match_binding_hides_a_bundle_fn_parameter() {
+    let src = "bundle P { v: bit, d: bits[8] }\nenum Op { A, B(n: bits[8]) }\n\
+               fn mb(o: Op, z: P) -> bits[8] {\n  let k = match o {\n    Op.B(z) => z\n    \
+               _ => 1\n  }\n  k\n}\n\
+               module M {\n  in a: bits[8]\n  out y: bits[8]\n  \
+               y = mb(Op.B(a), { v: 1, d: a })\n}\n";
+    let v = compile_one(src).expect("compiles");
+    assert!(v.contains("function automatic"), "{v}");
+}

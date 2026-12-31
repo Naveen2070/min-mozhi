@@ -138,10 +138,11 @@ impl<'a> Checker<'a> {
                     }
                     // A bundle `let` is one packed local, so re-binding keeps
                     // its bundle type, as a scalar keeps its width.
-                    if let Some(prev) = cx.sigs.get(&local.name.name)
+                    if let Some(prev) = cx.sigs.get(&local.name.name).cloned()
                         && (matches!(prev, Ty::Bundle { .. }) || matches!(ty, Ty::Bundle { .. }))
                         && !matches!(ty, Ty::Unknown)
-                        && show(prev) != show(&ty)
+                        && self.packed_shape(cx, &prev, local.span)
+                            != self.packed_shape(cx, &ty, local.span)
                     {
                         self.err(
                             cx.file,
@@ -477,6 +478,21 @@ impl<'a> Checker<'a> {
                 self.check_return_ty(cx, expr.span, ty, want, func_name);
             }
         }
+    }
+
+    /// What a `let` of type `ty` holds: a bundle's fields in order with their
+    /// widths, so the same bundle with another parameter differs.
+    fn packed_shape(&mut self, cx: &mut Wcx<'a>, ty: &Ty<'a>, span: Span) -> Vec<(String, String)> {
+        if let Ty::Bundle {
+            name,
+            bfile_hint,
+            args,
+        } = *ty
+            && let Some(fields) = self.resolve_bundle_fields(cx, name, bfile_hint, args, span)
+        {
+            return fields.into_iter().map(|(f, t)| (f, show(&t))).collect();
+        }
+        vec![(String::new(), show(ty))]
     }
 
     /// The bundle type a literal `let` value takes: the first of the return

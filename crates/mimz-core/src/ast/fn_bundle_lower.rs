@@ -337,14 +337,19 @@ fn helper(scope: &Scope, name: &str, params: Vec<(String, Type)>, ret: Type, tai
 /// The packed value made of `values`, one per field of `layout`.
 fn pack(layout: &Layout, values: Vec<Expr>, scope: &Scope, span: Span) -> Expr {
     let name = format!("__mimz_pack{}", key(layout));
+    // Named with a `$` too: a file `const` would fold over a field's own name,
+    // and a field may be named like a Verilog keyword.
+    let arg = |i: usize| format!("f${i}");
     let params = layout
         .iter()
-        .map(|f| (f.name.clone(), field_ty(f, span)))
+        .enumerate()
+        .map(|(i, f)| (arg(i), field_ty(f, span)))
         .collect();
     let parts: Vec<Expr> = layout
         .iter()
-        .map(|f| {
-            let part = ident(&f.name, span);
+        .enumerate()
+        .map(|(i, f)| {
+            let part = ident(&arg(i), span);
             if f.signed {
                 builtin(Builtin::UnsignedCast, part, span)
             } else {
@@ -372,7 +377,7 @@ fn read(layout: &Layout, field: &str, value: Expr, scope: &Scope, span: Span) ->
     let f = &layout[i];
     let low: u32 = layout[i + 1..].iter().map(|f| f.width).sum();
     let name = format!("__mimz_get{}$${field}", key(layout));
-    let whole = ident("x", span);
+    let whole = ident("x$", span);
     let part = if layout.len() == 1 {
         whole
     } else if f.bit {
@@ -398,7 +403,7 @@ fn read(layout: &Layout, field: &str, value: Expr, scope: &Scope, span: Span) ->
     } else {
         part
     };
-    let params = vec![("x".to_string(), bits_ty(total(layout), false, span))];
+    let params = vec![("x$".to_string(), bits_ty(total(layout), false, span))];
     helper(scope, &name, params, field_ty(f, span), tail);
     Some(call(name, vec![value], span))
 }
@@ -413,7 +418,9 @@ fn needs_me(e: &Expr, scope: &Scope) -> bool {
             scope.sigs.get(&name.name).is_some_and(|s| s.ret.is_some())
         }
         ExprKind::IfExpr { then, els, .. } => needs_me(then, scope) || needs_me(els, scope),
-        ExprKind::Match { arms, .. } => arms.iter().any(|a| needs_me(&a.value, scope)),
+        ExprKind::Match { arms, .. } => arms
+            .iter()
+            .any(|a| needs_me(&a.value, &arm_scope(&a.patterns, scope))),
         ExprKind::Binary {
             op: BinOp::Coalesce,
             lhs,
@@ -427,7 +434,9 @@ fn is_bundle(e: &Expr, scope: &Scope) -> bool {
     match &e.kind {
         ExprKind::Ident(n) => scope.packed.contains_key(n) || scope.signals.contains(n),
         ExprKind::IfExpr { then, els, .. } => is_bundle(then, scope) || is_bundle(els, scope),
-        ExprKind::Match { arms, .. } => arms.iter().any(|a| is_bundle(&a.value, scope)),
+        ExprKind::Match { arms, .. } => arms
+            .iter()
+            .any(|a| is_bundle(&a.value, &arm_scope(&a.patterns, scope))),
         ExprKind::Binary {
             op: BinOp::Coalesce,
             lhs,
@@ -670,7 +679,9 @@ fn layout_in(e: &Expr, scope: &Scope) -> Option<Layout> {
         ExprKind::IfExpr { then, els, .. } => {
             layout_in(then, scope).or_else(|| layout_in(els, scope))
         }
-        ExprKind::Match { arms, .. } => arms.iter().find_map(|a| layout_in(&a.value, scope)),
+        ExprKind::Match { arms, .. } => arms
+            .iter()
+            .find_map(|a| layout_in(&a.value, &arm_scope(&a.patterns, scope))),
         ExprKind::Binary {
             op: BinOp::Coalesce,
             lhs,
