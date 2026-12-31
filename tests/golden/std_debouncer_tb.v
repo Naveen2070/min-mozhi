@@ -11,10 +11,16 @@ module debouncer_settles_after_a_steady_input_tb;
     .stable(stable)
   );
 
-  initial clk = 0;
-  always #5 clk = ~clk;
-
+  reg __mimz_done;
   initial begin
+    clk = 0;
+    while (__mimz_done !== 1'b1) begin
+      #5;
+      if (__mimz_done !== 1'b1) clk = ~clk;
+    end
+  end
+
+  initial begin : __mimz_test
     $dumpfile("debouncer_settles_after_a_steady_input_tb.vcd");
     $dumpvars(0, debouncer_settles_after_a_steady_input_tb);
     rst = 0;
@@ -26,10 +32,11 @@ module debouncer_settles_after_a_steady_input_tb;
     #1;
     if (((stable == 1)) !== 1'b1) begin
       $display("FAIL: expect %0s failed", "(stable == 1)");
-      $finish;
+      __mimz_done = 1;
+      disable __mimz_test;
     end
     $display("PASS");
-    $finish;
+    __mimz_done = 1;
   end
 endmodule
 
@@ -46,10 +53,16 @@ module debouncer_rejects_a_short_glitch_tb;
     .stable(stable)
   );
 
-  initial clk = 0;
-  always #5 clk = ~clk;
-
+  reg __mimz_done;
   initial begin
+    clk = 0;
+    while (__mimz_done !== 1'b1) begin
+      #5;
+      if (__mimz_done !== 1'b1) clk = ~clk;
+    end
+  end
+
+  initial begin : __mimz_test
     $dumpfile("debouncer_rejects_a_short_glitch_tb.vcd");
     $dumpvars(0, debouncer_rejects_a_short_glitch_tb);
     rst = 0;
@@ -65,10 +78,11 @@ module debouncer_rejects_a_short_glitch_tb;
     #1;
     if (((stable == 0)) !== 1'b1) begin
       $display("FAIL: expect %0s failed", "(stable == 0)");
-      $finish;
+      __mimz_done = 1;
+      disable __mimz_test;
     end
     $display("PASS");
-    $finish;
+    __mimz_done = 1;
   end
 endmodule
 

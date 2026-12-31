@@ -7,8 +7,9 @@ module ________3______________tb;
     .kaatsi(kaatsi)
   );
 
+  reg __mimz_done;
 
-  initial begin
+  initial begin : __mimz_test
     $dumpfile("________3______________tb.vcd");
     $dumpvars(0, ________3______________tb);
     ilakkam = 0;
@@ -17,10 +18,11 @@ module ________3______________tb;
     #1;
     if (((kaatsi == 'h4F)) !== 1'b1) begin
       $display("FAIL: expect %0s failed", "(kaatsi == 'h4F)");
-      $finish;
+      __mimz_done = 1;
+      disable __mimz_test;
     end
     $display("PASS");
-    $finish;
+    __mimz_done = 1;
   end
 endmodule
 
@@ -33,8 +35,9 @@ module _8_______________________________________tb;
     .kaatsi(kaatsi)
   );
 
+  reg __mimz_done;
 
-  initial begin
+  initial begin : __mimz_test
     $dumpfile("_8_______________________________________tb.vcd");
     $dumpvars(0, _8_______________________________________tb);
     ilakkam = 0;
@@ -43,10 +46,11 @@ module _8_______________________________________tb;
     #1;
     if (((kaatsi == 'h7F)) !== 1'b1) begin
       $display("FAIL: expect %0s failed", "(kaatsi == 'h7F)");
-      $finish;
+      __mimz_done = 1;
+      disable __mimz_test;
     end
     $display("PASS");
-    $finish;
+    __mimz_done = 1;
   end
 endmodule
 
@@ -59,8 +63,9 @@ module _______________________________________tb;
     .kaatsi(kaatsi)
   );
 
+  reg __mimz_done;
 
-  initial begin
+  initial begin : __mimz_test
     $dumpfile("_______________________________________tb.vcd");
     $dumpvars(0, _______________________________________tb);
     ilakkam = 0;
@@ -69,10 +74,11 @@ module _______________________________________tb;
     #1;
     if (((kaatsi == 'h00)) !== 1'b1) begin
       $display("FAIL: expect %0s failed", "(kaatsi == 'h00)");
-      $finish;
+      __mimz_done = 1;
+      disable __mimz_test;
     end
     $display("PASS");
-    $finish;
+    __mimz_done = 1;
   end
 endmodule
 

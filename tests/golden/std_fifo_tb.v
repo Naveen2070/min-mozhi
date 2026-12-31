@@ -19,10 +19,16 @@ module fifo_starts_empty_tb;
     .dout(dout)
   );
 
-  initial clk = 0;
-  always #5 clk = ~clk;
-
+  reg __mimz_done;
   initial begin
+    clk = 0;
+    while (__mimz_done !== 1'b1) begin
+      #5;
+      if (__mimz_done !== 1'b1) clk = ~clk;
+    end
+  end
+
+  initial begin : __mimz_test
     $dumpfile("fifo_starts_empty_tb.vcd");
     $dumpvars(0, fifo_starts_empty_tb);
     rst = 0;
@@ -32,14 +38,16 @@ module fifo_starts_empty_tb;
     #1;
     if (((empty == 1)) !== 1'b1) begin
       $display("FAIL: expect %0s failed", "(empty == 1)");
-      $finish;
+      __mimz_done = 1;
+      disable __mimz_test;
     end
     if (((full == 0)) !== 1'b1) begin
       $display("FAIL: expect %0s failed", "(full == 0)");
-      $finish;
+      __mimz_done = 1;
+      disable __mimz_test;
     end
     $display("PASS");
-    $finish;
+    __mimz_done = 1;
   end
 endmodule
 
@@ -64,10 +72,16 @@ module fifo_round_trips_a_byte_tb;
     .dout(dout)
   );
 
-  initial clk = 0;
-  always #5 clk = ~clk;
-
+  reg __mimz_done;
   initial begin
+    clk = 0;
+    while (__mimz_done !== 1'b1) begin
+      #5;
+      if (__mimz_done !== 1'b1) clk = ~clk;
+    end
+  end
+
+  initial begin : __mimz_test
     $dumpfile("fifo_round_trips_a_byte_tb.vcd");
     $dumpvars(0, fifo_round_trips_a_byte_tb);
     rst = 0;
@@ -85,14 +99,16 @@ module fifo_round_trips_a_byte_tb;
     #1;
     if (((dout == 'hA5)) !== 1'b1) begin
       $display("FAIL: expect %0s failed", "(dout == 'hA5)");
-      $finish;
+      __mimz_done = 1;
+      disable __mimz_test;
     end
     if (((empty == 0)) !== 1'b1) begin
       $display("FAIL: expect %0s failed", "(empty == 0)");
-      $finish;
+      __mimz_done = 1;
+      disable __mimz_test;
     end
     $display("PASS");
-    $finish;
+    __mimz_done = 1;
   end
 endmodule
 
@@ -117,10 +133,16 @@ module fifo_fills_up_tb;
     .dout(dout)
   );
 
-  initial clk = 0;
-  always #5 clk = ~clk;
-
+  reg __mimz_done;
   initial begin
+    clk = 0;
+    while (__mimz_done !== 1'b1) begin
+      #5;
+      if (__mimz_done !== 1'b1) clk = ~clk;
+    end
+  end
+
+  initial begin : __mimz_test
     $dumpfile("fifo_fills_up_tb.vcd");
     $dumpvars(0, fifo_fills_up_tb);
     rst = 0;
@@ -136,10 +158,11 @@ module fifo_fills_up_tb;
     #1;
     if (((full == 1)) !== 1'b1) begin
       $display("FAIL: expect %0s failed", "(full == 1)");
-      $finish;
+      __mimz_done = 1;
+      disable __mimz_test;
     end
     $display("PASS");
-    $finish;
+    __mimz_done = 1;
   end
 endmodule
 

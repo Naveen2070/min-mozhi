@@ -11,10 +11,16 @@ module pwm_holds_low_at_zero_duty_tb;
     .pwm(pwm)
   );
 
-  initial clk = 0;
-  always #5 clk = ~clk;
-
+  reg __mimz_done;
   initial begin
+    clk = 0;
+    while (__mimz_done !== 1'b1) begin
+      #5;
+      if (__mimz_done !== 1'b1) clk = ~clk;
+    end
+  end
+
+  initial begin : __mimz_test
     $dumpfile("pwm_holds_low_at_zero_duty_tb.vcd");
     $dumpvars(0, pwm_holds_low_at_zero_duty_tb);
     rst = 0;
@@ -26,10 +32,11 @@ module pwm_holds_low_at_zero_duty_tb;
     #1;
     if (((pwm == 0)) !== 1'b1) begin
       $display("FAIL: expect %0s failed", "(pwm == 0)");
-      $finish;
+      __mimz_done = 1;
+      disable __mimz_test;
     end
     $display("PASS");
-    $finish;
+    __mimz_done = 1;
   end
 endmodule
 
@@ -46,10 +53,16 @@ module pwm_leads_each_period_high_for_non_zero_duty_tb;
     .pwm(pwm)
   );
 
-  initial clk = 0;
-  always #5 clk = ~clk;
-
+  reg __mimz_done;
   initial begin
+    clk = 0;
+    while (__mimz_done !== 1'b1) begin
+      #5;
+      if (__mimz_done !== 1'b1) clk = ~clk;
+    end
+  end
+
+  initial begin : __mimz_test
     $dumpfile("pwm_leads_each_period_high_for_non_zero_duty_tb.vcd");
     $dumpvars(0, pwm_leads_each_period_high_for_non_zero_duty_tb);
     rst = 0;
@@ -59,10 +72,11 @@ module pwm_leads_each_period_high_for_non_zero_duty_tb;
     #1;
     if (((pwm == 1)) !== 1'b1) begin
       $display("FAIL: expect %0s failed", "(pwm == 1)");
-      $finish;
+      __mimz_done = 1;
+      disable __mimz_test;
     end
     $display("PASS");
-    $finish;
+    __mimz_done = 1;
   end
 endmodule
 

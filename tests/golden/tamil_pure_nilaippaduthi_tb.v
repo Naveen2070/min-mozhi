@@ -11,10 +11,16 @@ module ___________________________tb;
     .thellivu(thellivu)
   );
 
-  initial katikai = 0;
-  always #5 katikai = ~katikai;
-
+  reg __mimz_done;
   initial begin
+    katikai = 0;
+    while (__mimz_done !== 1'b1) begin
+      #5;
+      if (__mimz_done !== 1'b1) katikai = ~katikai;
+    end
+  end
+
+  initial begin : __mimz_test
     $dumpfile("___________________________tb.vcd");
     $dumpvars(0, ___________________________tb);
     miill = 0;
@@ -26,10 +32,11 @@ module ___________________________tb;
     #1;
     if (((thellivu == 1)) !== 1'b1) begin
       $display("FAIL: expect %0s failed", "(thellivu == 1)");
-      $finish;
+      __mimz_done = 1;
+      disable __mimz_test;
     end
     $display("PASS");
-    $finish;
+    __mimz_done = 1;
   end
 endmodule
 
@@ -46,10 +53,16 @@ module ___________________________________tb;
     .thellivu(thellivu)
   );
 
-  initial katikai = 0;
-  always #5 katikai = ~katikai;
-
+  reg __mimz_done;
   initial begin
+    katikai = 0;
+    while (__mimz_done !== 1'b1) begin
+      #5;
+      if (__mimz_done !== 1'b1) katikai = ~katikai;
+    end
+  end
+
+  initial begin : __mimz_test
     $dumpfile("___________________________________tb.vcd");
     $dumpvars(0, ___________________________________tb);
     miill = 0;
@@ -65,10 +78,11 @@ module ___________________________________tb;
     #1;
     if (((thellivu == 0)) !== 1'b1) begin
       $display("FAIL: expect %0s failed", "(thellivu == 0)");
-      $finish;
+      __mimz_done = 1;
+      disable __mimz_test;
     end
     $display("PASS");
-    $finish;
+    __mimz_done = 1;
   end
 endmodule
 

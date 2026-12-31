@@ -166,7 +166,12 @@ fn emit_test_stmts(em: &mut Emitter, stmts: &[TestStmt], indent: &str) {
                     indent,
                     cond_str.replace('\"', "\\\"")
                 ));
-                em.out.push_str(&format!("{}  $finish;\n", indent));
+                // Ends this test only: `$finish` would end every test module
+                // running beside it, whose failures would then never print
+                // (BUG-171).
+                em.out.push_str(&format!(
+                    "{indent}  __mimz_done = 1;\n{indent}  disable __mimz_test;\n"
+                ));
                 em.out.push_str(&format!("{}end\n", indent));
             }
             TestStmt::If { cond, then, els } => {
@@ -470,12 +475,16 @@ pub fn emit_testbench(
             dut_connections.join(",\n    ")
         ));
 
+        // The clocks stop once the test is over, so the simulation ends when the
+        // last test module has finished (BUG-171).
+        em.out.push_str("  reg __mimz_done;\n");
         for item in &flat_dut_items {
             if let ModuleItem::Clock(c) = item {
-                let safe_clock = sanitize_verilog_ident(&c.name);
-                em.out.push_str(&format!("  initial {} = 0;\n", safe_clock));
-                em.out
-                    .push_str(&format!("  always #5 {} = ~{};\n", safe_clock, safe_clock));
+                let clk = sanitize_verilog_ident(&c.name);
+                em.out.push_str(&format!(
+                    "  initial begin\n    {clk} = 0;\n    while (__mimz_done !== 1'b1) begin\n      \
+                     #5;\n      if (__mimz_done !== 1'b1) {clk} = ~{clk};\n    end\n  end\n"
+                ));
             }
         }
         em.out.push('\n');
@@ -499,7 +508,7 @@ pub fn emit_testbench(
         // `module()` uses.
         let hoist_pos = em.out.len();
 
-        em.out.push_str("  initial begin\n");
+        em.out.push_str("  initial begin : __mimz_test\n");
         em.out
             .push_str(&format!("    $dumpfile(\"{}.vcd\");\n", tb_name));
         em.out
@@ -594,7 +603,7 @@ pub fn emit_testbench(
             }
             em.out.push_str("    `endif\n");
         }
-        em.out.push_str("    $finish;\n");
+        em.out.push_str("    __mimz_done = 1;\n");
         em.out.push_str("  end\n");
         if !em.hoisted_decls.is_empty() {
             em.out.insert_str(hoist_pos, &em.hoisted_decls);

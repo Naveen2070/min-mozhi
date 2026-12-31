@@ -13,10 +13,16 @@ module the_product_arrives_three_cycles_late_tb;
     .y(y)
   );
 
-  initial clk = 0;
-  always #5 clk = ~clk;
-
+  reg __mimz_done;
   initial begin
+    clk = 0;
+    while (__mimz_done !== 1'b1) begin
+      #5;
+      if (__mimz_done !== 1'b1) clk = ~clk;
+    end
+  end
+
+  initial begin : __mimz_test
     $dumpfile("the_product_arrives_three_cycles_late_tb.vcd");
     $dumpvars(0, the_product_arrives_three_cycles_late_tb);
     rst = 0;
@@ -37,22 +43,25 @@ module the_product_arrives_three_cycles_late_tb;
     #1;
     if (((y == 0)) !== 1'b1) begin
       $display("FAIL: expect %0s failed", "(y == 0)");
-      $finish;
+      __mimz_done = 1;
+      disable __mimz_test;
     end
     repeat (1) @(posedge clk);
     #1;
     if (((y == 0)) !== 1'b1) begin
       $display("FAIL: expect %0s failed", "(y == 0)");
-      $finish;
+      __mimz_done = 1;
+      disable __mimz_test;
     end
     repeat (1) @(posedge clk);
     #1;
     if (((y == 15)) !== 1'b1) begin
       $display("FAIL: expect %0s failed", "(y == 15)");
-      $finish;
+      __mimz_done = 1;
+      disable __mimz_test;
     end
     $display("PASS");
-    $finish;
+    __mimz_done = 1;
   end
 endmodule
 

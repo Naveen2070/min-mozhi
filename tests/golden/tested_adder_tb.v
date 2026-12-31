@@ -9,8 +9,9 @@ module adder_works_tb;
     .sum(sum)
   );
 
+  reg __mimz_done;
 
-  initial begin
+  initial begin : __mimz_test
     $dumpfile("adder_works_tb.vcd");
     $dumpvars(0, adder_works_tb);
     a = 0;
@@ -22,10 +23,11 @@ module adder_works_tb;
     #1;
     if (((sum == 15)) !== 1'b1) begin
       $display("FAIL: expect %0s failed", "(sum == 15)");
-      $finish;
+      __mimz_done = 1;
+      disable __mimz_test;
     end
     $display("PASS");
-    $finish;
+    __mimz_done = 1;
   end
 endmodule
 

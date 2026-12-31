@@ -19,10 +19,16 @@ module ____________________tb;
     .vellitharavu(vellitharavu)
   );
 
-  initial katikai = 0;
-  always #5 katikai = ~katikai;
-
+  reg __mimz_done;
   initial begin
+    katikai = 0;
+    while (__mimz_done !== 1'b1) begin
+      #5;
+      if (__mimz_done !== 1'b1) katikai = ~katikai;
+    end
+  end
+
+  initial begin : __mimz_test
     $dumpfile("____________________tb.vcd");
     $dumpvars(0, ____________________tb);
     miill = 0;
@@ -32,14 +38,16 @@ module ____________________tb;
     #1;
     if (((kaali == 1)) !== 1'b1) begin
       $display("FAIL: expect %0s failed", "(kaali == 1)");
-      $finish;
+      __mimz_done = 1;
+      disable __mimz_test;
     end
     if (((nirraivu == 0)) !== 1'b1) begin
       $display("FAIL: expect %0s failed", "(nirraivu == 0)");
-      $finish;
+      __mimz_done = 1;
+      disable __mimz_test;
     end
     $display("PASS");
-    $finish;
+    __mimz_done = 1;
   end
 endmodule
 
@@ -64,10 +72,16 @@ module _____________________________________tb;
     .vellitharavu(vellitharavu)
   );
 
-  initial katikai = 0;
-  always #5 katikai = ~katikai;
-
+  reg __mimz_done;
   initial begin
+    katikai = 0;
+    while (__mimz_done !== 1'b1) begin
+      #5;
+      if (__mimz_done !== 1'b1) katikai = ~katikai;
+    end
+  end
+
+  initial begin : __mimz_test
     $dumpfile("_____________________________________tb.vcd");
     $dumpvars(0, _____________________________________tb);
     miill = 0;
@@ -85,14 +99,16 @@ module _____________________________________tb;
     #1;
     if (((vellitharavu == 'hA5)) !== 1'b1) begin
       $display("FAIL: expect %0s failed", "(vellitharavu == 'hA5)");
-      $finish;
+      __mimz_done = 1;
+      disable __mimz_test;
     end
     if (((kaali == 0)) !== 1'b1) begin
       $display("FAIL: expect %0s failed", "(kaali == 0)");
-      $finish;
+      __mimz_done = 1;
+      disable __mimz_test;
     end
     $display("PASS");
-    $finish;
+    __mimz_done = 1;
   end
 endmodule
 
@@ -117,10 +133,16 @@ module ______________________________tb;
     .vellitharavu(vellitharavu)
   );
 
-  initial katikai = 0;
-  always #5 katikai = ~katikai;
-
+  reg __mimz_done;
   initial begin
+    katikai = 0;
+    while (__mimz_done !== 1'b1) begin
+      #5;
+      if (__mimz_done !== 1'b1) katikai = ~katikai;
+    end
+  end
+
+  initial begin : __mimz_test
     $dumpfile("______________________________tb.vcd");
     $dumpvars(0, ______________________________tb);
     miill = 0;
@@ -136,10 +158,11 @@ module ______________________________tb;
     #1;
     if (((nirraivu == 1)) !== 1'b1) begin
       $display("FAIL: expect %0s failed", "(nirraivu == 1)");
-      $finish;
+      __mimz_done = 1;
+      disable __mimz_test;
     end
     $display("PASS");
-    $finish;
+    __mimz_done = 1;
   end
 endmodule
 

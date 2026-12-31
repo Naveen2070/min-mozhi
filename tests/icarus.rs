@@ -492,8 +492,8 @@ fn every_emitted_testbench_passes_iverilog() {
 ///
 /// Layer 2 for the whole corpus — `examples/` **and** `demo/`: run every
 /// emitted testbench MODULE (there can be more than one per file, one per
-/// `test` block — built and run separately, `-s <module>`, so one module's
-/// `$finish` can't cut off another's `$display`) under real `vvp` and assert
+/// `test` block — built and run separately, `-s <module>`, so each verdict is
+/// read on its own) under real `vvp` and assert
 /// it prints PASS with no FAIL.
 ///
 /// Round-7 plan Task 10: this sweep used to walk `examples/` only, so
@@ -1397,4 +1397,47 @@ fn our_simulator_matches_icarus_bit_for_bit() {
     // english itself has for those same constructs.
     differential(&bin, "tamil-pure/kootu.mimz", &[], &[], 8);
     differential(&bin, "tamil-pure/tested_kuutti.mimz", &[], &[], 8);
+}
+
+/// BUG-171: several `test` blocks share one testbench file, and a test that
+/// finishes first must not cut off a later one's failure.
+#[test]
+fn a_finished_test_does_not_end_the_other_tests() {
+    let Some(bin) = require_iverilog() else {
+        return;
+    };
+    let src = "module M {\n  clock clk\n  reset rst\n  in a: bit\n  out q: bit\n  reg r: bit = 0\n  \
+               on rise(clk) {\n    r <- a\n  }\n  q = r\n}\n\
+               test \"short\" for M {\n  a = 1\n  tick(clk)\n  expect q == 1\n}\n\
+               test \"early fail\" for M {\n  expect q == 1\n}\n\
+               test \"long\" for M {\n  a = 1\n  tick(clk, 20)\n  expect q == 0\n}\n";
+    let path = scratch().join("mimz_bug171.mimz");
+    std::fs::write(&path, src).unwrap();
+    let Some((v, tb)) = compile_example_tb(&path) else {
+        panic!("no testbench was generated");
+    };
+    let vvp_out = scratch().join("mimz_bug171.vvp");
+    let build = tool(&bin, "iverilog")
+        .args(["-g2005", "-o"])
+        .arg(&vvp_out)
+        .arg(&tb)
+        .arg(&v)
+        .output()
+        .unwrap();
+    assert!(
+        build.status.success(),
+        "{}",
+        String::from_utf8_lossy(&build.stderr)
+    );
+    let sim = tool(&bin, "vvp")
+        .current_dir(scratch_cwd())
+        .arg(&vvp_out)
+        .output()
+        .unwrap();
+    for name in ["short_tb", "early_fail_tb", "long_tb"] {
+        let _ = std::fs::remove_file(scratch_cwd().join(format!("{name}.vcd")));
+    }
+    let stdout = String::from_utf8_lossy(&sim.stdout);
+    assert_eq!(stdout.matches("PASS").count(), 1, "{stdout}");
+    assert_eq!(stdout.matches("FAIL").count(), 2, "{stdout}");
 }

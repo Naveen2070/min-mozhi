@@ -9,10 +9,16 @@ module vilakku_emulation_tb;
     .olli(olli)
   );
 
-  initial manni = 0;
-  always #5 manni = ~manni;
-
+  reg __mimz_done;
   initial begin
+    manni = 0;
+    while (__mimz_done !== 1'b1) begin
+      #5;
+      if (__mimz_done !== 1'b1) manni = ~manni;
+    end
+  end
+
+  initial begin : __mimz_test
     $dumpfile("vilakku_emulation_tb.vcd");
     $dumpvars(0, vilakku_emulation_tb);
     miill = 0;
@@ -26,7 +32,7 @@ module vilakku_emulation_tb;
     repeat (10) @(posedge manni);
     #1;
     $display("PASS");
-    $finish;
+    __mimz_done = 1;
   end
 endmodule
 

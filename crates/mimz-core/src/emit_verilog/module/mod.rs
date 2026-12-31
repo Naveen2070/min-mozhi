@@ -22,7 +22,7 @@ mod seq;
 /// (Task 6) and never reaches this list. `pub(super)` since Task 8:
 /// `testbench.rs` reuses it to print each cover's final hit count — the DUT module
 /// itself has no Verilog-2005-legal "simulation just ended" hook, but the
-/// `--emit-testbench` output's own `initial` block, ending in `$finish`,
+/// `--emit-testbench` output's own `initial` block
 /// does.
 pub(super) fn collect_on_block_covers(items: &[ModuleItem]) -> Vec<&CoverStmt> {
     let mut out = Vec::new();
@@ -695,11 +695,10 @@ impl<'a> Emitter<'a> {
         // 1364-2001/SystemVerilog, not legal in the Verilog-2005 this
         // project targets throughout — confirmed the hard way, `iverilog`
         // (default, no `-g2005` even needed) rejects it outright. A DUT
-        // module has no portable Verilog-2005 hook for "print when an
-        // EXTERNAL testbench calls `$finish`" — the only place that
-        // moment is actually known is wherever `$finish` itself is
-        // written, i.e. `--emit-testbench`'s own generated `initial`
-        // block, which already ends in one (`testbench.rs`).
+        // module has no portable Verilog-2005 hook for "print when the
+        // test is over" — that moment is only known at the end of
+        // `--emit-testbench`'s own generated `initial` block
+        // (`testbench.rs`).
 
         // Inject the clog2 helper (if any body width needed it) followed by
         // any user-defined functions used by this module (in topological order:

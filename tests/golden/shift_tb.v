@@ -11,8 +11,9 @@ module shift_widens_past_the_operand_width_tb;
     .var_shift(var_shift)
   );
 
+  reg __mimz_done;
 
-  initial begin
+  initial begin : __mimz_test
     $dumpfile("shift_widens_past_the_operand_width_tb.vcd");
     $dumpvars(0, shift_widens_past_the_operand_width_tb);
     din = 0;
@@ -21,18 +22,21 @@ module shift_widens_past_the_operand_width_tb;
     #1;
     if (((literal_shift == 8)) !== 1'b1) begin
       $display("FAIL: expect %0s failed", "(literal_shift == 8)");
-      $finish;
+      __mimz_done = 1;
+      disable __mimz_test;
     end
     if (((param_shift == 12)) !== 1'b1) begin
       $display("FAIL: expect %0s failed", "(param_shift == 12)");
-      $finish;
+      __mimz_done = 1;
+      disable __mimz_test;
     end
     if (((var_shift == 12)) !== 1'b1) begin
       $display("FAIL: expect %0s failed", "(var_shift == 12)");
-      $finish;
+      __mimz_done = 1;
+      disable __mimz_test;
     end
     $display("PASS");
-    $finish;
+    __mimz_done = 1;
   end
 endmodule
 

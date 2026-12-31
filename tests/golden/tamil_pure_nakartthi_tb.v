@@ -11,8 +11,9 @@ module _________________________________tb;
     .maarrinakarvu(maarrinakarvu)
   );
 
+  reg __mimz_done;
 
-  initial begin
+  initial begin : __mimz_test
     $dumpfile("_________________________________tb.vcd");
     $dumpvars(0, _________________________________tb);
     tharavu = 0;
@@ -21,18 +22,21 @@ module _________________________________tb;
     #1;
     if (((maarrilinakarvu == 8)) !== 1'b1) begin
       $display("FAIL: expect %0s failed", "(maarrilinakarvu == 8)");
-      $finish;
+      __mimz_done = 1;
+      disable __mimz_test;
     end
     if (((allavunakarvu == 12)) !== 1'b1) begin
       $display("FAIL: expect %0s failed", "(allavunakarvu == 12)");
-      $finish;
+      __mimz_done = 1;
+      disable __mimz_test;
     end
     if (((maarrinakarvu == 12)) !== 1'b1) begin
       $display("FAIL: expect %0s failed", "(maarrinakarvu == 12)");
-      $finish;
+      __mimz_done = 1;
+      disable __mimz_test;
     end
     $display("PASS");
-    $finish;
+    __mimz_done = 1;
   end
 endmodule
 

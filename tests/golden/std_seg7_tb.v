@@ -7,8 +7,9 @@ module seg7_decodes_3_tb;
     .seg(seg)
   );
 
+  reg __mimz_done;
 
-  initial begin
+  initial begin : __mimz_test
     $dumpfile("seg7_decodes_3_tb.vcd");
     $dumpvars(0, seg7_decodes_3_tb);
     digit = 0;
@@ -17,10 +18,11 @@ module seg7_decodes_3_tb;
     #1;
     if (((seg == 'h4F)) !== 1'b1) begin
       $display("FAIL: expect %0s failed", "(seg == 'h4F)");
-      $finish;
+      __mimz_done = 1;
+      disable __mimz_test;
     end
     $display("PASS");
-    $finish;
+    __mimz_done = 1;
   end
 endmodule
 
@@ -33,8 +35,9 @@ module seg7_lights_all_segments_for_8_tb;
     .seg(seg)
   );
 
+  reg __mimz_done;
 
-  initial begin
+  initial begin : __mimz_test
     $dumpfile("seg7_lights_all_segments_for_8_tb.vcd");
     $dumpvars(0, seg7_lights_all_segments_for_8_tb);
     digit = 0;
@@ -43,10 +46,11 @@ module seg7_lights_all_segments_for_8_tb;
     #1;
     if (((seg == 'h7F)) !== 1'b1) begin
       $display("FAIL: expect %0s failed", "(seg == 'h7F)");
-      $finish;
+      __mimz_done = 1;
+      disable __mimz_test;
     end
     $display("PASS");
-    $finish;
+    __mimz_done = 1;
   end
 endmodule
 
@@ -59,8 +63,9 @@ module seg7_blanks_a_non_decimal_input_tb;
     .seg(seg)
   );
 
+  reg __mimz_done;
 
-  initial begin
+  initial begin : __mimz_test
     $dumpfile("seg7_blanks_a_non_decimal_input_tb.vcd");
     $dumpvars(0, seg7_blanks_a_non_decimal_input_tb);
     digit = 0;
@@ -69,10 +74,11 @@ module seg7_blanks_a_non_decimal_input_tb;
     #1;
     if (((seg == 'h00)) !== 1'b1) begin
       $display("FAIL: expect %0s failed", "(seg == 'h00)");
-      $finish;
+      __mimz_done = 1;
+      disable __mimz_test;
     end
     $display("PASS");
-    $finish;
+    __mimz_done = 1;
   end
 endmodule
 

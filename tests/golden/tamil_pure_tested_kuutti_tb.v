@@ -9,8 +9,9 @@ module ______________________tb;
     .kuuttu(kuuttu)
   );
 
+  reg __mimz_done;
 
-  initial begin
+  initial begin : __mimz_test
     $dumpfile("______________________tb.vcd");
     $dumpvars(0, ______________________tb);
     a = 0;
@@ -22,10 +23,11 @@ module ______________________tb;
     #1;
     if (((kuuttu == 15)) !== 1'b1) begin
       $display("FAIL: expect %0s failed", "(kuuttu == 15)");
-      $finish;
+      __mimz_done = 1;
+      disable __mimz_test;
     end
     $display("PASS");
-    $finish;
+    __mimz_done = 1;
   end
 endmodule
 
