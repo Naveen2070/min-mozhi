@@ -57,6 +57,13 @@ the old value", which is a latch.
 **Fix:** add a `reset` port (or `async reset`). Registers must have a defined
 power-on state.
 
+## `E0305` — reset clears nothing
+
+A module's own registers use its first `reset`. A later one is only for wiring
+into an instance.
+
+**Fix:** remove it, or connect it to the instance that needs it.
+
 ## `E1104` — register has no reset value
 
 **Fix:** give it one in the declaration — `reg count = 0`. Same for `mem`, which

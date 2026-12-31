@@ -14,11 +14,22 @@ Compiler versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
+---
+
+## [0.4.1] - 2026-12-31 · Language edition: Wingless Butterfly `wingless-butterfly-2026-1`
+
+Closes ways around the clock, loop and driver checks, and fixes many cases of
+wrong or unbuildable output. Some designs that passed `mimz check` are now
+refused.
+
 ### Changed
 
-- A second `reset` that no instance uses is an error (E0305), and so is a `=`
-  drive at a runtime index (E0201). Some designs that passed `mimz check` are now
-  refused: they crossed clocks, looped, or left bits undriven (BUG-152..157).
+- May break: a second `reset` that no instance uses is an error (E0305), and so
+  is a `=` drive at a runtime index (E0201).
+- May break: designs that crossed clocks, looped or left bits undriven and
+  still passed `mimz check` are now refused (BUG-152..157).
+- May break: an array literal argument wider than, or signed differently from,
+  the parameter's elements is refused (BUG-141).
 
 ### Fixed
 

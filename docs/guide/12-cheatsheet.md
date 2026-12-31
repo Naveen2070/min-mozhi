@@ -142,6 +142,7 @@ This is a selection, not the catalog. The full list is in
 | Code    | Meaning                                                          |
 | ------- | ---------------------------------------------------------------- |
 | `E0301` | a `reg` (or module) has no reset value                           |
+| `E0305` | a second `reset` that no instance uses                           |
 | `E0401` | assignment/connection width mismatch (e.g. lossless into narrow) |
 | `E0403` | mixing `bits` and `signed` without a cast                        |
 | `E0404` | logical op / condition on a non-`bit`                            |

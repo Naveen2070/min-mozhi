@@ -68,7 +68,8 @@ mem  m: bits[8][16] = 0     // register array, needs an init value
 `reg` and `mem` **must** carry a reset/init value in their declaration —
 otherwise `E1104`. A module holding regs but with no `reset` port is `E0301`.
 The value is built from literals, `const`s and parameters; reading a signal
-there is `E0201`.
+there is `E0201`. A module's own registers use its first `reset`; a later one
+that no instance uses is `E0305`.
 
 A name that Verilog or SystemVerilog reserves, such as `small` or `logic`, is
 written with a `_` in the compiled Verilog (`small_`, `logic_`).
