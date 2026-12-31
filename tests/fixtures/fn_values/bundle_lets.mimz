@@ -1,0 +1,16 @@
+// BUG-199: a bundle bound with `let` in a `fn`, returned and passed on.
+bundle P { v: bit, d: bits[8] }
+fn pick(p: P) -> P {
+  let q = p
+  q
+}
+fn low(p: P) -> bits[8] { p.d }
+module M {
+  in a: bits[8]
+  out y: bits[8]
+  y = low(pick({ v: 1, d: a }))
+}
+test "t" for M {
+  a = 7
+  expect y == 7
+}

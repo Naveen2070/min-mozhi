@@ -1,0 +1,17 @@
+// BUG-198: `??` inside an `if` that is a bundle argument.
+fn f(p: bits[8]?) -> bits[8] { p ?? 0 }
+module M {
+  in a: bits[8]
+  in c: bit
+  out y: bits[8]
+  wire w: bits[8]? = { valid: c, data: a }
+  wire d: bits[8]? = { valid: 1, data: a +% 1 }
+  y = f(if c { w ?? d } else { d })
+}
+test "t" for M {
+  a = 7
+  c = 1
+  expect y == 7
+  c = 0
+  expect y == 8
+}

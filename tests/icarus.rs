@@ -1561,6 +1561,8 @@ fn fn_variables_and_arguments_match_the_verilog() {
         "array_args",
         "bundle_args",
         "scopes",
+        "bundle_lets",
+        "nested_coalesce",
     ] {
         sim_and_testbench_pass(&repo().join(format!("tests/fixtures/fn_values/{name}.mimz")));
     }
