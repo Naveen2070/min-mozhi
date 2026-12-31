@@ -33,6 +33,12 @@ refused.
 
 ### Fixed
 
+- An imported `fn` reads the constants of its own file. It silently took the
+  importer's constant or parameter of the same name (BUG-169).
+- With several `test` blocks, the first to finish no longer hides a later
+  failure in the generated testbench (BUG-171).
+- A `fn` named like a signal or parameter no longer gives invalid Verilog
+  (BUG-168).
 - The clock-crossing, combinational-loop and driver checks can no longer be
   bypassed through a bundle field, `const if`, `sync loop`, a synchronizer
   expression or non-default parameters (BUG-152..157).

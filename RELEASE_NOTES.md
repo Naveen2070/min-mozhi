@@ -36,6 +36,10 @@ Each of these now fails `mimz check` because the hardware was wrong:
 - **Wrong hardware:** constants beside narrower or `signed` signals, `&a`, `|a`,
   `^a` and `!a` in wider expressions, `signed` shifts, and runtime indexes past
   the end.
+- **Wrong hardware:** an imported `fn` took the importing file's constant or
+  parameter of the same name.
+- A generated testbench with several tests could hide a later failure.
+- A `fn` named like a signal gave invalid Verilog.
 - A second `async reset` made the other registers asynchronous.
 - Bundle and `?` registers, `let { }`, and bundle literals on instance ports
   build.
