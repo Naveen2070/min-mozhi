@@ -21,6 +21,9 @@ Compiler versions follow [SemVer](https://semver.org).
 - May break: the fields of a bundle literal in a `fn` `let`, or under an `if` or
   `match` in its result, are now width-checked.
 - `??` with a literal or `if` operand no longer emits invalid Verilog.
+- A `test` block can call any `fn`, in `mimz test` and the generated testbench
+  (BUG-167).
+- A child instance's bundle output can be passed to a `fn` (BUG-170).
 
 ---
 
