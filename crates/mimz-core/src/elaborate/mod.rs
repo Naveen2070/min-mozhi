@@ -306,7 +306,7 @@ pub fn elaborate_project_with_mode(
     params: &BTreeMap<String, i128>,
     mode: SimMode,
 ) -> Result<Design, Box<Diag>> {
-    let lowered = ast::lower_bundle_state(files);
+    let lowered = ast::lower_for_backend(files);
     let files = lowered.as_deref().unwrap_or(files);
     let reg = build_registry(files);
     let extern_reg = build_extern_registry(files);

@@ -135,7 +135,7 @@ fn bundle_typed_fn_param_flattens_to_per_field_inputs() {
         "expected per-field flattened inputs for the bare bundle param, got:\n{v}"
     );
     assert!(
-        v.contains("        input v_valid;\n        input [3:0] v_data;\n"),
+        v.contains("        input v_valid;\n        input [(4)-1:0] v_data;\n"),
         "expected per-field flattened inputs for the parametric bundle param, got:\n{v}"
     );
     assert!(
@@ -154,51 +154,29 @@ fn bundle_typed_fn_param_flattens_to_per_field_inputs() {
 }
 
 #[test]
-fn bare_bundle_typed_fn_return_is_a_diagnostic_not_invalid_verilog() {
-    // BUG-10 returns (docs/audit/bugs.md): a bundle-typed `fn` return has
-    // no flattening strategy (a Verilog `function` can only return one
-    // value) — must be a real diagnostic, not silent invalid output.
-    // Bare (unparametrized) form — this used to fall through to a
-    // misleading "not a declared enum" message; now gets its own clear
-    // one.
-    // `identity` must actually be CALLED — the emitter only renders a
-    // `fn` (and so only reaches `width_subst` on its return type) when
-    // something references it.
-    let diags = emit_src_err(
-        "bundle HasUART { tx: bit, rx: bit }\n\
-         fn identity(u: HasUART) -> HasUART { u }\n\
-         module M {\n  in a_tx: bit\n  in a_rx: bit\n  out o: bit\n  \
-         wire a: HasUART = { tx: a_tx, rx: a_rx }\n  \
-         wire b: HasUART = identity(a)\n  o = b.tx\n}\n",
-    );
-    assert!(
-        diags
-            .iter()
-            .any(|d| d.msg.contains("cannot return a bundle-typed value")),
-        "expected a bundle-return diagnostic, got: {diags:?}"
-    );
-}
-
-#[test]
-fn parametric_bundle_typed_fn_return_is_a_diagnostic_not_invalid_verilog() {
-    // Same as above, parametric form — this is the shape that used to
-    // silently emit invalid Verilog with NO diagnostic at all (an empty
-    // return-type string from `width_subst`'s old `Type::Bundle { .. }
-    // => String::new()` arm), unlike the bare form which at least
-    // hard-errored, if with a confusing message.
-    let diags = emit_src_err(
-        "bundle Handshake(W: int = 8) { valid: bit, data: bits[W] }\n\
-         fn identity(v: Handshake(W: 4)) -> Handshake(W: 4) { v }\n\
-         module M {\n  in a_valid: bit\n  in a_data: bits[4]\n  out o: bit\n  \
-         wire a: Handshake(W: 4) = { valid: a_valid, data: a_data }\n  \
-         wire b: Handshake(W: 4) = identity(a)\n  o = b.valid\n}\n",
-    );
-    assert!(
-        diags
-            .iter()
-            .any(|d| d.msg.contains("cannot return a bundle-typed value")),
-        "expected a bundle-return diagnostic, got: {diags:?}"
-    );
+fn a_bundle_typed_fn_return_becomes_one_function_per_field() {
+    // BUG-10 (docs/audit/bugs.md): a Verilog `function` returns one value, so
+    // the `fn` is split. Bare and parametric forms.
+    for (bundle, ty) in [
+        ("bundle H { valid: bit, data: bits[4] }", "H"),
+        (
+            "bundle H(W: int = 8) { valid: bit, data: bits[W] }",
+            "H(W: 4)",
+        ),
+    ] {
+        let v = emit_src(&format!(
+            "{bundle}\nfn identity(u: {ty}) -> {ty} {{ u }}\n\
+             module M {{\n  in a_valid: bit\n  in a_data: bits[4]\n  out o: bits[4]\n  \
+             wire x: {ty} = {{ valid: a_valid, data: a_data }}\n  \
+             wire z: {ty} = identity(x)\n  o = z.data\n}}\n"
+        ));
+        for line in [
+            "__mimz_identity_valid(x_valid, x_data)",
+            "__mimz_identity_data(x_valid, x_data)",
+        ] {
+            assert!(v.contains(line), "missing `{line}` in:\n{v}");
+        }
+    }
 }
 
 #[test]

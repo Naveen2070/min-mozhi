@@ -68,10 +68,11 @@ pub fn bundle_field_of(expr: &Expr, field: &str, span: Span) -> Expr {
     }
 }
 
-/// The files with every rewrite a backend needs before it sees them (each
-/// `fn`'s own constants (BUG-169), then bundle registers and destructures), or
-/// `None` when there is nothing to rewrite.
-pub fn lower_bundle_state(files: &[File]) -> Option<Vec<File>> {
+/// The files with every rewrite a backend needs before it sees them (loop and
+/// `match` variables get names of their own, then what the names in each `fn`
+/// stand for, then bundle `fn`s (BUG-10), then bundle registers and
+/// destructures), or `None` when there is nothing to rewrite.
+pub fn lower_for_backend(files: &[File]) -> Option<Vec<File>> {
     if let Some(unique) = super::unique_names::unique_names(files) {
         return Some(lower_settled(&unique).unwrap_or(unique));
     }
@@ -79,9 +80,11 @@ pub fn lower_bundle_state(files: &[File]) -> Option<Vec<File>> {
 }
 
 fn lower_settled(files: &[File]) -> Option<Vec<File>> {
-    match super::fn_lower::lower_fns(files) {
-        Some(folded) => Some(lower(&folded, true).unwrap_or(folded)),
-        None => lower(files, true),
+    let settled = super::fn_lower::lower_fns(files);
+    let base = settled.as_deref().unwrap_or(files);
+    match super::lower_bundle_fns(base) {
+        Some(fns) => Some(lower(&fns, true).unwrap_or(fns)),
+        None => lower(base, true).or(settled),
     }
 }
 
@@ -150,7 +153,7 @@ fn find_bundle<'a>(name: &QualIdent, files: &'a [File], fi: usize) -> Option<&'a
 
 /// `(field, type)` of a bundle type, the bundle's parameters replaced by the
 /// arguments (or defaults); `None` for any other type.
-fn fields_of(ty: &Type, files: &[File], fi: usize) -> Option<Vec<(Ident, Type)>> {
+pub(super) fn fields_of(ty: &Type, files: &[File], fi: usize) -> Option<Vec<(Ident, Type)>> {
     let (name, args): (&QualIdent, &[NamedArg]) = match ty {
         Type::Bundle { name, args } => (name, args),
         Type::Named(name) => (name, &[]),

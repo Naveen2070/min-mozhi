@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 /// Real source that hits an `unimplemented!` in `ir::lower`: a bundle-typed
 /// wire driven by a bundle-returning `fn`. Elaborate drives each field wire
 /// from `make(v).<field>`, so the failing expression sits on the `wire h` line.
-const LIMITATION: &str = "bundle Handshake(W: int = 8) {\n  valid: bit\n  data:  bits[W]\n}\n\nfn make(v: bit) -> Handshake(W: 8) {\n  { valid: v, data: 0 }\n}\n\nmodule Top {\n  in  v: bit\n  out o: bit\n  wire h: Handshake(W: 8) = make(v)\n  o = h.valid\n}\n";
+const LIMITATION: &str = "fn second(a: bits[4][4]) -> bits[4] {\n  a[1]\n}\n\nfn make(v: bits[4]) -> bits[4] {\n  let pair = [v, v, v, v]\n  second(pair)\n}\n\nmodule Top {\n  in  v: bits[4]\n  out o: bits[4]\n  wire h: bits[4] = make(v)\n  o = h\n}\n";
 
 /// Real source that hits a broken invariant in `ir::lower`: the checker only
 /// enumerates a `repeat` up to 256 iterations when it looks for out-of-range
@@ -195,7 +195,7 @@ fn real_source_reaching_an_ir_limitation() {
         .span
         .expect("a lowering panic sits inside a spanned expression");
     assert!(
-        line_of(LIMITATION, span.start).contains("wire h"),
+        line_of(LIMITATION, span.start).contains("let pair"),
         "{span:?}"
     );
 }

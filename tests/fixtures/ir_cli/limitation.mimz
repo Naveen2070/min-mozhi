@@ -1,19 +1,18 @@
-// `mimz ir` CLI fixture: a bundle-typed wire driven by a bundle-returning
-// `fn` hits an IR limitation (`unimplemented!` in ir::lower): elaborate drives
-// each field wire from `make(v).<field>`, which lowering cannot slice yet, so
-// the report underlines `make(v)`. Checks clean; compiles to Verilog.
-bundle Handshake(W: int = 8) {
-  valid: bit
-  data:  bits[W]
+// `mimz ir` CLI fixture: an array `let` passed to another `fn` hits an IR
+// limitation (`unimplemented!` in ir::lower), which lowering reports with the
+// array underlined. Checks clean; compiles to Verilog.
+fn second(a: bits[4][4]) -> bits[4] {
+  a[1]
 }
 
-fn make(v: bit) -> Handshake(W: 8) {
-  { valid: v, data: 0 }
+fn make(v: bits[4]) -> bits[4] {
+  let pair = [v, v, v, v]
+  second(pair)
 }
 
 module Top {
-  in  v: bit
-  out o: bit
-  wire h: Handshake(W: 8) = make(v)
-  o = h.valid
+  in  v: bits[4]
+  out o: bits[4]
+  wire h: bits[4] = make(v)
+  o = h
 }

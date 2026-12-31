@@ -1,0 +1,29 @@
+// BUG-10: a `fn` that takes and returns a bundle, in every backend.
+bundle P { v: bit, d: bits[8] }
+fn mk(a: bits[8]) -> P {
+  if a == 0 { return { v: 0, d: 0 } }
+  { v: 1, d: a }
+}
+fn id(p: P) -> P { p }
+fn use(p: P) -> bits[8] { p.d }
+module M {
+  clock clk
+  reset rst
+  in a: bits[8]
+  out y: P
+  out z: bits[8]
+  reg r: P = { v: 0, d: 0 }
+  on rise(clk) { r <- id(mk(a)) }
+  y = r
+  z = use(mk(a))
+}
+test "t" for M {
+  a = 5
+  tick(clk)
+  expect y_v == 1
+  expect y_d == 5
+  expect z == 5
+  a = 0
+  tick(clk)
+  expect y_v == 0
+}

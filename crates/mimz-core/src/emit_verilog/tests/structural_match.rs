@@ -84,49 +84,18 @@ fn structurally_matched_fn_arg_emits_same_as_nominal_match() {
 }
 
 #[test]
-fn structurally_matched_fn_return_is_a_diagnostic_same_as_nominal_match() {
-    // BUG-10's PARAM half is fixed (see
-    // `structurally_matched_fn_arg_emits_same_as_nominal_match` above);
-    // the RETURN half now gets a real diagnostic instead of emitting
-    // anything (invalid or otherwise) — a Verilog `function` can only
-    // return ONE value, so there is no flatten-the-declaration fix the
-    // way params got; the real fix (call-site inlining) is tracked as a
-    // follow-up feature (`docs/plan/phase-2-ir-synthesis.md`), not done
-    // here. This test used to assert nominal/structural forms emitted
-    // BYTE-IDENTICAL (still invalid) Verilog via a dummy `W` param that
-    // sidestepped the old hard-error path — that workaround is gone now
-    // that the parametric form is ALSO rejected, so there is no longer
-    // any output to compare. Repurposed to the still-meaningful
-    // invariant this was really pinning: feature 2.9's structural vs.
-    // nominal matching gets IDENTICAL treatment even for this unrelated
-    // gap — both now hit the same diagnostic, neither dodges it.
-    let nominal = emit_src_err(
-        "bundle HasUART(W: int = 1) { tx: bit, rx: bit }\n\
-         fn as_uart(u: HasUART(W: 1)) -> HasUART(W: 1) { u }\n\
-         module M {\n  in  a_tx: bit\n  in a_rx: bit\n  out b_tx: bit\n  out b_rx: bit\n  \
-         wire a: HasUART(W: 1) = { tx: a_tx, rx: a_rx }\n  \
-         wire b: HasUART(W: 1) = as_uart(a)\n  b_tx = b.tx\n  b_rx = b.rx\n}\n",
-    );
-    let structural = emit_src_err(
-        "bundle HasUART(W: int = 1) { tx: bit, rx: bit }\n\
-         bundle SensorData(W: int = 1) { tx: bit, rx: bit }\n\
-         fn as_uart(u: SensorData(W: 1)) -> HasUART(W: 1) { u }\n\
-         module M {\n  in  a_tx: bit\n  in a_rx: bit\n  out b_tx: bit\n  out b_rx: bit\n  \
-         wire a: SensorData(W: 1) = { tx: a_tx, rx: a_rx }\n  \
-         wire b: HasUART(W: 1) = as_uart(a)\n  b_tx = b.tx\n  b_rx = b.rx\n}\n",
-    );
-    let msg = |diags: &[Diag]| {
-        diags
-            .iter()
-            .find(|d| d.msg.contains("cannot return a bundle-typed value"))
-            .unwrap_or_else(|| panic!("expected a bundle-return diagnostic, got: {diags:?}"))
-            .msg
-            .clone()
+fn structurally_matched_fn_return_emits_the_same_as_nominal_match() {
+    // Structural and nominal bundle matching must give identical Verilog for a
+    // bundle-returning `fn` too (BUG-10).
+    let src = |arg: &str| {
+        format!(
+            "bundle HasUART {{ tx: bit, rx: bit }}\n\
+             bundle SensorData {{ tx: bit, rx: bit }}\n\
+             fn as_uart(u: {arg}) -> HasUART {{ u }}\n\
+             module M {{\n  in  a_tx: bit\n  in a_rx: bit\n  out b_tx: bit\n  out b_rx: bit\n  \
+             wire wa: {arg} = {{ tx: a_tx, rx: a_rx }}\n  \
+             wire wb: HasUART = as_uart(wa)\n  b_tx = wb.tx\n  b_rx = wb.rx\n}}\n"
+        )
     };
-    assert_eq!(
-        msg(&nominal),
-        msg(&structural),
-        "a structurally-matched (differently-named) bundle `fn` return must \
-         get the identical diagnostic as the same-name case"
-    );
+    assert_eq!(emit_src(&src("HasUART")), emit_src(&src("SensorData")));
 }

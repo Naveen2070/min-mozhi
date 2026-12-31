@@ -301,7 +301,7 @@ fn ir_limitation_is_a_clean_error_with_an_underline() {
     );
     assert!(err.contains("IR limitation"), "{err}");
     assert!(
-        err.contains("wire h: Handshake"),
+        err.contains("let pair = [v, v, v, v]"),
         "source line shown: {err}"
     );
     assert!(err.contains("not implemented"), "{err}");
