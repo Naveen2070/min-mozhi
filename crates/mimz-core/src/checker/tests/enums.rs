@@ -567,3 +567,13 @@ fn fn_let_whose_width_follows_the_loop_variable_is_e0813() {
         "E0813",
     );
 }
+
+#[test]
+fn a_rebound_constant_let_does_not_adapt_to_a_signed_value() {
+    // BUG-187: it is held in one unsigned `reg`.
+    first_err(
+        "fn f(a: signed[8], c: bit) -> bit {\n  let k = 5\n  if c {\n    let k = 6\n  }\n  a < k\n}\n\
+         module M {\n  in a: signed[8]\n  in c: bit\n  out y: bit\n  y = f(a, c)\n}\n",
+        "E0403",
+    );
+}

@@ -1,0 +1,15 @@
+// BUG-189: an array passed to another `fn` by name.
+fn g(v: bits[8][2]) -> bits[8] { v[0] ^ v[1] }
+fn f(w: bits[8][2], a: bits[8]) -> bits[8] {
+  let u = [a, a]
+  g(w) ^ g(u) ^ g([a, 1])
+}
+module M {
+  in a: bits[8]
+  out z: bits[8]
+  z = f([a, 4], 9)
+}
+test "t" for M {
+  a = 2
+  expect z == 14
+}

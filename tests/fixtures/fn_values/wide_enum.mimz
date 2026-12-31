@@ -1,0 +1,15 @@
+// BUG-188: a tagged enum wider than 128 bits.
+enum E { A, B(v: bits[200]), C }
+module M {
+  in a: bits[200]
+  out z: bits[200]
+  wire e: E = E.B(a)
+  z = match e {
+    E.B(v) => v
+    _ => 0
+  }
+}
+test "t" for M {
+  a = 5
+  expect z == 5
+}

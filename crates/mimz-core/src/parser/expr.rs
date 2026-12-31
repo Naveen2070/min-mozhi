@@ -266,6 +266,7 @@ impl Parser {
                     value,
                     mask,
                     width,
+                    shift: 0,
                     raw,
                 })
             }

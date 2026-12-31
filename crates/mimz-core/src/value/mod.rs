@@ -791,7 +791,27 @@ pub(super) fn pattern_matches(p: &Pattern, s: &Val) -> bool {
             };
             low128(s) & mask(s.width.min(128)) == vlow & mask(s.width.min(128))
         }
-        Pattern::IntMask { value, mask: m, .. } => (low128(s) & *m) == (*value & *m),
+        Pattern::IntMask {
+            value,
+            mask: m,
+            shift,
+            ..
+        } => {
+            let bits = if *shift == 0 {
+                low128(s)
+            } else {
+                let limbs = crate::bits::to_limbs(&s.bits, s.width);
+                (0..128)
+                    .filter(|i| {
+                        let at = (i + shift) as usize;
+                        limbs
+                            .get(at / 64)
+                            .is_some_and(|l| (l >> (at % 64)) & 1 == 1)
+                    })
+                    .fold(0, |acc, i| acc | (1u128 << i))
+            };
+            (bits & *m) == (*value & *m)
+        }
         Pattern::Bool(b) => s.lsb() == (*b as u128),
         // BUG-40 (docs/audit/bugs.md): true ONLY on the clocked path
         // (`elaborate/rewrite.rs`, which always lowers a `Pattern::Variant`

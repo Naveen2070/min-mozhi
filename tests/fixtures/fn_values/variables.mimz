@@ -1,0 +1,55 @@
+// BUG-187: a constant `let` that is re-bound is a variable, and `let k = i` of a
+// loop variable is a constant.
+fn f(a: bits[8], c: bit) -> bits[8] {
+  let k = 0
+  if c {
+    let k = 1
+  }
+  if k == 1 {
+    return a
+  }
+  0
+}
+fn g(a: signed[8]) -> bits[8] {
+  let n = 0
+  loop i: 0..6 {
+    let k = i + 1
+    if a < k {
+      let n = 1
+    }
+  }
+  if n == 1 {
+    return 3
+  }
+  4
+}
+fn h(a: bits[4]) -> bit {
+  loop i: 0..4 {
+    let k = i
+    if a == k {
+      return 1
+    }
+  }
+  0
+}
+module M {
+  in a: signed[8]
+  in c: bit
+  out z: bits[8]
+  out y: bits[8]
+  out q: bit
+  z = f(7, c)
+  y = g(a)
+  q = h(3)
+}
+test "t" for M {
+  a = 0 - 1
+  c = 1
+  expect z == 7
+  expect y == 3
+  expect q == 1
+  c = 0
+  expect z == 0
+  a = 100
+  expect y == 4
+}

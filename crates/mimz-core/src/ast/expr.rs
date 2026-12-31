@@ -178,6 +178,9 @@ pub enum Pattern {
         mask: u128,
         /// Digit count as written.
         width: u32,
+        /// Bit of the value that bit 0 of `mask` tests. A tagged enum's tag
+        /// sits above its payload, which can be wider than `mask` (BUG-188).
+        shift: u32,
         /// The literal exactly as written, including `?` don't-cares.
         raw: String,
     },

@@ -438,12 +438,11 @@ impl<'d, 's> Rw<'d, 's> {
                 } else {
                     // Tagged: check only the tag bits (MSBs) via IntMask so
                     // payload bits are ignored by the pattern comparison.
-                    let tag_val = (idx as u128) << max_payload_w;
-                    let tag_mask = ((1u128 << tag_w) - 1) << max_payload_w;
                     Ok(Pattern::IntMask {
-                        value: tag_val,
-                        mask: tag_mask,
+                        value: idx as u128,
+                        mask: (1u128 << tag_w) - 1,
                         width: total_w as u32,
+                        shift: max_payload_w as u32,
                         raw: idx.to_string(),
                     })
                 }

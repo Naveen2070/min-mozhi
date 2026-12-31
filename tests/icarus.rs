@@ -1513,3 +1513,12 @@ fn a_fn_local_keeps_its_own_shape() {
 fn an_imported_type_keeps_its_own_widths() {
     sim_and_testbench_pass(&repo().join("tests/fixtures/fn_values/imported_types.mimz"));
 }
+
+/// BUG-187..190: re-bound constants, a wide tagged enum, and array and bundle
+/// arguments.
+#[test]
+fn fn_variables_and_arguments_match_the_verilog() {
+    for name in ["variables", "wide_enum", "array_args", "bundle_args"] {
+        sim_and_testbench_pass(&repo().join(format!("tests/fixtures/fn_values/{name}.mimz")));
+    }
+}

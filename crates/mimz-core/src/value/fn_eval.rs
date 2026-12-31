@@ -29,6 +29,16 @@ pub(super) fn eval_fn_call<R: Resolver>(
                     argv.push(eval(r, el)?);
                 }
             }
+            ExprKind::Ident(n) if r.array_len(n).is_some() => {
+                // An array passed by name: its elements, `<name>_<i>`.
+                for i in 0..r.array_len(n).unwrap_or(0) {
+                    let element = Expr {
+                        kind: ExprKind::Ident(format!("{n}_{i}")),
+                        span: a.span,
+                    };
+                    argv.push(eval(r, &element)?);
+                }
+            }
             _ => argv.push(eval(r, a)?),
         }
     }

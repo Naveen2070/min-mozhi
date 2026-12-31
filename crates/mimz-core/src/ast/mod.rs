@@ -208,6 +208,21 @@ pub struct LocalLet {
     pub inferred_signed: Cell<bool>,
 }
 
+/// Whether a `let` of `name` sits inside an `if` or loop of `stmts`, which
+/// makes the `let` outside it a variable.
+pub(crate) fn rebound_below(stmts: &[FnStmt], name: &str) -> bool {
+    fn within(s: &FnStmt, name: &str, inside: bool) -> bool {
+        let any = |b: &[FnStmt]| b.iter().any(|s| within(s, name, true));
+        match s {
+            FnStmt::Let(l) => inside && l.name.name == name,
+            FnStmt::If { then, els, .. } => any(then) || els.as_deref().is_some_and(any),
+            FnStmt::Loop { body, .. } | FnStmt::ForEach { body, .. } => any(body),
+            FnStmt::Return(_) | FnStmt::Error(_) => false,
+        }
+    }
+    stmts.iter().any(|s| within(s, name, false))
+}
+
 /// A name with its source location. Used everywhere a user-written name
 /// appears so errors can always point at it.
 #[derive(Clone, Debug)]

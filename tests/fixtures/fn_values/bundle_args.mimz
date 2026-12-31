@@ -1,0 +1,21 @@
+// BUG-190: bundle literals and choices of them as `fn` arguments.
+bundle P { x: bits[4], y: bits[8] }
+fn g(p: P) -> bits[8] { extend(p.x, 8) ^ p.y }
+fn f(a: bits[4]) -> bits[8] { g({ x: a, y: 1 }) }
+module M {
+  in v: bits[4]
+  in d: bits[8]
+  out y: bits[8]
+  out w: bits[8]
+  out q: bits[8]
+  y = g({ x: v, y: d })
+  w = f(v)
+  q = g(if v == 1 { { x: v, y: d } } else { { x: 0, y: 0 } })
+}
+test "t" for M {
+  v = 1
+  d = 8
+  expect y == 9
+  expect w == 0
+  expect q == 9
+}

@@ -2286,12 +2286,27 @@ impl<'a> LowerCtx<'a> {
                 self.push_binary_cell(module, CellKind::Eq, scrutinee.clone(), const_bits, 1, span)
             }
             Pattern::IntMask {
-                value, mask, width, ..
+                value,
+                mask,
+                width,
+                shift,
+                ..
             } => {
+                // `value` and `mask` count from bit `shift`.
+                let shifted = |v: u128| {
+                    let mut limbs = vec![0u64; (*width as usize).div_ceil(64).max(1)];
+                    for i in 0..128 {
+                        let at = (i + *shift) as usize;
+                        if (v >> i) & 1 == 1 && at / 64 < limbs.len() {
+                            limbs[at / 64] |= 1 << (at % 64);
+                        }
+                    }
+                    crate::bits::from_limbs(limbs, *width)
+                };
                 // `(scrutinee & mask) == value`, both sized to the
                 // pattern's own width.
                 let mask_cv = crate::checker::consteval::ConstVal {
-                    bits: crate::bits::Bits::Small(*mask),
+                    bits: shifted(*mask),
                     width: *width,
                     signed: false,
                 };
@@ -2305,7 +2320,7 @@ impl<'a> LowerCtx<'a> {
                     span,
                 );
                 let value_cv = crate::checker::consteval::ConstVal {
-                    bits: crate::bits::Bits::Small(*value),
+                    bits: shifted(*value),
                     width: *width,
                     signed: false,
                 };

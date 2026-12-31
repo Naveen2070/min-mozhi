@@ -95,10 +95,22 @@ impl<'a> Checker<'a> {
         // Names this block itself declares; the body's own block also holds
         // the parameters.
         let mut here: HashSet<String> = HashSet::new();
-        for stmt in stmts {
+        for (at, stmt) in stmts.iter().enumerate() {
             match stmt {
                 FnStmt::Let(local) => {
-                    let ty = self.infer_ty(cx, &local.value);
+                    let mut ty = self.infer_ty(cx, &local.value);
+                    // A constant that a branch or loop re-binds is a variable:
+                    // one `reg`, so one width and sign, like any other value
+                    // (BUG-187).
+                    if let Ty::CtInt(v) = &ty
+                        && crate::ast::rebound_below(&stmts[at + 1..], &local.name.name)
+                    {
+                        ty = if v.signed {
+                            Ty::Signed(u128::from(v.width))
+                        } else {
+                            Ty::Bits(u128::from(v.width))
+                        };
+                    }
                     // An array-typed `let` has no single register width — it
                     // lowers to N scalar `reg`s of the ELEMENT width. Record
                     // the element width so the emitter can size each
@@ -120,7 +132,7 @@ impl<'a> Checker<'a> {
                     if nested
                         && !here.contains(&local.name.name)
                         && let Some(prev) = cx.sigs.get(&local.name.name)
-                        && let (Some(was), Some(now)) = (is_signed(prev), is_signed(&ty))
+                        && let (Some(was), Some(now)) = (is_signed(prev), stored_sign(&ty))
                         && was != now
                         && reg_width(prev) == w
                     {
@@ -162,6 +174,7 @@ impl<'a> Checker<'a> {
                     // variable, and one `reg` serves them all.
                     if let (Some(now), Some(before)) = (w, local.inferred_width.get())
                         && now != before
+                        && !matches!(ty, Ty::CtInt(_))
                     {
                         self.err(
                             cx.file,
@@ -440,5 +453,14 @@ fn reg_width(ty: &Ty) -> Option<u32> {
     match ty {
         Ty::Enum(e) => e.inferred_total_width.get(),
         _ => scalar_width(ty),
+    }
+}
+
+/// The sign a value of type `ty` has once it is stored in an outer `reg`: a
+/// constant is `signed` only if it is negative.
+fn stored_sign(ty: &Ty) -> Option<bool> {
+    match ty {
+        Ty::CtInt(v) => Some(v.signed),
+        _ => is_signed(ty),
     }
 }

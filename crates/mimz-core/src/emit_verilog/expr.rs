@@ -1506,38 +1506,27 @@ impl Emitter<'_> {
                                 args_str.push(format!("{n}_{i}"));
                             }
                         }
-                        ExprKind::Ident(n) if bundle_fields.is_some() => {
+                        _ if bundle_fields.is_some() => {
                             for (fname, _) in bundle_fields.as_ref().unwrap() {
-                                args_str.push(format!("{n}_{fname}"));
-                            }
-                        }
-                        ExprKind::Binary {
-                            op: BinOp::Coalesce,
-                            lhs: clhs,
-                            rhs: crhs,
-                        } if bundle_fields.is_some() => {
-                            let fnames: Vec<String> = bundle_fields
-                                .as_ref()
-                                .unwrap()
-                                .iter()
-                                .map(|(fname, _)| fname.clone())
-                                .collect();
-                            for fname in fnames {
-                                let raw = self.coalesce_field_expr(clhs, crhs, &fname);
-                                // `coalesce_field_expr` always wraps its result in
-                                // exactly one outer paren pair; strip it here — a
-                                // fn-call argument is already unambiguously
-                                // delimited by `(`/`,`/`)`, and keeping the extra
-                                // parens would make the first argument open with
-                                // `((`, indistinguishable at a glance from the
-                                // unexpanded single-argument bug this desugar
-                                // replaces.
-                                let trimmed = raw
-                                    .strip_prefix('(')
-                                    .and_then(|s| s.strip_suffix(')'))
-                                    .unwrap_or(&raw)
-                                    .to_string();
-                                args_str.push(trimmed);
+                                let text = match bundle_field(a, fname) {
+                                    Some(field) => {
+                                        self.render_shift_ctx_operand(&field, subst, arrays, true)
+                                    }
+                                    None => {
+                                        let ExprKind::Binary { lhs, rhs, .. } = &a.kind else {
+                                            // `check` allows no other shape.
+                                            args_str.push(self.expr_subst(a, subst, arrays));
+                                            continue;
+                                        };
+                                        let raw = self.coalesce_field_expr(lhs, rhs, fname);
+                                        // Already delimited by the argument list.
+                                        raw.strip_prefix('(')
+                                            .and_then(|s| s.strip_suffix(')'))
+                                            .unwrap_or(&raw)
+                                            .to_string()
+                                    }
+                                };
+                                args_str.push(text);
                             }
                         }
                         _ => {
@@ -2243,6 +2232,40 @@ fn scalar_bit(b: &str, signed: bool) -> String {
     } else {
         b.to_string()
     }
+}
+
+/// Field `name` of a bundle-valued expression, as an expression of its own, so
+/// that every shape is rendered the same way (BUG-190). `None` for a `??`.
+fn bundle_field(e: &Expr, name: &str) -> Option<Expr> {
+    let span = e.span;
+    let kind = match &e.kind {
+        ExprKind::Ident(n) => ExprKind::Ident(format!("{n}_{name}")),
+        ExprKind::BundleLit(fields) => {
+            return fields
+                .iter()
+                .find(|f| f.name.name == name)
+                .map(|f| f.value.clone());
+        }
+        ExprKind::IfExpr { cond, then, els } => ExprKind::IfExpr {
+            cond: cond.clone(),
+            then: Box::new(bundle_field(then, name)?),
+            els: Box::new(bundle_field(els, name)?),
+        },
+        ExprKind::Match { scrutinee, arms } => ExprKind::Match {
+            scrutinee: scrutinee.clone(),
+            arms: arms
+                .iter()
+                .map(|a| {
+                    Some(Arm {
+                        patterns: a.patterns.clone(),
+                        value: bundle_field(&a.value, name)?,
+                    })
+                })
+                .collect::<Option<_>>()?,
+        },
+        _ => return None,
+    };
+    Some(Expr { kind, span })
 }
 
 #[cfg(test)]

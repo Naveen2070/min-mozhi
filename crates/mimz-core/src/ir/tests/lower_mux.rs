@@ -257,6 +257,7 @@ fn lowers_match_with_int_mask_pattern_to_and_then_eq() {
                             value: 0b1000_0000,
                             mask: 0b1000_0000,
                             width: 8,
+                            shift: 0,
                             raw: "1???????".to_string(),
                         }],
                         value: int_lit(1),

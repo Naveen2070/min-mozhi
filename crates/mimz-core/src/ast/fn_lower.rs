@@ -11,7 +11,7 @@ use std::collections::{HashMap, HashSet};
 
 use super::{
     Expr, ExprKind, File, FnStmt, ForEachSource, FuncDecl, Ident, LocalLet, Pattern, TopItem, Type,
-    UnOp,
+    UnOp, rebound_below,
 };
 use crate::bits::Bits;
 use crate::checker::consteval::{self, ConstVal, Env};
@@ -31,8 +31,10 @@ struct Scope {
     renamed: HashMap<String, String>,
     /// Shape of each name declared in this block itself, not an outer one.
     here: HashMap<String, Shape>,
-    /// `let`s of a compile-time constant, read as the constant itself.
-    constant: HashMap<String, ConstVal>,
+    /// `let`s of a constant, read as the constant expression itself.
+    constant: HashMap<String, Expr>,
+    /// Variables of the enclosing counted loops, constant in each iteration.
+    counters: HashSet<String>,
 }
 
 struct Lower<'a> {
@@ -45,17 +47,6 @@ struct Lower<'a> {
     changed: bool,
     /// The next block is the whole body.
     top: bool,
-}
-
-/// Whether a `let` of `name` sits inside a block of `s`.
-fn rebinds_below(s: &FnStmt, name: &str, inside: bool) -> bool {
-    let any = |b: &[FnStmt]| b.iter().any(|s| rebinds_below(s, name, true));
-    match s {
-        FnStmt::Let(l) => inside && l.name.name == name,
-        FnStmt::If { then, els, .. } => any(then) || els.as_deref().is_some_and(any),
-        FnStmt::Loop { body, .. } | FnStmt::ForEach { body, .. } => any(body),
-        FnStmt::Return(_) | FnStmt::Error(_) => false,
-    }
 }
 
 /// The files with every `fn`'s names settled, or `None` when none changes.
@@ -130,6 +121,7 @@ fn literal(v: &ConstVal, e: &Expr) -> Expr {
 impl Lower<'_> {
     fn hide(&mut self, name: &Ident) {
         self.scope.hidden.insert(name.name.clone());
+        self.scope.counters.remove(&name.name);
         self.scope.renamed.remove(&name.name);
         self.scope.constant.remove(&name.name);
     }
@@ -241,22 +233,34 @@ impl Lower<'_> {
         self.scope.here.clear();
         if let Some(var) = var {
             self.hide(var);
+            self.scope.counters.insert(var.name.clone());
         }
         self.stmts(stmts);
         self.scope = outer;
     }
 
-    /// Whether `local` may be read as its value: it is a constant, and nothing
-    /// below this block writes the same `reg`.
-    fn constant_let(&self, local: &LocalLet, rest: &[FnStmt], top: bool) -> Option<ConstVal> {
+    /// The constant `local` may be read as: its value names nothing but loop
+    /// variables, and nothing below this block writes the same `reg`.
+    fn constant_let(&self, local: &LocalLet, rest: &[FnStmt], top: bool) -> Option<Expr> {
         let name = &local.name.name;
-        if (!top && self.scope.bound.contains(name)) || self.scope.hidden.contains(name) {
+        if (!top && self.scope.bound.contains(name)) || rebound_below(rest, name) {
             return None;
         }
-        if rest.iter().any(|s| rebinds_below(s, name, false)) {
-            return None;
+        if consteval::eval(&local.value, &Env::new()).is_ok() {
+            return Some(local.value.clone());
         }
-        consteval::eval(&local.value, &Env::new()).ok()
+        self.counts(&local.value).then(|| local.value.clone())
+    }
+
+    /// Whether `e` is built only from numbers and loop variables.
+    fn counts(&self, e: &Expr) -> bool {
+        match &e.kind {
+            ExprKind::Int { .. } | ExprKind::Bool(_) => true,
+            ExprKind::Ident(n) => self.scope.counters.contains(n),
+            ExprKind::Unary { expr, .. } => self.counts(expr),
+            ExprKind::Binary { lhs, rhs, .. } => self.counts(lhs) && self.counts(rhs),
+            _ => false,
+        }
     }
 
     fn stmts(&mut self, stmts: &mut Vec<FnStmt>) {
@@ -266,11 +270,11 @@ impl Lower<'_> {
             let (head, rest) = stmts.split_at_mut(i + 1);
             if let FnStmt::Let(local) = &mut head[i] {
                 self.expr(&mut local.value);
-                if let Some(v) = self.constant_let(local, rest, top) {
+                if let Some(value) = self.constant_let(local, rest, top) {
                     let name = local.name.name.clone();
                     self.scope.renamed.remove(&name);
                     self.scope.bound.remove(&name);
-                    self.scope.constant.insert(name, v);
+                    self.scope.constant.insert(name, value);
                     self.changed = true;
                     stmts.remove(i);
                     continue;
@@ -300,6 +304,7 @@ impl Lower<'_> {
                     var, source, body, ..
                 } => {
                     let mut element = None;
+                    let counted = matches!(source, ForEachSource::Range { .. });
                     match source {
                         ForEachSource::Range { lo, hi } => {
                             self.expr(lo);
@@ -315,6 +320,9 @@ impl Lower<'_> {
                     let outer = self.scope.clone();
                     self.scope.here.clear();
                     self.hide(var);
+                    if counted {
+                        self.scope.counters.insert(var.name.clone());
+                    }
                     if let Some((width, signed)) = element {
                         // Its `reg` must not be one an outer binding reads.
                         let fresh = outer.bound.contains(&var.name);
@@ -339,8 +347,8 @@ impl Lower<'_> {
     fn expr(&mut self, e: &mut Expr) {
         match &mut e.kind {
             ExprKind::Ident(n) => {
-                if let Some(v) = self.scope.constant.get(n) {
-                    *e = literal(v, e);
+                if let Some(value) = self.scope.constant.get(n) {
+                    *e = value.clone();
                     self.changed = true;
                 } else if let Some(new) = self.scope.renamed.get(n) {
                     *n = new.clone();
