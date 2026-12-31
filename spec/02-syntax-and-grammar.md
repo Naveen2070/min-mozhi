@@ -1,6 +1,6 @@
 # Min-Mozhi - Syntax & Grammar
 
-> **Spec v0.2.40.** English flavor shown; see `03-keywords-trilingual.md` for
+> **Spec v0.2.41.** English flavor shown; see `03-keywords-trilingual.md` for
 > Tanglish/Tamil keyword equivalents. The grammar is identical across all
 > three flavors. File extension: **`.mimz`** · CLI: **`mimz`**.
 
@@ -949,8 +949,8 @@ fn find_first(a: bits[8]) -> signed[4] {
   `E0812`.
 - A `fn` name that collides with a builtin (`extend`, `trunc`, `min`, …) is
   `E0802`; a call with the wrong argument count is `E0803`. Inside a body, a
-  `let` that shadows an earlier `let`/parameter at a **different** width is
-  `E0813` - same-width shadowing (a fold/accumulator pattern) is fine, since
+  `let` that shadows an earlier `let`/parameter at a **different** width or
+  signedness is `E0813` - same-shape shadowing (a fold/accumulator pattern) is fine, since
   it can share one Verilog `reg` declaration. Full catalog:
   `docs/code/11-checker.md`.
 - `return` saves no hardware and exits nothing in silicon - it is
@@ -1670,6 +1670,8 @@ because the `_` alternative provides no binding for `x`.
 
 ## Changelog
 
+- **v0.2.41 (2026-12-31):** `E0813` also refuses a `fn` `let` that re-binds a
+  name with a different signedness (BUG-173).
 - **v0.2.40 (2026-12-29):** a module's own registers use its first `reset`; a
   later `reset` that no instance uses is E0305. Section 6 rule 7: a `=` drive
   cannot use a runtime index (E0201).

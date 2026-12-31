@@ -47,7 +47,7 @@ this page is the human ledger).
 | `tests/fmt.rs`                                      |        9 | workspace integration                                  |
 | `tests/grammar.rs`                                  |       16 | workspace integration                                  |
 | `tests/grammar_sync.rs`                             |        6 | workspace integration (spec staleness guard)           |
-| `tests/icarus.rs`                                   |       16 | differential (needs `iverilog`)                        |
+| `tests/icarus.rs`                                   |       21 | differential (needs `iverilog`)                        |
 | `tests/lsp.rs`                                      |        1 | workspace integration (smoke)                          |
 | `tests/morph.rs`                                    |       20 | workspace integration                                  |
 | `tests/packages.rs`                                 |        2 | workspace integration                                  |
@@ -134,7 +134,7 @@ flavors + **16** pure-Tamil twins.
 - [`workspace-integration/fmt.md`](workspace-integration/fmt.md) - Fmt (9 tests)
 - [`workspace-integration/grammar.md`](workspace-integration/grammar.md) - Grammar engine (16 tests)
 - [`workspace-integration/grammar-sync.md`](workspace-integration/grammar-sync.md) - Grammar sync (6 tests)
-- [`workspace-integration/icarus.md`](workspace-integration/icarus.md) - Icarus differential (16 tests)
+- [`workspace-integration/icarus.md`](workspace-integration/icarus.md) - Icarus differential (21 tests)
 - [`workspace-integration/lsp.md`](workspace-integration/lsp.md) - LSP (1 test)
 - [`workspace-integration/morph.md`](workspace-integration/morph.md) - Morph (20 tests)
 - [`workspace-integration/packages.md`](workspace-integration/packages.md) - Packages (2 tests)
@@ -151,7 +151,7 @@ flavors + **16** pure-Tamil twins.
 - [`simulator/value-model.md`](simulator/value-model.md) - Value model + fn-body interpreter (38 tests)
 - [`simulator/elaboration.md`](simulator/elaboration.md) - Elaboration (26 tests)
 - [`simulator/kernel.md`](simulator/kernel.md) - Kernel (30 tests)
-- [`simulator/run-vcd-trace.md`](simulator/run-vcd-trace.md) - Sim runner / VCD / console trace (18 tests)
+- [`simulator/run-vcd-trace.md`](simulator/run-vcd-trace.md) - Sim runner / VCD / console trace (21 tests)
 - [`simulator/playground-runner.md`](simulator/playground-runner.md) - Playground runner (14 tests)
 - [`simulator/test-harness.md`](simulator/test-harness.md) - Test harness (25 tests)
 - [`simulator/sim-integration.md`](simulator/sim-integration.md) - Sim integration (17 tests)
