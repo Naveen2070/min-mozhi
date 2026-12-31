@@ -159,7 +159,8 @@ impl<'a> Elaboration<'a> {
             .map(|f| {
                 let rw = Rw {
                     insts: &HashSet::new(),
-                    enums: &enums,
+                    // A `fn` sees file enums, never a module's own.
+                    enums: enum_reg,
                     bundle_sigs: &HashSet::new(),
                     consts: &consts,
                     subst: &HashMap::new(),

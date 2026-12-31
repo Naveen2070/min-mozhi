@@ -201,6 +201,9 @@ impl Emitter<'_> {
             // scalar `reg`s named `<name>_<i>`, the same convention an array
             // param uses (built into `arrays` above).
             if let ExprKind::ArrayLit(elems) = &local.value.kind {
+                if !declared.insert(format!("{}[]", local.name.name)) {
+                    continue;
+                }
                 let (ew, _n) = &arrays[&local.name.name];
                 for i in 0..elems.len() {
                     s.push_str(&format!("        reg {ew}{}_{i};\n", local.name.name));

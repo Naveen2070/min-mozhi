@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use super::*;
 
 impl<'a> Checker<'a> {
@@ -65,7 +67,7 @@ impl<'a> Checker<'a> {
             cx.sigs.insert(param.name.name.clone(), ty);
         }
         let ret_ty = self.resolve_ty(&mut cx, &func.ret);
-        self.check_fn_stmt_widths(&mut cx, &func.stmts, ret_ty.clone(), &func.name.name);
+        self.check_fn_stmt_widths(&mut cx, &func.stmts, ret_ty.clone(), &func.name.name, false);
         // The tail is the guaranteed fallthrough — always checked, exactly
         // like every `return` expression.
         self.check_return_expr(&mut cx, &func.tail, ret_ty, &func.name.name);
@@ -88,7 +90,11 @@ impl<'a> Checker<'a> {
         stmts: &'a [FnStmt],
         ret_ty: Ty<'a>,
         func_name: &str,
+        nested: bool,
     ) {
+        // Names this block itself declares; the body's own block also holds
+        // the parameters.
+        let mut here: HashSet<String> = HashSet::new();
         for stmt in stmts {
             match stmt {
                 FnStmt::Let(local) => {
@@ -109,7 +115,11 @@ impl<'a> Checker<'a> {
                     // +% v`), which the emitter safely dedupes to one `reg`.
                     // Likewise a `signed` value cannot re-bind an unsigned
                     // name, or the other way round (BUG-173).
-                    if let Some(prev) = cx.sigs.get(&local.name.name)
+                    // Only an outer block's name: a re-binding in the same
+                    // block gets a `reg` of its own.
+                    if nested
+                        && !here.contains(&local.name.name)
+                        && let Some(prev) = cx.sigs.get(&local.name.name)
                         && let (Some(was), Some(now)) = (is_signed(prev), is_signed(&ty))
                         && was != now
                         && reg_width(prev) == w
@@ -148,6 +158,22 @@ impl<'a> Checker<'a> {
                             ),
                         );
                     }
+                    // A loop body is checked once for each value of its
+                    // variable, and one `reg` serves them all.
+                    if let (Some(now), Some(before)) = (w, local.inferred_width.get())
+                        && now != before
+                    {
+                        self.err(
+                            cx.file,
+                            local.span,
+                            "E0813",
+                            format!(
+                                "`{}` is {before} bits wide in one iteration and {now} in another",
+                                local.name.name
+                            ),
+                            "give the value one width, for example with `extend`",
+                        );
+                    }
                     if let Some(w) = w {
                         local.inferred_width.set(Some(w));
                         let negative = matches!(&ty, Ty::CtInt(v) if v.signed);
@@ -155,15 +181,16 @@ impl<'a> Checker<'a> {
                             .inferred_signed
                             .set(negative || is_signed(&ty) == Some(true));
                     }
+                    here.insert(local.name.name.clone());
                     cx.sigs.insert(local.name.name.clone(), ty);
                 }
                 FnStmt::If { cond, then, els } => {
                     self.check_cond(cx, cond);
                     let sigs_before = cx.sigs.clone();
-                    self.check_fn_stmt_widths(cx, then, ret_ty.clone(), func_name);
+                    self.check_fn_stmt_widths(cx, then, ret_ty.clone(), func_name, true);
                     if let Some(els) = els {
                         cx.sigs = sigs_before.clone();
-                        self.check_fn_stmt_widths(cx, els, ret_ty.clone(), func_name);
+                        self.check_fn_stmt_widths(cx, els, ret_ty.clone(), func_name, true);
                     }
                     cx.sigs = sigs_before;
                 }
@@ -192,7 +219,7 @@ impl<'a> Checker<'a> {
                             .insert(var.name.clone(), consteval::ConstVal::from_i128(v));
                         cx.sigs = sigs_before.clone();
                         let before = self.diags.len();
-                        self.check_fn_stmt_widths(cx, body, ret_ty.clone(), func_name);
+                        self.check_fn_stmt_widths(cx, body, ret_ty.clone(), func_name, true);
                         self.unshadow(cx, &var.name, shadowed);
                         if self.diags.len() > before {
                             break; // one iteration's worth of errors is enough
@@ -232,7 +259,7 @@ impl<'a> Checker<'a> {
                                 .insert(var.name.clone(), consteval::ConstVal::from_i128(v));
                             cx.sigs = sigs_before.clone();
                             let before = self.diags.len();
-                            self.check_fn_stmt_widths(cx, body, ret_ty.clone(), func_name);
+                            self.check_fn_stmt_widths(cx, body, ret_ty.clone(), func_name, true);
                             self.unshadow(cx, &var.name, shadowed);
                             if self.diags.len() > before {
                                 break;
@@ -264,7 +291,7 @@ impl<'a> Checker<'a> {
                         };
                         let sigs_before = cx.sigs.clone();
                         cx.sigs.insert(var.name.clone(), elem_ty);
-                        self.check_fn_stmt_widths(cx, body, ret_ty.clone(), func_name);
+                        self.check_fn_stmt_widths(cx, body, ret_ty.clone(), func_name, true);
                         cx.sigs = sigs_before;
                     }
                 },

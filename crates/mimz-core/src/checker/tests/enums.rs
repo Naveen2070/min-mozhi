@@ -544,10 +544,26 @@ fn bug146_a_module_written_twice_is_a_duplicate_name_not_a_panic() {
 
 #[test]
 fn fn_let_rebound_with_another_signedness_is_e0813() {
-    // BUG-173: one Verilog `reg` is `signed` or not.
+    // BUG-173: an outer block's `reg` is `signed` or not.
     first_err(
-        "fn f(a: bits[8]) -> bits[8] {\n  let x = a\n  let x = signed(x)\n  unsigned(x)\n}\n\
+        "fn f(a: bits[8]) -> bits[8] {\n  let x = a\n  if a == 0 {\n    let x = signed(x)\n  }\n  x\n}\n\
          module M {\n  in a: bits[8]\n  out y: bits[8]\n  y = f(a)\n}\n",
+        "E0813",
+    );
+}
+
+#[test]
+fn fn_let_rebound_with_another_signedness_in_its_own_block_is_clean() {
+    let src = "fn f(a: bits[8]) -> bits[8] {\n  let x = a\n  let x = signed(x)\n  unsigned(x)\n}\n\
+               module M {\n  in a: bits[8]\n  out y: bits[8]\n  y = f(a)\n}\n";
+    check_one(src).expect("a same-block re-binding takes a name of its own");
+}
+
+#[test]
+fn fn_let_whose_width_follows_the_loop_variable_is_e0813() {
+    first_err(
+        "fn f(a: bits[8]) -> bit {\n  loop i: 0..3 {\n    let t = a[7:i]\n    if t > 60 {\n      return 1\n    }\n  }\n  0\n}\n\
+         module M {\n  in a: bits[8]\n  out y: bit\n  y = f(a)\n}\n",
         "E0813",
     );
 }

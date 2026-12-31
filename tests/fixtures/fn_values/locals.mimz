@@ -1,5 +1,5 @@
-// BUG-173 and BUG-174: the `reg` of a `let` or `foreach` variable has the
-// sign and width of its own value.
+// BUG-173, 174, 179 and 181..185: a `fn` local or result has the sign and width
+// of its own value in every backend.
 fn negative(a: signed[8]) -> bit {
   let k = a
   k < 0
@@ -42,6 +42,55 @@ fn outer(v: bits[8][2], a: bits[8]) -> bits[8] {
   x
 }
 
+fn hides_param(x: bits[4], v: bits[8][2]) -> bits[8] {
+  foreach x in v {
+    return x
+  }
+  0
+}
+
+fn negative_then_plain(b: bit) -> bits[8] {
+  let t = 0 - 1
+  let t = b
+  extend(t, 8)
+}
+
+fn below_five(a: signed[8]) -> bit {
+  let k = 5
+  a < k
+}
+
+fn resigned(a: bits[8]) -> bits[8] {
+  let x = a
+  let x = signed(x)
+  unsigned(x)
+}
+
+fn one(a: bit) -> bits[4] {
+  1
+}
+
+fn pick_then_xor(v: bits[8][2], i: bit) -> bits[8] {
+  v[i] ^ 255
+}
+
+fn loop_name(a: bits[8]) -> bits[8] {
+  loop i: 0..2 {
+    let i = a
+    return i
+  }
+  0
+}
+
+fn twice(v: bits[8][2], c: bit) -> bits[8] {
+  if c {
+    let w = [v[0], v[1]]
+    return w[0]
+  }
+  let w = [v[1], v[0]]
+  w[0]
+}
+
 module M {
   in a: signed[8]
   in low: bits[8]
@@ -52,12 +101,28 @@ module M {
   out br: bits[16]
   out lp: bits[16]
   out keep: bits[8]
+  out hid: bits[8]
+  out plain: bits[8]
+  out five: bit
+  out same: bits[8]
+  out inverted: bits[4]
+  out xored: bits[8]
+  out looped: bits[8]
+  out first: bits[8]
 
   neg = negative(a)
   sec = second(a)
   br = branches(low, w, c)
   lp = loops([1, 2], [w, w])
   keep = outer([1, 2], low)
+  hid = hides_param(3, [w[7:0], 0])
+  plain = negative_then_plain(c)
+  five = below_five(a)
+  same = resigned(low)
+  inverted = ~one(c)
+  xored = pick_then_xor([low, 0], c)
+  looped = loop_name(low)
+  first = twice([low, 9], c)
 }
 
 test "locals keep their shape" for M {
@@ -70,6 +135,16 @@ test "locals keep their shape" for M {
   expect br == 500
   expect lp == 500
   expect keep == 5
+  expect hid == 244
+  expect plain == 0
+  expect five == 1
+  expect same == 5
+  expect inverted == 14
+  expect xored == 250
+  expect looped == 5
+  expect first == 9
   c = 1
   expect br == 5
+  expect plain == 1
+  expect first == 5
 }

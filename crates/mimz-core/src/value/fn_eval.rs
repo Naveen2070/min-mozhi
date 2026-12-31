@@ -130,10 +130,16 @@ pub(super) fn eval_fn_call<R: Resolver>(
         arrays,
         params: &f.params,
     };
-    match eval_fn_stmts(&mut child, &f.stmts)? {
-        FnFlow::Returned(v) => Ok(v),
-        FnFlow::FellThrough => eval(&mut child, &f.tail),
-    }
+    let v = match eval_fn_stmts(&mut child, &f.stmts)? {
+        FnFlow::Returned(v) => v,
+        FnFlow::FellThrough => eval(&mut child, &f.tail)?,
+    };
+    // Exactly how a parameter is bound: the declared type, not the value's own.
+    let (w, s) = type_width(&f.ret, consts, name.span)?;
+    Ok(Val {
+        signed: s,
+        ..resize_to_width(v, w, s)
+    })
 }
 
 /// Whether a `fn`-body statement list produced an early `return` or ran off

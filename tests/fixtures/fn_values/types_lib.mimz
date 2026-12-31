@@ -1,0 +1,6 @@
+// BUG-180: an imported type is sized with its own file's constants.
+const W: int = 4
+
+enum E { A, B(v: bits[W], n: bits[W]) }
+
+bundle P { v: bits[W], n: bits[W] }

@@ -1,0 +1,39 @@
+// BUG-180: this file's own `W` must not size the imported enum or bundle.
+import types_lib
+
+const W: int = 2
+
+fn payload(a: bits[4]) -> bits[4] {
+  match E.B(a, 1) {
+    E.B(v, n) => v
+    _ => 0
+  }
+}
+
+fn joined(p: P) -> bits[8] {
+  {p.v, p.n}
+}
+
+module M {
+  in a: bits[4]
+  out inside: bits[4]
+  out built: bits[4]
+  out both: bits[8]
+
+  wire e: E = E.B(a, 1)
+  wire p: P = { v: a, n: 3 }
+
+  inside = payload(a)
+  built = match e {
+    E.B(v, n) => v
+    _ => 0
+  }
+  both = joined(p)
+}
+
+test "imported types keep their widths" for M {
+  a = 13
+  expect inside == 13
+  expect built == 13
+  expect both == 211
+}

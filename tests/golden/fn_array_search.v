@@ -41,7 +41,7 @@ module FindIndex (
         input [(8)-1:0] vals_3;
         input [(3)-1:0] idx;
         begin
-            pick = ((idx)==0) ? vals_0 : (((idx)==1) ? vals_1 : (((idx)==2) ? vals_2 : (vals_3)));
+            pick = (((idx)==0) ? vals_0 : (((idx)==1) ? vals_1 : (((idx)==2) ? vals_2 : vals_3)));
         end
     endfunction
     assign idx = find_index(a, b, c, d, target);

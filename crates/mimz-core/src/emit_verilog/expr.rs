@@ -1402,7 +1402,7 @@ impl Emitter<'_> {
                     };
                     let mut chain = format!("{n}_{last}"); // default: last element
                     for i in (0..last).rev() {
-                        chain = format!("(({idx})=={i}) ? {n}_{i} : ({chain})");
+                        chain = format!("((({idx})=={i}) ? {n}_{i} : {chain})");
                     }
                     return chain;
                 }
@@ -2028,7 +2028,12 @@ impl Emitter<'_> {
                             // is evaluated independently of any enclosing
                             // width context (each field is separately
                             // masked to its own `field_w` right here).
-                            self.render_shift_ctx_operand(a, subst, arrays, true)
+                            let decls = Rc::clone(&self.cur_decls);
+                            let text = self.render_shift_ctx_operand(a, subst, arrays, true);
+                            match crate::emit_verilog::kinds::infer_kind(a, &decls, &self.env) {
+                                Some(k) => self.hoist_if_needed(a, text, k, &decls),
+                                None => text,
+                            }
                         }
                     });
                 }

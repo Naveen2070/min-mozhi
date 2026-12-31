@@ -1,6 +1,12 @@
-// BUG-172 and BUG-175: enum values built, returned, passed and matched.
+// BUG-172, 175, 177 and 178: enum values built, returned, passed and matched.
 enum E { A, B(v: signed[8], n: bits[4]), C(w: bit) }
 enum S { Idle, Run }
+enum Three { First, Second, Third }
+
+fn tag_codes(a: signed[8]) -> bits[4] {
+  let t = Three.Third
+  {encoding(t), encoding(Three.First)}
+}
 
 fn mk(a: signed[8], c: bit) -> E {
   if c {
@@ -25,6 +31,10 @@ fn built(a: signed[8]) -> signed[16] {
   }
 }
 
+fn sized_payload(a: signed[8]) -> signed[16] {
+  get(E.B(trunc(extend(a, 16), 8), 1))
+}
+
 fn running() -> S {
   let s = S.Run
   s
@@ -43,6 +53,9 @@ module M {
   out wired: signed[16]
   out inside: signed[16]
   out tag: bit
+  out sized: signed[16]
+  out codes: bits[4]
+  out own_codes: bits[4]
 
   wire e: E = E.B(a, 1)
 
@@ -58,6 +71,9 @@ module M {
   wired = get(e)
   inside = built(a)
   tag = is_run(S.Run)
+  sized = sized_payload(a)
+  codes = {encoding(Three.Third), encoding(Three.First)}
+  own_codes = tag_codes(a)
 }
 
 test "enum values through fns" for M {
@@ -69,6 +85,9 @@ test "enum values through fns" for M {
   expect wired == 0 - 7
   expect inside == 0 - 7
   expect tag == 1
+  expect sized == 0 - 7
+  expect codes == 8
+  expect own_codes == 8
   c = 0
   expect passed == 0 - 3
   expect matched == 0 - 3

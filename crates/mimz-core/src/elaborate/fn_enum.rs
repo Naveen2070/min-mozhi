@@ -9,9 +9,6 @@ use super::{enum_total, int_expr};
 
 pub(super) fn lower_enums_in_func(f: &FuncDecl, rw: &Rw<'_, '_>) -> FuncDecl {
     let mut f = f.clone();
-    if rw.enums.is_empty() {
-        return f;
-    }
     for p in &mut f.params {
         bits(&mut p.ty, rw);
     }

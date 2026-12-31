@@ -356,7 +356,15 @@ impl<'d, 's> Rw<'d, 's> {
                             .with_code("S0116"),
                         )
                     })?;
-                return Ok(variant_value(edecl, idx, self.consts, e.span));
+                let value = variant_value(edecl, idx, self.consts, e.span);
+                // In a design, at the enum's width, which `encoding()` and a
+                // concat read (BUG-177).
+                return Ok(match value.kind {
+                    ExprKind::Int { .. } => {
+                        extend_to(value, enum_total(edecl, self.consts), e.span)
+                    }
+                    _ => value,
+                });
             }
             // `inst.port` → flat wire `inst_port`.
             if self.insts.contains(b) {

@@ -1507,3 +1507,9 @@ fn enum_values_cross_fn_boundaries() {
 fn a_fn_local_keeps_its_own_shape() {
     sim_and_testbench_pass(&repo().join("tests/fixtures/fn_values/locals.mimz"));
 }
+
+/// BUG-180: an imported enum or bundle is sized with its own file's constants.
+#[test]
+fn an_imported_type_keeps_its_own_widths() {
+    sim_and_testbench_pass(&repo().join("tests/fixtures/fn_values/imported_types.mimz"));
+}

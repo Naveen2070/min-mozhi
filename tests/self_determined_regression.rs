@@ -3172,6 +3172,16 @@ const HOIST_CALL_SITES: &[HoistCallSite] = &[
             width-effect match arm specifically.",
     },
     HoistCallSite {
+        name: "enum payload argument",
+        via: "hoist_if_needed",
+        coverage: "Position: the `EnumConstruct` arm, a payload argument \
+            that is not a constant. Contexts: module body and `fn` body. \
+            Fires: `tests/fixtures/fn_values/enum_values.mimz` (`sized`, an \
+            `extend` payload; BUG-178). Doesn't fire: a signal argument, \
+            which has its own width. None branch: no `Kind` when the width \
+            names a parameter; the text passes through unchanged.",
+    },
+    HoistCallSite {
         name: "match on a built or returned tagged value",
         via: "hoist_slice_base_if_needed",
         coverage: "Position: `name_payload_scrutinee`, a `match` whose \

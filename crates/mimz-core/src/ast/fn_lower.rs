@@ -29,6 +29,10 @@ struct Scope {
     bound: HashSet<String>,
     /// Bound names that go by another one.
     renamed: HashMap<String, String>,
+    /// Shape of each name declared in this block itself, not an outer one.
+    here: HashMap<String, Shape>,
+    /// `let`s of a compile-time constant, read as the constant itself.
+    constant: HashMap<String, ConstVal>,
 }
 
 struct Lower<'a> {
@@ -39,6 +43,19 @@ struct Lower<'a> {
     /// Width and sign of each array parameter's elements.
     elements: HashMap<String, (u32, bool)>,
     changed: bool,
+    /// The next block is the whole body.
+    top: bool,
+}
+
+/// Whether a `let` of `name` sits inside a block of `s`.
+fn rebinds_below(s: &FnStmt, name: &str, inside: bool) -> bool {
+    let any = |b: &[FnStmt]| b.iter().any(|s| rebinds_below(s, name, true));
+    match s {
+        FnStmt::Let(l) => inside && l.name.name == name,
+        FnStmt::If { then, els, .. } => any(then) || els.as_deref().is_some_and(any),
+        FnStmt::Loop { body, .. } | FnStmt::ForEach { body, .. } => any(body),
+        FnStmt::Return(_) | FnStmt::Error(_) => false,
+    }
 }
 
 /// The files with every `fn`'s names settled, or `None` when none changes.
@@ -47,18 +64,30 @@ pub(super) fn lower_fns(files: &[File]) -> Option<Vec<File>> {
     for (fi, file) in files.iter().enumerate() {
         let env = file_consts(file);
         for (ii, item) in file.items.iter().enumerate() {
-            let TopItem::Func(f) = item else { continue };
-            let mut f = f.clone();
             let mut lower = Lower {
                 env: &env,
                 scope: Scope::default(),
                 shapes: HashMap::new(),
                 elements: HashMap::new(),
                 changed: false,
+                top: true,
             };
-            lower.func(&mut f);
+            let mut item = item.clone();
+            match &mut item {
+                TopItem::Func(f) => lower.func(f),
+                TopItem::Enum(e) => {
+                    for f in e.variants.iter_mut().flat_map(|v| &mut v.fields) {
+                        lower.ty(&mut f.ty);
+                    }
+                }
+                TopItem::Bundle(b) => {
+                    b.params.iter().for_each(|p| lower.hide(&p.name));
+                    b.fields.iter_mut().for_each(|f| lower.ty(&mut f.ty));
+                }
+                _ => continue,
+            }
             if lower.changed {
-                out.get_or_insert_with(|| files.to_vec())[fi].items[ii] = TopItem::Func(f);
+                out.get_or_insert_with(|| files.to_vec())[fi].items[ii] = item;
             }
         }
     }
@@ -102,6 +131,7 @@ impl Lower<'_> {
     fn hide(&mut self, name: &Ident) {
         self.scope.hidden.insert(name.name.clone());
         self.scope.renamed.remove(&name.name);
+        self.scope.constant.remove(&name.name);
     }
 
     fn func(&mut self, f: &mut FuncDecl) {
@@ -125,9 +155,21 @@ impl Lower<'_> {
                 self.elements.insert(p.name.name.clone(), shape);
             }
         }
-        self.scope
-            .bound
-            .extend(f.params.iter().map(|p| p.name.name.clone()));
+        for p in &f.params {
+            // A parameter holds its own name's declaration, whatever its type.
+            let shape = match &p.ty {
+                Type::Bit => (1, false, 0),
+                Type::Bits(w) | Type::Signed(w) => {
+                    let w =
+                        consteval::eval(w, self.env).map_or(0, |w| w.to_i128_saturating() as u32);
+                    (w, matches!(p.ty, Type::Signed(_)), 0)
+                }
+                _ => (0, false, 0),
+            };
+            self.shapes.insert(p.name.name.clone(), vec![shape]);
+            self.scope.here.insert(p.name.name.clone(), shape);
+            self.scope.bound.insert(p.name.name.clone());
+        }
         self.stmts(&mut f.stmts);
         self.expr(&mut f.tail);
     }
@@ -152,19 +194,29 @@ impl Lower<'_> {
     }
 
     fn binding(&mut self, local: &mut LocalLet) {
-        self.expr(&mut local.value);
         let name = local.name.name.clone();
-        // A re-binding of a name in scope keeps its `reg`: the checker holds it
-        // to the same shape.
-        if self.scope.bound.insert(name.clone())
-            && let Some(width) = local.inferred_width.get()
-        {
+        let new = self.scope.bound.insert(name.clone());
+        if let Some(width) = local.inferred_width.get() {
             let len = match &local.value.kind {
                 ExprKind::ArrayLit(elems) => elems.len(),
                 _ => 0,
             };
             let shape = (width, local.inferred_signed.get(), len);
-            self.declare(&name, shape, false);
+            // A re-binding in the same block may change shape, since the old
+            // value is done with. One of an outer block's name keeps its
+            // `reg`, and the checker holds it to the same shape.
+            let reshaped = self.scope.here.get(&name).is_some_and(|s| *s != shape);
+            if new || reshaped {
+                let fresh = new && self.scope.hidden.contains(&name);
+                if fresh {
+                    // The unroller reads the loop variable by this name.
+                    self.shapes
+                        .entry(name.clone())
+                        .or_insert_with(|| vec![(0, false, 0)]);
+                }
+                self.declare(&name, shape, fresh);
+                self.scope.here.insert(name.clone(), shape);
+            }
         }
         if let Some(new) = self.scope.renamed.get(&name) {
             local.name.name = new.clone();
@@ -184,8 +236,9 @@ impl Lower<'_> {
     }
 
     /// A branch or loop body, whose bindings end with it.
-    fn block(&mut self, stmts: &mut [FnStmt], var: Option<&Ident>) {
+    fn block(&mut self, stmts: &mut Vec<FnStmt>, var: Option<&Ident>) {
         let outer = self.scope.clone();
+        self.scope.here.clear();
         if let Some(var) = var {
             self.hide(var);
         }
@@ -193,8 +246,39 @@ impl Lower<'_> {
         self.scope = outer;
     }
 
-    fn stmts(&mut self, stmts: &mut [FnStmt]) {
-        for stmt in stmts {
+    /// Whether `local` may be read as its value: it is a constant, and nothing
+    /// below this block writes the same `reg`.
+    fn constant_let(&self, local: &LocalLet, rest: &[FnStmt], top: bool) -> Option<ConstVal> {
+        let name = &local.name.name;
+        if (!top && self.scope.bound.contains(name)) || self.scope.hidden.contains(name) {
+            return None;
+        }
+        if rest.iter().any(|s| rebinds_below(s, name, false)) {
+            return None;
+        }
+        consteval::eval(&local.value, &Env::new()).ok()
+    }
+
+    fn stmts(&mut self, stmts: &mut Vec<FnStmt>) {
+        let top = std::mem::replace(&mut self.top, false);
+        let mut i = 0;
+        while i < stmts.len() {
+            let (head, rest) = stmts.split_at_mut(i + 1);
+            if let FnStmt::Let(local) = &mut head[i] {
+                self.expr(&mut local.value);
+                if let Some(v) = self.constant_let(local, rest, top) {
+                    let name = local.name.name.clone();
+                    self.scope.renamed.remove(&name);
+                    self.scope.bound.remove(&name);
+                    self.scope.constant.insert(name, v);
+                    self.changed = true;
+                    stmts.remove(i);
+                    continue;
+                }
+                self.scope.constant.remove(&local.name.name);
+            }
+            i += 1;
+            let stmt = &mut stmts[i - 1];
             match stmt {
                 FnStmt::Let(local) => self.binding(local),
                 FnStmt::If { cond, then, els } => {
@@ -229,6 +313,7 @@ impl Lower<'_> {
                         }
                     }
                     let outer = self.scope.clone();
+                    self.scope.here.clear();
                     self.hide(var);
                     if let Some((width, signed)) = element {
                         // Its `reg` must not be one an outer binding reads.
@@ -254,7 +339,10 @@ impl Lower<'_> {
     fn expr(&mut self, e: &mut Expr) {
         match &mut e.kind {
             ExprKind::Ident(n) => {
-                if let Some(new) = self.scope.renamed.get(n) {
+                if let Some(v) = self.scope.constant.get(n) {
+                    *e = literal(v, e);
+                    self.changed = true;
+                } else if let Some(new) = self.scope.renamed.get(n) {
                     *n = new.clone();
                 } else if !self.scope.hidden.contains(n)
                     && !self.scope.bound.contains(n)

@@ -698,7 +698,9 @@ const EXPLANATIONS: &[(&str, &str)] = &[
          width and is `signed` or not — a shadow that differs in either can't be\n\
          represented that way.\n\n\
          Fix: give the differently-sized binding its own distinct name instead\n\
-         of shadowing; keep shadowing only for re-binds of the same width and signedness.",
+         of shadowing; keep shadowing only for re-binds of the same width. Inside an `if` or a loop\n\
+         the signedness must match too, and a `let` in a loop needs one width in\n\
+         every iteration.",
     ),
     // ----- E09xx: bundles -----
     (
