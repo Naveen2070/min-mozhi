@@ -108,7 +108,10 @@ pub(super) fn eval_fn_call<R: Resolver>(
                     ai += 1;
                     locals.insert(
                         format!("{}_{i}", param.name.name),
-                        Val::new(extend_bits(val, w), w, s),
+                        Val {
+                            signed: s,
+                            ..resize_to_width(val.clone(), w, val.signed)
+                        },
                     );
                 }
                 arrays.insert(param.name.name.clone(), n);
@@ -129,13 +132,19 @@ pub(super) fn eval_fn_call<R: Resolver>(
                     )
                 })?;
                 ai += 1;
-                locals.insert(param.name.name.clone(), Val::new(extend_bits(val, w), w, s));
+                locals.insert(
+                    param.name.name.clone(),
+                    Val {
+                        signed: s,
+                        ..resize_to_width(val.clone(), w, val.signed)
+                    },
+                );
             }
         }
     }
     let mut child = FnEnv {
         locals,
-        consts,
+        consts: consts.clone(),
         funcs,
         arrays,
         params: &f.params,
@@ -248,26 +257,21 @@ fn eval_fn_stmts(env: &mut FnEnv, stmts: &[FnStmt]) -> Result<FnFlow, Box<Diag>>
                         .with_code("S0227"),
                     ));
                 }
-                // Bind the loop variable into `locals` (owned, mutable) for
-                // each iteration, shadowing/restoring same as every other
-                // compile-time loop variable in this codebase (Task 8's
-                // `SeqStmt::Loop` in kernel.rs). `return` inside `body`
-                // propagates via ordinary Rust early-return — the FIRST
-                // iteration that returns stops the `while` immediately, so a
-                // later iteration's match is never even evaluated. That's
-                // first-match-wins for free, no continuation-threading
-                // needed (unlike the emitter's CPS lowering, Task 7).
+                // The variable is a constant in each iteration, as in the
+                // emitter, so that it adapts and folds like one (BUG-196). A
+                // local of the same name is put aside meanwhile. `return`
+                // stops the first iteration that reaches it.
                 let mut i = lo_v;
                 while i < hi_v {
-                    let shadowed = env.locals.insert(var.name.clone(), Val::from_int(i));
+                    let hidden = env.locals.remove(&var.name);
+                    let outer = env.consts.insert(var.name.clone(), i);
                     let flow = eval_fn_stmts(env, body)?;
-                    match shadowed {
-                        Some(v) => {
-                            env.locals.insert(var.name.clone(), v);
-                        }
-                        None => {
-                            env.locals.remove(&var.name);
-                        }
+                    match outer {
+                        Some(v) => env.consts.insert(var.name.clone(), v),
+                        None => env.consts.remove(&var.name),
+                    };
+                    if let Some(v) = hidden {
+                        env.locals.insert(var.name.clone(), v);
                     }
                     if let FnFlow::Returned(v) = flow {
                         return Ok(FnFlow::Returned(v));
@@ -312,7 +316,8 @@ fn eval_fn_stmts(env: &mut FnEnv, stmts: &[FnStmt]) -> Result<FnFlow, Box<Diag>>
 /// side-effect-free, spec D8). Nested function calls work via `funcs`.
 struct FnEnv<'a> {
     locals: BTreeMap<String, Val>,
-    consts: &'a BTreeMap<String, i128>,
+    /// The file's constants, and the variable of each loop being unrolled.
+    consts: BTreeMap<String, i128>,
     funcs: &'a HashMap<String, FuncDecl>,
     /// Array-typed names in scope (param or `let`), each mapped to its element
     /// count. Set in `eval_fn_call`'s param-binding and in `eval_fn_stmts`'s
@@ -342,7 +347,7 @@ impl Resolver for FnEnv<'_> {
         ))
     }
     fn ints(&self) -> &BTreeMap<String, i128> {
-        self.consts
+        &self.consts
     }
     fn is_constant(&self, name: &str) -> bool {
         !self.locals.contains_key(name) && self.consts.contains_key(name)

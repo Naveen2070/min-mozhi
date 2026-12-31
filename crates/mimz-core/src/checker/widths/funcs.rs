@@ -108,7 +108,7 @@ impl<'a> Checker<'a> {
                         ty = if v.signed {
                             Ty::Signed(u128::from(v.width))
                         } else {
-                            Ty::Bits(u128::from(v.width))
+                            bits(u128::from(v.width))
                         };
                     }
                     // An array-typed `let` has no single register width — it

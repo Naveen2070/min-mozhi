@@ -1,0 +1,196 @@
+// BUG-174, 187, 188, 195 and 196: loop and re-bound names in `fn` bodies.
+enum E { N, B(v: bits[8]) }
+fn cap_f(b: bits[8]) -> bits[8] {
+  loop i: 1..3 {
+    let k = i
+    loop i: 5..6 {
+      if b == k {
+        return 1
+      }
+    }
+  }
+  0
+}
+fn capfr_f(b: bits[8]) -> bits[8] {
+  loop i: 1..3 {
+    let k = i
+    foreach i in 5..6 {
+      if b == k {
+        return 1
+      }
+    }
+  }
+  0
+}
+fn capel_f(v: bits[8][2], b: bits[8]) -> bits[8] {
+  loop i: 1..3 {
+    let k = i
+    foreach i in v {
+      if i == k {
+        return b
+      }
+    }
+  }
+  0
+}
+fn capm_f(e: E) -> bits[8] {
+  loop i: 1..2 {
+    let k = i
+    return match e {
+      E.B(i) => i +% k
+      _ => 0
+    }
+  }
+  0
+}
+fn flag_any(b: bits[8]) -> bit {
+  let found = 0
+  loop i: 0..8 {
+    if b[i] == 1 {
+      let found = 1
+    }
+  }
+  found
+}
+fn swap_f(b: bits[8], d: bits[8]) -> bits[8] {
+  let w = [b, d]
+  let w = [w[1], w[0]]
+  w[0] -% w[1]
+}
+fn swapl_f(b: bits[8], d: bits[8]) -> bits[8] {
+  let w = [b, d]
+  loop i: 0..3 {
+    let w = [w[1], w[0]]
+  }
+  w[0] -% w[1]
+}
+fn lv1_f(b: bits[8]) -> bits[8] {
+  loop i: 3..4 {
+    let k = 2 * (7 * i)
+    if (b +% k) < b {
+      return b | k
+    }
+  }
+  0
+}
+fn lv2_f(a: signed[8]) -> bit {
+  loop i: 0..1 {
+    let k = i - 1
+    if a == k {
+      return 1
+    }
+  }
+  0
+}
+fn lv3_f(x: bit) -> signed[8] {
+  loop i: 0..1 {
+    let k = i - 2
+    return k
+  }
+  0
+}
+fn lv3_g(x: bit) -> signed[8] { lv3_f(x) }
+fn lv4_f(a: signed[8]) -> signed[8] {
+  loop i: 2..3 {
+    return trunc(a * i, 8)
+  }
+  0
+}
+fn lv5_f(b: bits[8]) -> bits[4] {
+  loop i: 1..2 {
+    let t = b[i+3:i]
+    return t
+  }
+  0
+}
+fn wide_f(e: bits[130]) -> bits[8] { trunc(e, 8) }
+fn wide_g(v: bits[130][2]) -> bits[8] { trunc(v[1], 8) }
+fn fe_f(v: bits[8][2]) -> bits[8] {
+  loop i: 1..3 {
+    foreach i in v {
+      return i
+    }
+  }
+  0
+}
+
+module M {
+  in cap_a: bits[8]
+  in capfr_a: bits[8]
+  in capel_a: bits[8]
+  in capm_a: bits[8]
+  in flag_a: bits[8]
+  in swap_a: bits[8]
+  in swapl_a: bits[8]
+  in lv1_a: bits[8]
+  in lv2_a: bits[8]
+  in lv3_a: bits[8]
+  in lv4_a: bits[8]
+  in lv5_a: bits[8]
+  in wide_a: bits[8]
+  in fe_a: bits[8]
+  out cap_z: bits[8]
+  out capfr_z: bits[8]
+  out capel_z: bits[8]
+  out capm_z: bits[8]
+  out flag_z: bits[8]
+  out swap_z: bits[8]
+  out swapl_z: bits[8]
+  out lv1_z: bits[8]
+  out lv2_z: bits[8]
+  out lv3_z: bits[8]
+  out lv4_z: bits[8]
+  out lv5_z: bits[8]
+  out wide_z: bits[8]
+  out fe_z: bits[8]
+
+  cap_z = cap_f(cap_a)
+  capfr_z = capfr_f(capfr_a)
+  capel_z = capel_f([2, 9], capel_a)
+  capm_z = capm_f(E.B(capm_a))
+  flag_z = if flag_any(flag_a) { 3 } else { 4 }
+  swap_z = swap_f(swap_a, 20)
+  swapl_z = swapl_f(swapl_a, 20)
+  lv1_z = lv1_f(lv1_a)
+  lv2_z = if lv2_f(signed(lv2_a)) { 1 } else { 0 }
+  lv3_z = unsigned(lv3_g(0))
+  lv4_z = unsigned(lv4_f(signed(lv4_a)))
+  lv5_z = extend(lv5_f(lv5_a), 8)
+  wide_z = wide_f(extend(wide_a, 130)) ^ wide_g([extend(wide_a, 130), extend(wide_a, 130)]) ^ wide_a
+  fe_z = fe_f([fe_a, 9])
+}
+
+test "names keep their meaning" for M {
+  cap_a = 1
+  expect cap_z == 1
+  cap_a = 5
+  expect cap_z == 0
+  capfr_a = 1
+  expect capfr_z == 1
+  capel_a = 7
+  expect capel_z == 7
+  capm_a = 7
+  expect capm_z == 8
+  flag_a = 4
+  expect flag_z == 3
+  flag_a = 0
+  expect flag_z == 4
+  swap_a = 3
+  expect swap_z == 17
+  swapl_a = 3
+  expect swapl_z == 17
+  lv1_a = 255
+  expect lv1_z == 255
+  lv2_a = 255
+  expect lv2_z == 1
+  lv3_a = 0
+  expect lv3_z == 254
+  lv4_a = 3
+  expect lv4_z == 6
+  lv5_a = 30
+  expect lv5_z == 15
+  wide_a = 9
+  expect wide_z == 9
+  fe_a = 7
+  expect fe_z == 7
+}

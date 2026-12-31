@@ -45,6 +45,8 @@ struct Lower<'a> {
     /// Width and sign of each array parameter's elements.
     elements: HashMap<String, (u32, bool)>,
     changed: bool,
+    /// Numbers the names `bind` hands out.
+    fresh: u32,
     /// The next block is the whole body.
     top: bool,
 }
@@ -61,6 +63,7 @@ pub(super) fn lower_fns(files: &[File]) -> Option<Vec<File>> {
                 shapes: HashMap::new(),
                 elements: HashMap::new(),
                 changed: false,
+                fresh: 0,
                 top: true,
             };
             let mut item = item.clone();
@@ -124,6 +127,21 @@ impl Lower<'_> {
         self.scope.counters.remove(&name.name);
         self.scope.renamed.remove(&name.name);
         self.scope.constant.remove(&name.name);
+    }
+
+    /// Brings a loop, `foreach` or `match` variable into scope. One named like
+    /// a variable that an inlined constant reads takes another name, or the
+    /// constant would read this one instead.
+    fn bind(&mut self, var: &mut Ident) {
+        let captured = self.scope.constant.values().any(|e| reads(e, &var.name));
+        self.hide(var);
+        if captured {
+            self.fresh += 1;
+            let new = format!("{}$c{}", var.name, self.fresh);
+            self.scope.renamed.insert(var.name.clone(), new.clone());
+            var.name = new;
+            self.changed = true;
+        }
     }
 
     fn func(&mut self, f: &mut FuncDecl) {
@@ -228,11 +246,11 @@ impl Lower<'_> {
     }
 
     /// A branch or loop body, whose bindings end with it.
-    fn block(&mut self, stmts: &mut Vec<FnStmt>, var: Option<&Ident>) {
+    fn block(&mut self, stmts: &mut Vec<FnStmt>, var: Option<&mut Ident>) {
         let outer = self.scope.clone();
         self.scope.here.clear();
         if let Some(var) = var {
-            self.hide(var);
+            self.bind(var);
             self.scope.counters.insert(var.name.clone());
         }
         self.stmts(stmts);
@@ -263,10 +281,57 @@ impl Lower<'_> {
         }
     }
 
+    /// A re-bound array's elements may read the array itself, which both
+    /// backends write one element at a time (BUG-195). Each new value goes
+    /// into a `let` of its own first: those are returned, and `stmt` is left
+    /// reading them.
+    fn saved_elements(&mut self, stmt: &mut FnStmt) -> Option<Vec<FnStmt>> {
+        let FnStmt::Let(local) = stmt else {
+            return None;
+        };
+        if !self.scope.bound.contains(&local.name.name) {
+            return None;
+        }
+        let ExprKind::ArrayLit(elems) = &mut local.value.kind else {
+            return None;
+        };
+        let prefix = format!("{}$t", local.name.name);
+        // Already done, when the walk comes back to this statement.
+        if elems
+            .iter()
+            .all(|e| matches!(&e.kind, ExprKind::Ident(n) if n.starts_with(&prefix)))
+        {
+            return None;
+        }
+        let mut temps = Vec::new();
+        for (i, elem) in elems.iter_mut().enumerate() {
+            let name = Ident {
+                name: format!("{prefix}{i}"),
+                span: elem.span,
+            };
+            let read = Expr {
+                kind: ExprKind::Ident(name.name.clone()),
+                span: elem.span,
+            };
+            temps.push(FnStmt::Let(LocalLet {
+                name,
+                value: std::mem::replace(elem, read),
+                span: local.span,
+                inferred_width: local.inferred_width.clone(),
+                inferred_signed: local.inferred_signed.clone(),
+            }));
+        }
+        Some(temps)
+    }
+
     fn stmts(&mut self, stmts: &mut Vec<FnStmt>) {
         let top = std::mem::replace(&mut self.top, false);
         let mut i = 0;
         while i < stmts.len() {
+            if let Some(temps) = self.saved_elements(&mut stmts[i]) {
+                stmts.splice(i..i, temps);
+                self.changed = true;
+            }
             let (head, rest) = stmts.split_at_mut(i + 1);
             if let FnStmt::Let(local) = &mut head[i] {
                 self.expr(&mut local.value);
@@ -319,13 +384,20 @@ impl Lower<'_> {
                     }
                     let outer = self.scope.clone();
                     self.scope.here.clear();
-                    self.hide(var);
+                    self.bind(var);
                     if counted {
                         self.scope.counters.insert(var.name.clone());
                     }
                     if let Some((width, signed)) = element {
                         // Its `reg` must not be one an outer binding reads.
-                        let fresh = outer.bound.contains(&var.name);
+                        let loop_named = outer.hidden.contains(&var.name);
+                        let fresh = outer.bound.contains(&var.name) || loop_named;
+                        if loop_named {
+                            // The unroller reads the loop variable by this name.
+                            self.shapes
+                                .entry(var.name.clone())
+                                .or_insert_with(|| vec![(0, false, 0)]);
+                        }
                         self.declare(&var.name, (width, signed, 0), fresh);
                         self.scope.bound.insert(var.name.clone());
                         if let Some(new) = self.scope.renamed.get(&var.name) {
@@ -375,9 +447,9 @@ impl Lower<'_> {
                 self.expr(scrutinee);
                 for arm in arms {
                     let outer = self.scope.clone();
-                    for p in &arm.patterns {
+                    for p in &mut arm.patterns {
                         if let Pattern::Variant { bindings, .. } = p {
-                            bindings.iter().for_each(|b| self.hide(b));
+                            bindings.iter_mut().for_each(|b| self.bind(b));
                         }
                     }
                     self.expr(&mut arm.value);
@@ -403,5 +475,15 @@ impl Lower<'_> {
             | ExprKind::EnumConstruct { args, .. } => self.all(args),
             ExprKind::BundleLit(inits) => inits.iter_mut().for_each(|i| self.expr(&mut i.value)),
         }
+    }
+}
+
+/// Whether a constant expression reads `name`.
+fn reads(e: &Expr, name: &str) -> bool {
+    match &e.kind {
+        ExprKind::Ident(n) => n == name,
+        ExprKind::Unary { expr, .. } => reads(expr, name),
+        ExprKind::Binary { lhs, rhs, .. } => reads(lhs, name) || reads(rhs, name),
+        _ => false,
     }
 }

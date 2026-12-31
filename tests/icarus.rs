@@ -1518,7 +1518,13 @@ fn an_imported_type_keeps_its_own_widths() {
 /// arguments.
 #[test]
 fn fn_variables_and_arguments_match_the_verilog() {
-    for name in ["variables", "wide_enum", "array_args", "bundle_args"] {
+    for name in [
+        "variables",
+        "wide_enum",
+        "array_args",
+        "bundle_args",
+        "scopes",
+    ] {
         sim_and_testbench_pass(&repo().join(format!("tests/fixtures/fn_values/{name}.mimz")));
     }
 }
