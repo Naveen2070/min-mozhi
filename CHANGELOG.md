@@ -34,6 +34,8 @@ refused.
   name with another signedness is refused (E0813).
 - May break: a `let` whose width changes with the loop variable is refused
   (E0813, BUG-186).
+- May break: a constant `let` that a branch or loop re-binds has a width and sign
+  of its own, so mixing it with other widths or `signed` is refused (BUG-187).
 
 ### Fixed
 
@@ -53,6 +55,8 @@ refused.
 - `mimz test` gives a `fn` result its declared width, and `encoding()` of a
   variant the enum's width (BUG-177, 182).
 - Smaller `fn` faults (BUG-183..185).
+- Re-bound constants, `let k = i`, tagged enums over 128 bits, and array and
+  bundle arguments of a `fn` (BUG-187..190).
 - The clock-crossing, combinational-loop and driver checks can no longer be
   bypassed through a bundle field, `const if`, `sync loop`, a synchronizer
   expression or non-default parameters (BUG-152..157).

@@ -1673,7 +1673,8 @@ because the `_` alternative provides no binding for `x`.
 
 - **v0.2.41 (2026-12-31):** `E0813` also refuses a `fn` `let` that re-binds an
   outer block's name with a different signedness (BUG-173), and one whose width
-  changes with the loop variable (BUG-186).
+  changes with the loop variable (BUG-186). A constant `let` that an `if` or
+  loop re-binds is a variable, with the width and sign of its value (BUG-187).
 - **v0.2.40 (2026-12-29):** a module's own registers use its first `reset`; a
   later `reset` that no instance uses is E0305. Section 6 rule 7: a `=` drive
   cannot use a runtime index (E0201).

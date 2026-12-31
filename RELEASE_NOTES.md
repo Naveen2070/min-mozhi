@@ -32,6 +32,8 @@ Each of these now fails `mimz check` because the hardware was wrong:
   from, the parameter. They were silently truncated.
 - Inside an `if` or loop, a `fn` `let` that re-binds an outer name with another
   signedness, or a `let` whose width follows the loop variable (`E0813`).
+- A constant `let` that a branch or loop re-binds, mixed with another width or a
+  `signed` value. Write its type: `let k = signed(extend(5, 8))`.
 
 ## Fixed
 
@@ -59,10 +61,6 @@ Each of these now fails `mimz check` because the hardware was wrong:
 
 - A `fn` cannot return a bundle (BUG-10).
 - A `fn` with no parameters gives Verilog that does not build (BUG-176).
-- A constant `let` re-bound in a branch can differ between `mimz test` and
-  hardware beside a `signed` value (BUG-187).
-- A bundle literal passed to a `fn` gives Verilog that does not build
-  (BUG-190).
 - `mem` lowers to an `initial` block: FPGA-only and not resettable (BUG-32).
   ASIC support is planned for 0.5.0.
 - Several hazards are not checked yet, such as a clock crossing through an

@@ -47,7 +47,7 @@ this page is the human ledger).
 | `tests/fmt.rs`                                      |        9 | workspace integration                                  |
 | `tests/grammar.rs`                                  |       16 | workspace integration                                  |
 | `tests/grammar_sync.rs`                             |        6 | workspace integration (spec staleness guard)           |
-| `tests/icarus.rs`                                   |       22 | differential (needs `iverilog`)                        |
+| `tests/icarus.rs`                                   |       23 | differential (needs `iverilog`)                        |
 | `tests/lsp.rs`                                      |        1 | workspace integration (smoke)                          |
 | `tests/morph.rs`                                    |       20 | workspace integration                                  |
 | `tests/packages.rs`                                 |        2 | workspace integration                                  |
@@ -103,7 +103,7 @@ flavors + **16** pure-Tamil twins.
 - [`lib-unit/lint.md`](lib-unit/lint.md) - Lint (5 tests)
 - [`lib-unit/explain.md`](lib-unit/explain.md) - Explain (3 tests)
 - [`lib-unit/translate.md`](lib-unit/translate.md) - Translate (10 tests)
-- [`lib-unit/build.md`](lib-unit/build.md) - Build: boards, pins, toolchain, flow (22 tests)
+- [`lib-unit/build.md`](lib-unit/build.md) - Build: boards, pins, toolchain, flow (23 tests)
 - [`lib-unit/config.md`](lib-unit/config.md) - Config (9 tests)
 - [`lib-unit/version.md`](lib-unit/version.md) - Version (3 tests)
 - [`lib-unit/morph.md`](lib-unit/morph.md) - Morph (14 tests)
@@ -111,7 +111,7 @@ flavors + **16** pure-Tamil twins.
 - [`lib-unit/stdlib.md`](lib-unit/stdlib.md) - Standard-library routing (5 tests)
 - [`lib-unit/hardware-emulation.md`](lib-unit/hardware-emulation.md) - Hardware-emulation peripherals (42 tests)
 - [`lib-unit/source-normalization.md`](lib-unit/source-normalization.md) - Source normalization (1 test)
-- [`lib-unit/ast-lowering.md`](lib-unit/ast-lowering.md) - AST lowering passes (22 tests)
+- [`lib-unit/ast-lowering.md`](lib-unit/ast-lowering.md) - AST lowering passes (23 tests)
 - [`lib-unit/checker-internals.md`](lib-unit/checker-internals.md) - Checker internals (consteval 6, drivers 2, names 3)
 - [`lib-unit/wide-integers.md`](lib-unit/wide-integers.md) - Wide integers and width rules (bits 17, wide 18, width_rules 19)
 
@@ -134,7 +134,7 @@ flavors + **16** pure-Tamil twins.
 - [`workspace-integration/fmt.md`](workspace-integration/fmt.md) - Fmt (9 tests)
 - [`workspace-integration/grammar.md`](workspace-integration/grammar.md) - Grammar engine (16 tests)
 - [`workspace-integration/grammar-sync.md`](workspace-integration/grammar-sync.md) - Grammar sync (6 tests)
-- [`workspace-integration/icarus.md`](workspace-integration/icarus.md) - Icarus differential (22 tests)
+- [`workspace-integration/icarus.md`](workspace-integration/icarus.md) - Icarus differential (23 tests)
 - [`workspace-integration/lsp.md`](workspace-integration/lsp.md) - LSP (1 test)
 - [`workspace-integration/morph.md`](workspace-integration/morph.md) - Morph (20 tests)
 - [`workspace-integration/packages.md`](workspace-integration/packages.md) - Packages (2 tests)
@@ -147,11 +147,11 @@ flavors + **16** pure-Tamil twins.
 
 ### Simulator Tests
 
-- [`simulator/combinational.md`](simulator/combinational.md) - Combinational evaluator (22 tests)
+- [`simulator/combinational.md`](simulator/combinational.md) - Combinational evaluator (23 tests)
 - [`simulator/value-model.md`](simulator/value-model.md) - Value model + fn-body interpreter (38 tests)
 - [`simulator/elaboration.md`](simulator/elaboration.md) - Elaboration (26 tests)
 - [`simulator/kernel.md`](simulator/kernel.md) - Kernel (30 tests)
-- [`simulator/run-vcd-trace.md`](simulator/run-vcd-trace.md) - Sim runner / VCD / console trace (22 tests)
+- [`simulator/run-vcd-trace.md`](simulator/run-vcd-trace.md) - Sim runner / VCD / console trace (23 tests)
 - [`simulator/playground-runner.md`](simulator/playground-runner.md) - Playground runner (14 tests)
 - [`simulator/test-harness.md`](simulator/test-harness.md) - Test harness (25 tests)
 - [`simulator/sim-integration.md`](simulator/sim-integration.md) - Sim integration (17 tests)
