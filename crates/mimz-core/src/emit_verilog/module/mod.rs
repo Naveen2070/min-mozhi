@@ -91,14 +91,7 @@ impl<'a> Emitter<'a> {
         self.pre_decl_hoisted_decls.clear();
         self.in_pre_decl_render = false;
         self.declared_signal_names.clear();
-        self.source_names.clear();
-        let bundles = self.project.bundles.keys().cloned().collect();
-        let names = &mut self.source_names;
-        crate::emit_verilog::translit::declared(&m.items, &bundles, &mut |n| {
-            names.insert(n.to_string());
-        });
-        names.extend(m.params.iter().map(|p| p.name.name.clone()));
-        self.fn_taken = self.taken_names(m);
+        self.name_sources(m);
         self.cur_module_enums = m
             .items
             .iter()
@@ -781,6 +774,19 @@ impl<'a> Emitter<'a> {
             }
         }
         out
+    }
+
+    /// Records the names `m` gives things, and from them the `fn` names that
+    /// would collide.
+    pub(super) fn name_sources(&mut self, m: &Module) {
+        self.source_names.clear();
+        let bundles = self.project.bundles.keys().cloned().collect();
+        let names = &mut self.source_names;
+        crate::emit_verilog::translit::declared(&m.items, &bundles, &mut |n| {
+            names.insert(n.to_string());
+        });
+        names.extend(m.params.iter().map(|p| p.name.name.clone()));
+        self.fn_taken = self.taken_names(m);
     }
 
     /// Every name `m` or a `fn` body gives something that a `fn` of the same

@@ -405,6 +405,7 @@ fn emit_lowered(
             .collect();
         em.cur_decls = std::rc::Rc::new(em.build_decls(&flat_dut_items));
         em.cur_file = dut_file;
+        em.name_sources(dut);
         em.funcs_used.clear();
         em.clog2_fn_used = false;
 
