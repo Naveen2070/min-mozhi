@@ -210,13 +210,13 @@ fn substitute(e: &Expr, params: &HashMap<&str, Expr>) -> Expr {
 
 /// A module's bundle-typed signals and the registers being split.
 #[derive(Default)]
-struct Signals {
-    bundles: HashMap<String, Vec<(Ident, Type)>>,
+pub(super) struct Signals {
+    pub(super) bundles: HashMap<String, Vec<(Ident, Type)>>,
     regs: HashMap<String, Vec<Ident>>,
 }
 
 impl Signals {
-    fn collect(&mut self, items: &[ModuleItem], files: &[File], fi: usize, regs: bool) {
+    pub(super) fn collect(&mut self, items: &[ModuleItem], files: &[File], fi: usize, regs: bool) {
         for item in items {
             match item {
                 ModuleItem::Port { name, ty, .. }

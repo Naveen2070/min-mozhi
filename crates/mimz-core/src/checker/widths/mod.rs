@@ -80,7 +80,7 @@ const MAX_REPEAT_CHECKS: i128 = 256;
 /// (cheap in every case but a genuinely wide compile-time constant, which
 /// is rare).
 #[derive(Clone)]
-enum Ty<'a> {
+pub(super) enum Ty<'a> {
     /// `bit` — identical to `bits[1]` everywhere ([`bits`] normalizes).
     Bit,
     /// `bits[N]`, N >= 2 after normalization.

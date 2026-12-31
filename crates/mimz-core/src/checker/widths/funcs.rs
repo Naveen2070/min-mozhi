@@ -70,6 +70,16 @@ impl<'a> Checker<'a> {
             cx.sigs.insert(param.name.name.clone(), ty);
         }
         let ret_ty = self.resolve_ty(&mut cx, &func.ret);
+        // The bundle types a literal `let` in this body can take.
+        let shapes: Vec<Ty<'a>> = std::iter::once(ret_ty.clone())
+            .chain(
+                func.params
+                    .iter()
+                    .filter_map(|p| cx.sigs.get(&p.name.name).cloned()),
+            )
+            .filter(|t| matches!(t, Ty::Bundle { .. }))
+            .collect();
+        self.fn_bundles = shapes;
         self.check_fn_stmt_widths(&mut cx, &func.stmts, ret_ty.clone(), &func.name.name, false);
         // The tail is the guaranteed fallthrough — always checked, exactly
         // like every `return` expression.
@@ -107,7 +117,13 @@ impl<'a> Checker<'a> {
         for (at, stmt) in stmts.iter().enumerate() {
             match stmt {
                 FnStmt::Let(local) => {
-                    let mut ty = self.infer_ty(cx, &local.value);
+                    let mut ty = match self.literal_let_ty(cx, &local.value) {
+                        Some(shape) => {
+                            self.check_bundle_value(cx, &local.value, shape.clone(), func_name);
+                            shape
+                        }
+                        None => self.infer_ty(cx, &local.value),
+                    };
                     // A constant that a branch or loop re-binds is a variable:
                     // one `reg`, so one width and sign, like any other value
                     // (BUG-187).
@@ -119,6 +135,24 @@ impl<'a> Checker<'a> {
                         } else {
                             bits(u128::from(v.width))
                         };
+                    }
+                    // A bundle `let` is one packed local, so re-binding keeps
+                    // its bundle type, as a scalar keeps its width.
+                    if let Some(prev) = cx.sigs.get(&local.name.name)
+                        && (matches!(prev, Ty::Bundle { .. }) || matches!(ty, Ty::Bundle { .. }))
+                        && !matches!(ty, Ty::Unknown)
+                        && show(prev) != show(&ty)
+                    {
+                        self.err(
+                            cx.file,
+                            local.span,
+                            "E0813",
+                            format!(
+                                "`{}` is re-bound here with a different type",
+                                local.name.name
+                            ),
+                            "give this binding a different name",
+                        );
                     }
                     // An array-typed `let` has no single register width — it
                     // lowers to N scalar `reg`s of the ELEMENT width. Record
@@ -389,22 +423,92 @@ impl<'a> Checker<'a> {
         ret_ty: Ty<'a>,
         func_name: &str,
     ) {
-        // `Ty::Bundle`'s own fields (`&'a str`/`Option<usize>`/`&'a
-        // [NamedArg]`) are all `Copy`, so matching them out of `ret_ty`
-        // here does not consume it — it's still available below for
-        // `check_return_ty` whether or not this arm matches.
-        if let Ty::Bundle {
-            name,
-            bfile_hint,
-            args,
-        } = ret_ty
-            && let ExprKind::BundleLit(inits) = &expr.kind
-        {
-            self.check_bundle_lit(cx, name, bfile_hint, args, inits, expr.span);
+        if matches!(ret_ty, Ty::Bundle { .. }) {
+            self.check_bundle_value(cx, expr, ret_ty, func_name);
             return;
         }
         let ty = self.infer_ty(cx, expr);
         self.check_return_ty(cx, expr.span, ty, ret_ty, func_name);
+    }
+
+    /// Check `expr` against the bundle type `want`, following `if` and `match`
+    /// down to each literal so its fields are checked (BUG-10).
+    fn check_bundle_value(
+        &mut self,
+        cx: &mut Wcx<'a>,
+        expr: &'a Expr,
+        want: Ty<'a>,
+        func_name: &str,
+    ) {
+        match &expr.kind {
+            ExprKind::BundleLit(inits) => {
+                if let Ty::Bundle {
+                    name,
+                    bfile_hint,
+                    args,
+                } = want
+                {
+                    self.check_bundle_lit(cx, name, bfile_hint, args, inits, expr.span);
+                }
+            }
+            ExprKind::IfExpr { cond, then, els } => {
+                self.check_cond(cx, cond);
+                self.check_bundle_value(cx, then, want.clone(), func_name);
+                self.check_bundle_value(cx, els, want, func_name);
+            }
+            ExprKind::Match { scrutinee, arms } => {
+                let on = self.infer_ty(cx, scrutinee);
+                for arm in arms {
+                    let injected = match &on {
+                        Ty::Enum(en) => self.inject_arm_bindings(cx, en, &arm.patterns),
+                        _ => Vec::new(),
+                    };
+                    self.check_bundle_value(cx, &arm.value, want.clone(), func_name);
+                    for (name, prev) in injected {
+                        match prev {
+                            Some(ty) => cx.sigs.insert(name, ty),
+                            None => cx.sigs.remove(&name),
+                        };
+                    }
+                }
+            }
+            _ => {
+                let ty = self.infer_ty(cx, expr);
+                self.check_return_ty(cx, expr.span, ty, want, func_name);
+            }
+        }
+    }
+
+    /// The bundle type a literal `let` value takes: the first of the return
+    /// type and the bundle parameters with exactly the literal's fields. `None`
+    /// when `value` holds no literal.
+    fn literal_let_ty(&mut self, cx: &mut Wcx<'a>, value: &'a Expr) -> Option<Ty<'a>> {
+        let inits = first_literal(value)?;
+        for shape in self.fn_bundles.clone() {
+            if let Ty::Bundle {
+                name,
+                bfile_hint,
+                args,
+            } = shape
+                && let Some(fields) =
+                    self.resolve_bundle_fields(cx, name, bfile_hint, args, value.span)
+                && fields.len() == inits.len()
+                && inits
+                    .iter()
+                    .all(|i| fields.iter().any(|(f, _)| *f == i.name.name))
+            {
+                return Some(shape);
+            }
+        }
+        self.err(
+            cx.file,
+            value.span,
+            "E0901",
+            "this bundle literal matches no bundle the function takes or returns",
+            "a `let` literal takes the bundle type of the result or of a parameter \
+             with the same fields; write all of them",
+        );
+        Some(Ty::Unknown)
     }
 
     /// Shared E0804 check: does `ty` (a `return` expression's or the tail's
@@ -561,5 +665,15 @@ fn stored_sign(ty: &Ty) -> Option<bool> {
     match ty {
         Ty::CtInt(v) => Some(v.signed),
         _ => is_signed(ty),
+    }
+}
+
+/// The fields of the first bundle literal `e` is, or chooses between.
+fn first_literal(e: &Expr) -> Option<&[crate::ast::FieldInit]> {
+    match &e.kind {
+        ExprKind::BundleLit(inits) => Some(inits),
+        ExprKind::IfExpr { then, els, .. } => first_literal(then).or_else(|| first_literal(els)),
+        ExprKind::Match { arms, .. } => arms.iter().find_map(|a| first_literal(&a.value)),
+        _ => None,
     }
 }

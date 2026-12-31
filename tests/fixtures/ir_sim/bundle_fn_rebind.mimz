@@ -1,0 +1,50 @@
+// BUG-10: re-binding a bundle `let` in a loop or an `if`, a shadowed name, and
+// a match binding with a parameter's name.
+bundle P { v: bit, d: bits[8] }
+bundle S { v: bit, d: signed[8] }
+fn use(p: P) -> bits[8] { p.d }
+fn some(a: bits[8], c: bit) -> bits[8]? { { valid: c, data: a } }
+fn mk(a: bits[8]) -> P { { v: 1, d: a } }
+fn step(p: P) -> P { { v: 1, d: p.d +% 1 } }
+fn neg(p: S) -> S { { v: (p.d < 0), d: p.d } }
+fn acc(p: P, b: bits[8]) -> P {
+  loop i: 0..3 { let p = step(p) }
+  if b == 9 { let p = step(p) }
+  p
+}
+fn keep(a: bits[8], b: bits[8]) -> P {
+  let t = mk(a)
+  let a = b
+  if a == 255 { return t }
+  { v: 1, d: use(t) +% (a -% a) }
+}
+module M {
+  in a: bits[8]
+  in b: bits[8]
+  out y: P
+  out k: P
+  out n: S
+  out m: P
+  out q: bits[8]
+  wire w: P = acc(mk(a), b)
+  y = w
+  k = keep(a, b)
+  n = neg({ v: 0, d: signed(a) })
+  m = if a == 5 { keep(b, a) } else { mk(a) }
+  q = (some(a, a == 5) ?? some(b, 1)) ?? 7
+}
+test "t" for M {
+  a = 5
+  b = 9
+  expect y_d == 9
+  expect k_d == 5
+  expect n_v == 0
+  expect unsigned(n_d) == 5
+  expect m_d == 9
+  expect q == 5
+  a = 200
+  expect y_d == 204
+  expect n_v == 1
+  expect m_d == 200
+  expect q == 9
+}

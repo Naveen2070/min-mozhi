@@ -1,39 +1,56 @@
-//! A `fn` that takes or returns a bundle, rewritten into `fn`s over plain
-//! values, so no backend needs to know about it (BUG-10).
+//! A `fn` that takes or returns a bundle, rewritten so no backend needs to
+//! know about it (BUG-10).
 //!
-//! `fn f(p: B) -> B` becomes one `fn __mimz_f_x(p_a, p_b)` per field `x` of
-//! the result, and a call `f(w)` becomes the bundle literal of those calls.
-//! A Verilog `function` returns one value, hence one per field.
+//! Such a `fn` passes the bundle as one packed value, the first field in the
+//! top bits: `fn f(p: B) -> B` becomes `fn f(p: bits[N]) -> bits[N]`. A `let`
+//! stays a `let`, so re-binding in a loop or an `if` behaves as for any value.
+//! Generated `fn`s pack the fields and read them back. Their names hold a `$`,
+//! which no user name can.
 
-use std::collections::HashMap;
+use std::cell::RefCell;
+use std::collections::{BTreeMap, HashMap, HashSet};
 
-use super::bundle_lower::{bundle_field_of, fields_of};
+use super::bundle_lower::{Signals, fields_of};
 use super::{
-    BinOp, Expr, ExprKind, FieldInit, File, FnParam, FnStmt, FuncDecl, Ident, ModuleItem, SeqStmt,
-    TopItem, Type,
+    Arm, BinOp, Builtin, Expr, ExprKind, FieldInit, File, FnParam, FnStmt, FuncDecl, Ident,
+    ModuleItem, Pattern, SeqStmt, TopItem, Type,
 };
+use crate::checker::consteval::{self, Env};
 use crate::span::Span;
 
-type Fields = Vec<(Ident, Type)>;
+/// One field of a packed bundle.
+#[derive(Clone, PartialEq, Eq)]
+struct Field {
+    name: String,
+    width: u32,
+    signed: bool,
+    bit: bool,
+}
+
+type Layout = Vec<Field>;
 
 /// The bundle-typed parts of one `fn`'s signature.
 struct Sig {
-    /// Per parameter: its fields, if it is a bundle.
-    params: Vec<Option<Fields>>,
-    /// The result's fields, if it is a bundle.
-    ret: Option<Fields>,
+    /// Per parameter: its layout, if it is a bundle.
+    params: Vec<Option<Layout>>,
+    /// The result's layout, if it is a bundle.
+    ret: Option<Layout>,
 }
 
-/// What a `fn` body name stands for, when it is not a plain value.
+/// What the names in the code being rewritten stand for.
 #[derive(Clone)]
 struct Scope<'a> {
     sigs: &'a HashMap<String, Sig>,
-    /// Bundle-typed parameters and `let`s, each as the value that replaces it.
-    names: HashMap<String, Expr>,
+    /// The generated `fn`s, by name.
+    helpers: &'a RefCell<BTreeMap<String, FuncDecl>>,
+    /// Bundle-typed parameters and `let`s of a `fn`, each a packed value.
+    packed: HashMap<String, Layout>,
+    /// Bundle-typed signals of a module, which every backend reads by field.
+    signals: HashSet<String>,
 }
 
-/// The files with every bundle-typed `fn` signature split, or `None` when
-/// there is none.
+/// The files with every bundle-typed `fn` rewritten, or `None` when there is
+/// none.
 pub fn lower_bundle_fns(files: &[File]) -> Option<Vec<File>> {
     let mut sigs = HashMap::new();
     for (fi, file) in files.iter().enumerate() {
@@ -42,9 +59,9 @@ pub fn lower_bundle_fns(files: &[File]) -> Option<Vec<File>> {
             let params: Vec<_> = f
                 .params
                 .iter()
-                .map(|p| fields_of(&p.ty, files, fi))
+                .map(|p| layout_of(&p.ty, files, fi))
                 .collect();
-            let ret = fields_of(&f.ret, files, fi);
+            let ret = layout_of(&f.ret, files, fi);
             if ret.is_some() || params.iter().any(Option::is_some) {
                 sigs.insert(f.name.name.clone(), Sig { params, ret });
             }
@@ -53,271 +70,599 @@ pub fn lower_bundle_fns(files: &[File]) -> Option<Vec<File>> {
     if sigs.is_empty() {
         return None;
     }
-    let scope = Scope {
-        sigs: &sigs,
-        names: HashMap::new(),
-    };
+    let helpers = RefCell::new(BTreeMap::new());
     let mut out = files.to_vec();
-    for file in &mut out {
-        let mut items = Vec::new();
-        for mut item in std::mem::take(&mut file.items) {
-            match &mut item {
-                TopItem::Func(f) => {
-                    items.extend(split_fn(f, &scope).into_iter().map(TopItem::Func));
-                    continue;
+    for (fi, file) in out.iter_mut().enumerate() {
+        for item in &mut file.items {
+            let mut scope = Scope {
+                sigs: &sigs,
+                helpers: &helpers,
+                packed: HashMap::new(),
+                signals: HashSet::new(),
+            };
+            match item {
+                TopItem::Func(f) => rewrite_fn(f, scope),
+                TopItem::Module(m) => {
+                    let mut signals = Signals::default();
+                    signals.collect(&m.items, files, fi, false);
+                    scope.signals = signals.bundles.into_keys().collect();
+                    rewrite_items(&mut m.items, &scope);
                 }
-                TopItem::Module(m) => rewrite_items(&mut m.items, &scope),
                 _ => {}
             }
-            items.push(item);
         }
-        file.items = items;
     }
+    let helpers = helpers.into_inner().into_values().map(TopItem::Func);
+    out.first_mut()?.items.extend(helpers);
     Some(out)
 }
 
-fn part_fn(name: &str, field: &str) -> String {
-    format!("__mimz_{name}_{field}")
+/// The layout of a bundle type whose field widths are all constants; `None`
+/// for anything else, which the backends handle or refuse as before.
+fn layout_of(ty: &Type, files: &[File], fi: usize) -> Option<Layout> {
+    let env = file_consts(files, fi);
+    fields_of(ty, files, fi)?
+        .into_iter()
+        .map(|(name, ty)| {
+            let (width, signed, bit) = match &ty {
+                Type::Bit => (1, false, true),
+                Type::Bits(e) | Type::Signed(e) => {
+                    let w = consteval::eval(e, &env).ok()?.to_i128_saturating();
+                    (
+                        u32::try_from(w).ok().filter(|w| *w > 0)?,
+                        matches!(ty, Type::Signed(_)),
+                        false,
+                    )
+                }
+                _ => return None,
+            };
+            Some(Field {
+                name: name.name,
+                width,
+                signed,
+                bit,
+            })
+        })
+        .collect()
 }
 
-fn ident(name: String, span: Span) -> Expr {
-    Expr {
-        kind: ExprKind::Ident(name),
+/// Every file's constants, the ones of file `fi` winning.
+fn file_consts(files: &[File], fi: usize) -> Env {
+    let mut env = Env::new();
+    let others = files.iter().enumerate().filter(|(i, _)| *i != fi);
+    for (_, file) in others.chain(files.iter().enumerate().skip(fi).take(1)) {
+        for item in &file.items {
+            if let TopItem::Const(c) = item
+                && let Ok(v) = consteval::eval(&c.value, &env)
+            {
+                env.insert(c.name.name.clone(), v);
+            }
+        }
+    }
+    env
+}
+
+fn total(layout: &Layout) -> u32 {
+    layout.iter().map(|f| f.width).sum()
+}
+
+fn expr(kind: ExprKind, span: Span) -> Expr {
+    Expr { kind, span }
+}
+
+fn ident(name: &str, span: Span) -> Expr {
+    expr(ExprKind::Ident(name.to_string()), span)
+}
+
+fn int(v: u32, span: Span) -> Expr {
+    let value = crate::bits::Bits::from(u128::from(v));
+    expr(
+        ExprKind::Int {
+            raw: v.to_string(),
+            value,
+        },
         span,
+    )
+}
+
+fn builtin(func: Builtin, arg: Expr, span: Span) -> Expr {
+    let args = vec![arg];
+    expr(ExprKind::Call { func, args }, span)
+}
+
+fn call(name: String, args: Vec<Expr>, span: Span) -> Expr {
+    let name = Ident { name, span };
+    expr(ExprKind::FnCall { name, args }, span)
+}
+
+fn bits_ty(width: u32, signed: bool, span: Span) -> Type {
+    let w = Box::new(int(width, span));
+    if signed {
+        Type::Signed(w)
+    } else {
+        Type::Bits(w)
     }
 }
 
-fn literal(fields: &Fields, span: Span, value: impl Fn(&Ident) -> Expr) -> Expr {
-    let inits = fields
+fn field_ty(f: &Field, span: Span) -> Type {
+    if f.bit {
+        Type::Bit
+    } else {
+        bits_ty(f.width, f.signed, span)
+    }
+}
+
+fn key(layout: &Layout) -> String {
+    layout
         .iter()
-        .map(|(f, _)| FieldInit {
-            name: f.clone(),
-            value: value(f),
+        .map(|f| {
+            let kind = match (f.bit, f.signed) {
+                (true, _) => "b",
+                (_, true) => "s",
+                _ => "",
+            };
+            format!("${}${}{kind}", f.name, f.width)
+        })
+        .collect()
+}
+
+fn helper(scope: &Scope, name: &str, params: Vec<(String, Type)>, ret: Type, tail: Expr) {
+    let span = tail.span;
+    scope
+        .helpers
+        .borrow_mut()
+        .entry(name.to_string())
+        .or_insert_with(|| FuncDecl {
+            name: Ident {
+                name: name.to_string(),
+                span,
+            },
+            params: params
+                .into_iter()
+                .map(|(name, ty)| FnParam {
+                    name: Ident { name, span },
+                    ty,
+                    span,
+                })
+                .collect(),
+            ret,
+            stmts: Vec::new(),
+            tail,
             span,
+        });
+}
+
+/// The packed value made of `values`, one per field of `layout`.
+fn pack(layout: &Layout, values: Vec<Expr>, scope: &Scope, span: Span) -> Expr {
+    let name = format!("__mimz_pack{}", key(layout));
+    let params = layout
+        .iter()
+        .map(|f| (f.name.clone(), field_ty(f, span)))
+        .collect();
+    let parts: Vec<Expr> = layout
+        .iter()
+        .map(|f| {
+            let part = ident(&f.name, span);
+            if f.signed {
+                builtin(Builtin::UnsignedCast, part, span)
+            } else {
+                part
+            }
         })
         .collect();
-    Expr {
-        kind: ExprKind::BundleLit(inits),
-        span,
-    }
+    let tail = match <[Expr; 1]>::try_from(parts) {
+        Ok([one]) => one,
+        Err(parts) => expr(ExprKind::Concat(parts), span),
+    };
+    helper(
+        scope,
+        &name,
+        params,
+        bits_ty(total(layout), false, span),
+        tail,
+    );
+    call(name, values, span)
 }
 
-/// Whether `e` is, or chooses between, bundle literals.
-fn is_bundle(e: &Expr) -> bool {
+/// Field `field` of the packed value `value`.
+fn read(layout: &Layout, field: &str, value: Expr, scope: &Scope, span: Span) -> Option<Expr> {
+    let i = layout.iter().position(|f| f.name == field)?;
+    let f = &layout[i];
+    let low: u32 = layout[i + 1..].iter().map(|f| f.width).sum();
+    let name = format!("__mimz_get{}$${field}", key(layout));
+    let whole = ident("x", span);
+    let part = if layout.len() == 1 {
+        whole
+    } else if f.bit {
+        expr(
+            ExprKind::Index {
+                base: Box::new(whole),
+                index: Box::new(int(low, span)),
+            },
+            span,
+        )
+    } else {
+        expr(
+            ExprKind::Slice {
+                base: Box::new(whole),
+                hi: Box::new(int(low + f.width - 1, span)),
+                lo: Box::new(int(low, span)),
+            },
+            span,
+        )
+    };
+    let tail = if f.signed {
+        builtin(Builtin::SignedCast, part, span)
+    } else {
+        part
+    };
+    let params = vec![("x".to_string(), bits_ty(total(layout), false, span))];
+    helper(scope, &name, params, field_ty(f, span), tail);
+    Some(call(name, vec![value], span))
+}
+
+/// Whether `e` is made of something only this rewrite knows how to read: a
+/// literal, a bundle-returning call or a packed name.
+fn needs_me(e: &Expr, scope: &Scope) -> bool {
     match &e.kind {
         ExprKind::BundleLit(_) => true,
-        ExprKind::IfExpr { then, els, .. } => is_bundle(then) || is_bundle(els),
-        ExprKind::Match { arms, .. } => arms.iter().any(|a| is_bundle(&a.value)),
+        ExprKind::Ident(n) => scope.packed.contains_key(n),
+        ExprKind::FnCall { name, .. } => {
+            scope.sigs.get(&name.name).is_some_and(|s| s.ret.is_some())
+        }
+        ExprKind::IfExpr { then, els, .. } => needs_me(then, scope) || needs_me(els, scope),
+        ExprKind::Match { arms, .. } => arms.iter().any(|a| needs_me(&a.value, scope)),
         ExprKind::Binary {
             op: BinOp::Coalesce,
             lhs,
             rhs,
-        } => is_bundle(lhs) && is_bundle(rhs),
+        } => needs_me(lhs, scope) || needs_me(rhs, scope),
         _ => false,
     }
 }
 
-fn split_fn(f: &FuncDecl, outer: &Scope) -> Vec<FuncDecl> {
-    let mut scope = outer.clone();
-    let mut params = Vec::new();
-    let sig = outer.sigs.get(&f.name.name);
-    for (i, p) in f.params.iter().enumerate() {
-        match sig.and_then(|s| s.params[i].as_ref()) {
-            Some(fields) => {
-                let part = |field: &Ident| format!("{}_{}", p.name.name, field.name);
-                for (field, ty) in fields {
-                    params.push(FnParam {
-                        name: Ident {
-                            name: part(field),
-                            span: p.span,
-                        },
-                        ty: ty.clone(),
-                        span: p.span,
-                    });
-                }
-                let value = literal(fields, p.span, |field| ident(part(field), p.span));
-                scope.names.insert(p.name.name.clone(), value);
+fn is_bundle(e: &Expr, scope: &Scope) -> bool {
+    match &e.kind {
+        ExprKind::Ident(n) => scope.packed.contains_key(n) || scope.signals.contains(n),
+        ExprKind::IfExpr { then, els, .. } => is_bundle(then, scope) || is_bundle(els, scope),
+        ExprKind::Match { arms, .. } => arms.iter().any(|a| is_bundle(&a.value, scope)),
+        ExprKind::Binary {
+            op: BinOp::Coalesce,
+            lhs,
+            rhs,
+        } => is_bundle(lhs, scope) && is_bundle(rhs, scope),
+        _ => needs_me(e, scope),
+    }
+}
+
+/// `scope` without the names a `match` arm's patterns bind.
+fn arm_scope<'a>(patterns: &[Pattern], scope: &Scope<'a>) -> Scope<'a> {
+    let mut inner = scope.clone();
+    for p in patterns {
+        if let Pattern::Variant { bindings, .. } = p {
+            for b in bindings {
+                inner.packed.remove(&b.name);
+                inner.signals.remove(&b.name);
             }
-            None => params.push(p.clone()),
         }
     }
-    let mut stmts = f.stmts.clone();
-    let mut tail = f.tail.clone();
-    rewrite_fn_stmts(&mut stmts, &mut scope);
-    rewrite(&mut tail, &scope);
-    let Some(ret) = sig.and_then(|s| s.ret.as_ref()) else {
-        return vec![FuncDecl {
-            params,
-            stmts,
-            tail,
-            ..f.clone()
-        }];
+    inner
+}
+
+/// Field `field` of the bundle value `e`, as a plain value.
+fn field_of(e: &Expr, field: &str, scope: &Scope) -> Expr {
+    let span = e.span;
+    let access = |base: Expr| {
+        let field = Ident {
+            name: field.to_string(),
+            span,
+        };
+        let base = Box::new(base);
+        expr(ExprKind::Field { base, field }, span)
     };
-    ret.iter()
-        .map(|(field, ty)| {
-            let mut stmts = stmts.clone();
-            return_field(&mut stmts, &field.name);
-            FuncDecl {
-                name: Ident {
-                    name: part_fn(&f.name.name, &field.name),
-                    span: f.name.span,
-                },
-                params: params.clone(),
-                ret: ty.clone(),
-                stmts,
-                tail: bundle_field_of(&tail, &field.name, tail.span),
-                span: f.span,
+    let choose = |cond: Expr, then: Expr, els: Expr| {
+        let (cond, then, els) = (Box::new(cond), Box::new(then), Box::new(els));
+        expr(ExprKind::IfExpr { cond, then, els }, span)
+    };
+    let plain = |e: &Expr| {
+        let mut e = e.clone();
+        scalar(&mut e, scope);
+        e
+    };
+    match &e.kind {
+        ExprKind::Ident(n) => scope
+            .packed
+            .get(n)
+            .and_then(|layout| read(layout, field, e.clone(), scope, span))
+            .unwrap_or_else(|| access(e.clone())),
+        ExprKind::FnCall { name, .. } => {
+            let ret = scope.sigs.get(&name.name).and_then(|s| s.ret.as_ref());
+            ret.and_then(|layout| read(layout, field, packed(e, layout, scope), scope, span))
+                .unwrap_or_else(|| access(plain(e)))
+        }
+        ExprKind::BundleLit(inits) => inits
+            .iter()
+            .find(|i| i.name.name == field)
+            .map(|i| plain(&i.value))
+            .unwrap_or_else(|| access(e.clone())),
+        ExprKind::IfExpr { cond, then, els } => choose(
+            plain(cond),
+            field_of(then, field, scope),
+            field_of(els, field, scope),
+        ),
+        ExprKind::Match { scrutinee, arms } => {
+            let arms = arms
+                .iter()
+                .map(|a| Arm {
+                    patterns: a.patterns.clone(),
+                    value: field_of(&a.value, field, &arm_scope(&a.patterns, scope)),
+                })
+                .collect();
+            let scrutinee = Box::new(plain(scrutinee));
+            expr(ExprKind::Match { scrutinee, arms }, span)
+        }
+        // `a ?? b` between bundles is `a` if it is valid, else `b`.
+        ExprKind::Binary {
+            op: BinOp::Coalesce,
+            lhs,
+            rhs,
+        } => choose(
+            field_of(lhs, "valid", scope),
+            field_of(lhs, field, scope),
+            field_of(rhs, field, scope),
+        ),
+        _ => access(plain(e)),
+    }
+}
+
+/// The bundle value `e`, packed as `want`.
+fn packed(e: &Expr, want: &Layout, scope: &Scope) -> Expr {
+    let span = e.span;
+    let unpacked = || {
+        let values = want.iter().map(|f| field_of(e, &f.name, scope)).collect();
+        pack(want, values, scope, span)
+    };
+    match &e.kind {
+        ExprKind::Ident(n) if scope.packed.get(n) == Some(want) => e.clone(),
+        ExprKind::FnCall { name, args } => match scope.sigs.get(&name.name) {
+            Some(sig) if sig.ret.as_ref() == Some(want) => {
+                call(name.name.clone(), arguments(sig, args, scope), span)
+            }
+            _ => unpacked(),
+        },
+        ExprKind::IfExpr { cond, then, els } => {
+            let mut cond = cond.clone();
+            scalar(&mut cond, scope);
+            let then = Box::new(packed(then, want, scope));
+            let els = Box::new(packed(els, want, scope));
+            expr(ExprKind::IfExpr { cond, then, els }, span)
+        }
+        ExprKind::Match { scrutinee, arms } => {
+            let mut scrutinee = scrutinee.clone();
+            scalar(&mut scrutinee, scope);
+            let arms = arms
+                .iter()
+                .map(|a| Arm {
+                    patterns: a.patterns.clone(),
+                    value: packed(&a.value, want, &arm_scope(&a.patterns, scope)),
+                })
+                .collect();
+            expr(ExprKind::Match { scrutinee, arms }, span)
+        }
+        _ => unpacked(),
+    }
+}
+
+fn arguments(sig: &Sig, args: &[Expr], scope: &Scope) -> Vec<Expr> {
+    args.iter()
+        .zip(&sig.params)
+        .map(|(arg, layout)| match layout {
+            Some(layout) => packed(arg, layout, scope),
+            None => {
+                let mut arg = arg.clone();
+                scalar(&mut arg, scope);
+                arg
             }
         })
         .collect()
 }
 
-fn return_field(stmts: &mut [FnStmt], field: &str) {
-    for stmt in stmts {
-        match stmt {
-            FnStmt::Return(e) => *e = bundle_field_of(e, field, e.span),
-            FnStmt::If { then, els, .. } => {
-                return_field(then, field);
-                if let Some(els) = els {
-                    return_field(els, field);
-                }
-            }
-            FnStmt::Loop { body, .. } | FnStmt::ForEach { body, .. } => return_field(body, field),
-            FnStmt::Let(_) | FnStmt::Error(_) => {}
-        }
-    }
+/// A bundle value where a bundle is wanted by field: a literal of its fields.
+fn literal(layout: &Layout, e: &Expr, scope: &Scope) -> Expr {
+    let inits = layout
+        .iter()
+        .map(|f| FieldInit {
+            name: Ident {
+                name: f.name.clone(),
+                span: e.span,
+            },
+            value: field_of(e, &f.name, scope),
+            span: e.span,
+        })
+        .collect();
+    expr(ExprKind::BundleLit(inits), e.span)
 }
 
-/// Rewrites a statement list, dropping each bundle `let`: its uses take the
-/// value instead, since a Verilog local holds one value.
-fn rewrite_fn_stmts(stmts: &mut Vec<FnStmt>, scope: &mut Scope) {
-    stmts.retain_mut(|stmt| {
-        match stmt {
-            FnStmt::Let(local) => {
-                rewrite(&mut local.value, scope);
-                if is_bundle(&local.value) {
-                    scope
-                        .names
-                        .insert(local.name.name.clone(), local.value.clone());
-                    return false;
-                }
-                scope.names.remove(&local.name.name);
-            }
-            FnStmt::If { cond, then, els } => {
-                rewrite(cond, scope);
-                rewrite_fn_stmts(then, &mut scope.clone());
-                if let Some(els) = els {
-                    rewrite_fn_stmts(els, &mut scope.clone());
-                }
-            }
-            FnStmt::Return(e) => rewrite(e, scope),
-            FnStmt::Loop { body, .. } | FnStmt::ForEach { body, .. } => {
-                rewrite_fn_stmts(body, &mut scope.clone());
-            }
-            FnStmt::Error(_) => {}
-        }
-        true
-    });
-}
-
-fn rewrite(e: &mut Expr, scope: &Scope) {
+/// Rewrites an expression in place.
+fn scalar(e: &mut Expr, scope: &Scope) {
     let span = e.span;
     match &mut e.kind {
-        ExprKind::Ident(name) => {
-            if let Some(value) = scope.names.get(name) {
-                *e = value.clone();
+        ExprKind::Field { base, field } if needs_me(base, scope) => {
+            *e = field_of(base, &field.name, scope);
+        }
+        ExprKind::FnCall { name, args } => match scope.sigs.get(&name.name) {
+            Some(Sig { ret: Some(ret), .. }) => {
+                let ret = ret.clone();
+                *e = literal(&ret, e, scope);
             }
-            return;
-        }
-        ExprKind::Int { .. } | ExprKind::Bool(_) => {}
-        ExprKind::Field { base, .. } | ExprKind::Unary { expr: base, .. } => rewrite(base, scope),
-        ExprKind::Binary { lhs, rhs, .. } => {
-            rewrite(lhs, scope);
-            rewrite(rhs, scope);
-        }
-        ExprKind::IfExpr { cond, then, els } => {
-            rewrite(cond, scope);
-            rewrite(then, scope);
-            rewrite(els, scope);
-        }
-        ExprKind::Match { scrutinee, arms } => {
-            rewrite(scrutinee, scope);
-            for arm in arms {
-                rewrite(&mut arm.value, scope);
-            }
-        }
-        ExprKind::Concat(parts) | ExprKind::ArrayLit(parts) => {
-            parts.iter_mut().for_each(|p| rewrite(p, scope));
-        }
-        ExprKind::Replicate { count, parts } => {
-            rewrite(count, scope);
-            parts.iter_mut().for_each(|p| rewrite(p, scope));
-        }
-        ExprKind::Index { base, index } => {
-            rewrite(base, scope);
-            rewrite(index, scope);
-        }
-        ExprKind::Slice { base, hi, lo } => {
-            rewrite(base, scope);
-            rewrite(hi, scope);
-            rewrite(lo, scope);
-        }
-        ExprKind::Call { args, .. }
-        | ExprKind::FnCall { args, .. }
-        | ExprKind::EnumConstruct { args, .. } => args.iter_mut().for_each(|a| rewrite(a, scope)),
-        ExprKind::BundleLit(inits) => inits.iter_mut().for_each(|i| rewrite(&mut i.value, scope)),
-    }
-    match &e.kind {
-        ExprKind::Field { base, field } if is_bundle(base) => {
-            *e = bundle_field_of(base, &field.name, span);
-        }
-        // `b ?? fallback`, where `b` was a bundle name: read its fields.
+            Some(sig) => *args = arguments(sig, args, scope),
+            None => args.iter_mut().for_each(|a| scalar(a, scope)),
+        },
         ExprKind::Binary {
             op: BinOp::Coalesce,
             lhs,
             rhs,
-        } if is_bundle(lhs) && !is_bundle(rhs) => {
-            *e = Expr {
-                kind: ExprKind::IfExpr {
-                    cond: Box::new(bundle_field_of(lhs, "valid", span)),
-                    then: Box::new(bundle_field_of(lhs, "data", span)),
-                    els: rhs.clone(),
-                },
-                span,
-            };
+        } if needs_me(lhs, scope) || needs_me(rhs, scope) => {
+            if !is_bundle(lhs, scope) {
+                scalar(lhs, scope);
+                scalar(rhs, scope);
+            } else if is_bundle(rhs, scope) {
+                // Both bundles: one literal, so no backend sees the `??`.
+                if let Some(layout) = layout_in(e, scope) {
+                    *e = literal(&layout, e, scope);
+                }
+            } else {
+                let cond = Box::new(field_of(lhs, "valid", scope));
+                let then = Box::new(field_of(lhs, "data", scope));
+                let mut els = rhs.clone();
+                scalar(&mut els, scope);
+                *e = expr(ExprKind::IfExpr { cond, then, els }, span);
+            }
         }
-        ExprKind::FnCall { name, args } => {
-            let Some(sig) = scope.sigs.get(&name.name) else {
-                return;
-            };
-            let mut flat = Vec::new();
-            for (arg, fields) in args.iter().zip(&sig.params) {
-                match fields {
-                    Some(fields) => flat.extend(
-                        fields
-                            .iter()
-                            .map(|(f, _)| bundle_field_of(arg, &f.name, arg.span)),
-                    ),
-                    None => flat.push(arg.clone()),
+        ExprKind::Int { .. } | ExprKind::Bool(_) | ExprKind::Ident(_) => {}
+        ExprKind::Field { base, .. } | ExprKind::Unary { expr: base, .. } => scalar(base, scope),
+        ExprKind::Binary { lhs, rhs, .. } => {
+            scalar(lhs, scope);
+            scalar(rhs, scope);
+        }
+        ExprKind::IfExpr { cond, then, els } => {
+            scalar(cond, scope);
+            scalar(then, scope);
+            scalar(els, scope);
+        }
+        ExprKind::Match { scrutinee, arms } => {
+            scalar(scrutinee, scope);
+            for arm in arms {
+                scalar(&mut arm.value, &arm_scope(&arm.patterns, scope));
+            }
+        }
+        ExprKind::Concat(parts) | ExprKind::ArrayLit(parts) => {
+            parts.iter_mut().for_each(|p| scalar(p, scope));
+        }
+        ExprKind::Replicate { count, parts } => {
+            scalar(count, scope);
+            parts.iter_mut().for_each(|p| scalar(p, scope));
+        }
+        ExprKind::Index { base, index } => {
+            scalar(base, scope);
+            scalar(index, scope);
+        }
+        ExprKind::Slice { base, hi, lo } => {
+            scalar(base, scope);
+            scalar(hi, scope);
+            scalar(lo, scope);
+        }
+        ExprKind::Call { args, .. } | ExprKind::EnumConstruct { args, .. } => {
+            args.iter_mut().for_each(|a| scalar(a, scope));
+        }
+        ExprKind::BundleLit(inits) => inits.iter_mut().for_each(|i| scalar(&mut i.value, scope)),
+    }
+}
+
+/// The layout of the bundle value `e`, when a `fn` signature or a packed name
+/// gives one.
+fn layout_in(e: &Expr, scope: &Scope) -> Option<Layout> {
+    match &e.kind {
+        ExprKind::Ident(n) => scope.packed.get(n).cloned(),
+        ExprKind::FnCall { name, .. } => scope.sigs.get(&name.name)?.ret.clone(),
+        ExprKind::IfExpr { then, els, .. } => {
+            layout_in(then, scope).or_else(|| layout_in(els, scope))
+        }
+        ExprKind::Match { arms, .. } => arms.iter().find_map(|a| layout_in(&a.value, scope)),
+        ExprKind::Binary {
+            op: BinOp::Coalesce,
+            lhs,
+            rhs,
+        } => layout_in(lhs, scope).or_else(|| layout_in(rhs, scope)),
+        _ => None,
+    }
+}
+
+/// The layout of a bundle `let`: its value's own, else (a literal) the first of
+/// the result and the parameters with the same fields, as the checker chose.
+fn let_layout(value: &Expr, shapes: &[Layout], scope: &Scope) -> Option<Layout> {
+    if let Some(layout) = layout_in(value, scope) {
+        return Some(layout);
+    }
+    let inits = first_literal(value)?;
+    shapes
+        .iter()
+        .find(|s| {
+            s.len() == inits.len()
+                && inits
+                    .iter()
+                    .all(|i| s.iter().any(|f| f.name == i.name.name))
+        })
+        .cloned()
+}
+
+fn first_literal(e: &Expr) -> Option<&[FieldInit]> {
+    match &e.kind {
+        ExprKind::BundleLit(inits) => Some(inits),
+        ExprKind::IfExpr { then, els, .. } => first_literal(then).or_else(|| first_literal(els)),
+        ExprKind::Match { arms, .. } => arms.iter().find_map(|a| first_literal(&a.value)),
+        _ => None,
+    }
+}
+
+fn rewrite_fn(f: &mut FuncDecl, mut scope: Scope) {
+    let sig = scope.sigs.get(&f.name.name);
+    let ret = sig.and_then(|s| s.ret.as_ref());
+    let mut shapes: Vec<Layout> = ret.into_iter().cloned().collect();
+    if let Some(sig) = sig {
+        for (p, layout) in f.params.iter_mut().zip(&sig.params) {
+            if let Some(layout) = layout {
+                p.ty = bits_ty(total(layout), false, p.span);
+                shapes.push(layout.clone());
+                scope.packed.insert(p.name.name.clone(), layout.clone());
+            }
+        }
+    }
+    rewrite_stmts(&mut f.stmts, &mut scope, &shapes, ret);
+    result(&mut f.tail, &scope, ret);
+    if let Some(ret) = ret {
+        f.ret = bits_ty(total(ret), false, f.name.span);
+    }
+}
+
+/// A `return` value or the tail.
+fn result(e: &mut Expr, scope: &Scope, ret: Option<&Layout>) {
+    match ret {
+        Some(layout) => *e = packed(e, layout, scope),
+        None => scalar(e, scope),
+    }
+}
+
+fn rewrite_stmts(stmts: &mut [FnStmt], scope: &mut Scope, shapes: &[Layout], ret: Option<&Layout>) {
+    for stmt in stmts {
+        match stmt {
+            FnStmt::Let(local) => {
+                if is_bundle(&local.value, scope)
+                    && let Some(layout) = let_layout(&local.value, shapes, scope)
+                {
+                    local.value = packed(&local.value, &layout, scope);
+                    local.inferred_width.set(Some(total(&layout)));
+                    scope.packed.insert(local.name.name.clone(), layout);
+                } else {
+                    scalar(&mut local.value, scope);
+                    scope.packed.remove(&local.name.name);
                 }
             }
-            let call = |name: Ident| Expr {
-                kind: ExprKind::FnCall {
-                    name,
-                    args: flat.clone(),
-                },
-                span,
-            };
-            *e = match &sig.ret {
-                Some(ret) => literal(ret, span, |field| {
-                    let mut part = name.clone();
-                    part.name = part_fn(&name.name, &field.name);
-                    call(part)
-                }),
-                None => call(name.clone()),
-            };
+            FnStmt::If { cond, then, els } => {
+                scalar(cond, scope);
+                rewrite_stmts(then, &mut scope.clone(), shapes, ret);
+                if let Some(els) = els {
+                    rewrite_stmts(els, &mut scope.clone(), shapes, ret);
+                }
+            }
+            FnStmt::Return(e) => result(e, scope, ret),
+            FnStmt::Loop { var, body, .. } | FnStmt::ForEach { var, body, .. } => {
+                let mut inner = scope.clone();
+                inner.packed.remove(&var.name);
+                rewrite_stmts(body, &mut inner, shapes, ret);
+            }
+            FnStmt::Error(_) => {}
         }
-        _ => {}
     }
 }
 
@@ -326,24 +671,24 @@ fn rewrite_seq(body: &mut [SeqStmt], scope: &Scope) {
         match stmt {
             SeqStmt::Assign { lhs, rhs } => {
                 if let Some((i, hi)) = &mut lhs.index {
-                    rewrite(i, scope);
+                    scalar(i, scope);
                     if let Some(hi) = hi {
-                        rewrite(hi, scope);
+                        scalar(hi, scope);
                     }
                 }
-                rewrite(rhs, scope);
+                scalar(rhs, scope);
             }
             SeqStmt::If { cond, then, els } => {
-                rewrite(cond, scope);
+                scalar(cond, scope);
                 rewrite_seq(then, scope);
                 if let Some(els) = els {
                     rewrite_seq(els, scope);
                 }
             }
-            SeqStmt::Default { val, .. } => rewrite(val, scope),
+            SeqStmt::Default { val, .. } => scalar(val, scope),
             SeqStmt::Loop { body, .. } | SeqStmt::ForEach { body, .. } => rewrite_seq(body, scope),
-            SeqStmt::Assert(a) => rewrite(&mut a.cond, scope),
-            SeqStmt::Cover(c) => rewrite(&mut c.cond, scope),
+            SeqStmt::Assert(a) => scalar(&mut a.cond, scope),
+            SeqStmt::Cover(c) => scalar(&mut c.cond, scope),
             SeqStmt::Error(_) => {}
         }
     }
@@ -352,18 +697,18 @@ fn rewrite_seq(body: &mut [SeqStmt], scope: &Scope) {
 fn rewrite_items(items: &mut [ModuleItem], scope: &Scope) {
     for item in items {
         match item {
-            ModuleItem::Wire { init, .. } => rewrite(init, scope),
-            ModuleItem::Reg { reset, .. } => rewrite(reset, scope),
+            ModuleItem::Wire { init, .. } => scalar(init, scope),
+            ModuleItem::Reg { reset, .. } => scalar(reset, scope),
             ModuleItem::Drive { lhs, rhs } => {
                 if let Some((i, _)) = &mut lhs.index {
-                    rewrite(i, scope);
+                    scalar(i, scope);
                 }
-                rewrite(rhs, scope);
+                scalar(rhs, scope);
             }
             ModuleItem::Inst(inst) => inst
                 .conns
                 .iter_mut()
-                .for_each(|c| rewrite(&mut c.signal, scope)),
+                .for_each(|c| scalar(&mut c.signal, scope)),
             ModuleItem::On(on) => rewrite_seq(&mut on.body, scope),
             ModuleItem::Repeat(r) => rewrite_items(&mut r.items, scope),
             ModuleItem::ForEach(f) => rewrite_items(&mut f.items, scope),
@@ -374,9 +719,9 @@ fn rewrite_items(items: &mut [ModuleItem], scope: &Scope) {
                     rewrite_items(els, scope);
                 }
             }
-            ModuleItem::BundleDestructure { expr, .. } => rewrite(expr, scope),
-            ModuleItem::Assert(a) => rewrite(&mut a.cond, scope),
-            ModuleItem::Cover(c) => rewrite(&mut c.cond, scope),
+            ModuleItem::BundleDestructure { expr, .. } => scalar(expr, scope),
+            ModuleItem::Assert(a) => scalar(&mut a.cond, scope),
+            ModuleItem::Cover(c) => scalar(&mut c.cond, scope),
             _ => {}
         }
     }

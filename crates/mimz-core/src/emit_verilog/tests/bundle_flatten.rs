@@ -107,7 +107,7 @@ fn bundle_typed_port_flattens_at_instantiation() {
 }
 
 #[test]
-fn bundle_typed_fn_param_flattens_to_per_field_inputs() {
+fn a_bundle_typed_fn_param_is_passed_as_one_packed_value() {
     // BUG-10 (docs/audit/bugs.md): a bundle-typed `fn` parameter used to
     // hit `width()`'s `Type::Named` arm (hard error, bare form) or
     // `Type::Bundle` arm (silently 0-width, parametric form) instead of
@@ -130,33 +130,19 @@ fn bundle_typed_fn_param_flattens_to_per_field_inputs() {
          wire hs: Handshake(W: 4) = { valid: b_valid, data: b_data }\n  \
          o = pick(hu, hs)\n}\n",
     );
-    assert!(
-        v.contains("        input u_tx;\n        input u_rx;\n"),
-        "expected per-field flattened inputs for the bare bundle param, got:\n{v}"
-    );
-    assert!(
-        v.contains("        input v_valid;\n        input [(4)-1:0] v_data;\n"),
-        "expected per-field flattened inputs for the parametric bundle param, got:\n{v}"
-    );
-    assert!(
-        !v.contains("input u;\n") && !v.contains("input v;\n"),
-        "must not declare the old single-scalar (broken) input, got:\n{v}"
-    );
-    assert!(
-        v.contains("pick = (u_tx & v_valid);\n") || v.contains("pick = u_tx & v_valid;\n"),
-        "the function body already refers to the flattened field names, got:\n{v}"
-    );
-    assert!(
-        v.contains("pick(hu_tx, hu_rx, hs_valid, hs_data)"),
-        "the call site must expand the bundle-typed arguments into the \
-         callee's flattened field names, got:\n{v}"
-    );
+    for line in [
+        "input [(2)-1:0] u;",
+        "input [(5)-1:0] v;",
+        "pick(__mimz_pack$tx$1b$rx$1b(hu_tx, hu_rx), __mimz_pack$valid$1b$data$4(hs_valid, hs_data))",
+    ] {
+        assert!(v.contains(line), "missing `{line}` in:\n{v}");
+    }
 }
 
 #[test]
 fn a_bundle_typed_fn_return_becomes_one_function_per_field() {
     // BUG-10 (docs/audit/bugs.md): a Verilog `function` returns one value, so
-    // the `fn` is split. Bare and parametric forms.
+    // the fields are packed into it. Bare and parametric forms.
     for (bundle, ty) in [
         ("bundle H { valid: bit, data: bits[4] }", "H"),
         (
@@ -171,8 +157,8 @@ fn a_bundle_typed_fn_return_becomes_one_function_per_field() {
              wire z: {ty} = identity(x)\n  o = z.data\n}}\n"
         ));
         for line in [
-            "__mimz_identity_valid(x_valid, x_data)",
-            "__mimz_identity_data(x_valid, x_data)",
+            "identity(__mimz_pack$valid$1b$data$4(x_valid, x_data))",
+            "__mimz_get$valid$1b$data$4$$data(",
         ] {
             assert!(v.contains(line), "missing `{line}` in:\n{v}");
         }

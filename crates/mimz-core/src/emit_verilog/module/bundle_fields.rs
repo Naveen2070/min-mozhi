@@ -93,8 +93,9 @@ impl Emitter<'_> {
         {
             self.coalesce_field_expr(lhs, rhs, fname)
         } else {
-            let s = self.expr(operand);
-            format!("{s}_{fname}")
+            // A literal, `if` or `match` operand is read field by field.
+            let part = crate::ast::bundle_field_of(operand, fname, operand.span);
+            self.expr(&part)
         }
     }
 

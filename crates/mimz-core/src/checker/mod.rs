@@ -131,6 +131,9 @@ pub(super) struct Checker<'a> {
     /// default one plus one per distinct instantiation. The driver and clock
     /// passes check each of them (BUG-157).
     configs: Vec<Config>,
+    /// The bundle types of the `fn` being width-checked: its result's and its
+    /// parameters'. A literal `let` takes one of them.
+    fn_bundles: Vec<widths::Ty<'a>>,
 }
 
 impl<'a> Checker<'a> {
@@ -145,6 +148,7 @@ impl<'a> Checker<'a> {
             file_consts: vec![HashMap::new(); files.len() + 1],
             scopes: HashMap::new(),
             configs: Vec::new(),
+            fn_bundles: Vec::new(),
             diags: Vec::new(),
         }
     }

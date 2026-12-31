@@ -500,3 +500,26 @@ fn a_destructured_field_keeps_its_clock_domain_bug_163() {
     let src = "bundle P { v: bit }\nmodule M {\n  clock a\n  clock b\n  reset rst\n  in d: bit\n  out q: bit\n  reg r: P = { v: 0 }\n  reg y: bit = 0\n  on rise(a) {\n    r <- { v: d }\n  }\n  let { v } = r\n  on rise(b) {\n    y <- v\n  }\n  q = y\n}\n";
     first_err(src, "E0701");
 }
+
+// ---- bundle literals inside a `fn` (BUG-10) --------------------------------
+
+#[test]
+fn a_literal_let_in_a_fn_has_its_fields_width_checked() {
+    let src = "bundle P { v: bit, d: bits[8] }\nfn f(a: bits[8]) -> P {\n  let w = extend(a, 16)\n  \
+               let t = { v: 1, d: w }\n  t\n}\n";
+    assert!(!errs(src).is_empty());
+}
+
+#[test]
+fn a_literal_under_if_in_a_fn_result_has_its_fields_width_checked() {
+    let src = "bundle P { v: bit, d: bits[8] }\nfn f(a: bits[8], c: bit) -> P {\n  \
+               (if c { { v: 1, d: extend(a, 16) } } else { { v: 0, d: a } })\n}\n";
+    assert!(!errs(src).is_empty());
+}
+
+#[test]
+fn a_literal_let_matching_no_bundle_of_the_fn_is_e0901() {
+    let src = "bundle P { v: bit, d: bits[8] }\nfn f(a: bits[8]) -> P {\n  \
+               let t = { v: 1 }\n  t\n}\n";
+    assert!(any_code(src, "E0901"));
+}
