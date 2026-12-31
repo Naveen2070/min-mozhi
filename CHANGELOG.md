@@ -24,6 +24,8 @@ Compiler versions follow [SemVer](https://semver.org).
 - A `test` block can call any `fn`, in `mimz test` and the generated testbench
   (BUG-167).
 - A child instance's bundle output can be passed to a `fn` (BUG-170).
+- With several `test` blocks, the generated testbench runs all of them; the
+  first to finish no longer hides a later failure (BUG-171).
 
 ---
 
