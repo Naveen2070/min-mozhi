@@ -30,7 +30,8 @@ Each of these now fails `mimz check` because the hardware was wrong:
 - A `=` drive at a runtime index, such as `q[a] = d` (`E0201`).
 - An array argument to a `fn` with elements wider than, or signed differently
   from, the parameter. They were silently truncated.
-- A `fn` `let` that re-binds a name with another signedness (`E0813`).
+- Inside an `if` or loop, a `fn` `let` that re-binds an outer name with another
+  signedness, or a `let` whose width follows the loop variable (`E0813`).
 
 ## Fixed
 
@@ -43,6 +44,8 @@ Each of these now fails `mimz check` because the hardware was wrong:
 - A `fn` named like a signal gave invalid Verilog.
 - **Wrong hardware:** in a `fn`, a `signed` `let` was unsigned, and a `let` or
   `foreach` name reused at another width was cut to the first one's.
+- **Wrong hardware:** enum payloads, a constant `let` beside a `signed` value,
+  imported enum and bundle widths, and `v[i]` of an array inside a `fn`.
 - A `fn` can build, hold, take and return an enum value.
 - A second `async reset` made the other registers asynchronous.
 - Bundle and `?` registers, `let { }`, and bundle literals on instance ports
@@ -56,6 +59,10 @@ Each of these now fails `mimz check` because the hardware was wrong:
 
 - A `fn` cannot return a bundle (BUG-10).
 - A `fn` with no parameters gives Verilog that does not build (BUG-176).
+- A constant `let` re-bound in a branch can differ between `mimz test` and
+  hardware beside a `signed` value (BUG-187).
+- A bundle literal passed to a `fn` gives Verilog that does not build
+  (BUG-190).
 - `mem` lowers to an `initial` block: FPGA-only and not resettable (BUG-32).
   ASIC support is planned for 0.5.0.
 - Several hazards are not checked yet, such as a clock crossing through an

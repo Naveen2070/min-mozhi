@@ -30,8 +30,10 @@ refused.
   still passed `mimz check` are now refused (BUG-152..157).
 - May break: an array literal argument wider than, or signed differently from,
   the parameter's elements is refused (BUG-141).
-- May break: a `fn` `let` that re-binds a name with another signedness is
-  refused (E0813).
+- May break: inside an `if` or a loop, a `fn` `let` that re-binds an outer
+  name with another signedness is refused (E0813).
+- May break: a `let` whose width changes with the loop variable is refused
+  (E0813, BUG-186).
 
 ### Fixed
 
@@ -46,6 +48,11 @@ refused.
   one `reg` (BUG-174).
 - A `fn` can build, hold, take and return an enum value (BUG-172), and a
   `match` on a built value gives valid Verilog (BUG-175).
+- Enum payloads, constant `let`s, imported type widths and array indexes in a
+  `fn` no longer give wrong hardware (BUG-178..181).
+- `mimz test` gives a `fn` result its declared width, and `encoding()` of a
+  variant the enum's width (BUG-177, 182).
+- Smaller `fn` faults (BUG-183..185).
 - The clock-crossing, combinational-loop and driver checks can no longer be
   bypassed through a bundle field, `const if`, `sync loop`, a synchronizer
   expression or non-default parameters (BUG-152..157).
