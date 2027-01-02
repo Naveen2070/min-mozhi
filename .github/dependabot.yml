@@ -10,6 +10,8 @@ updates:
   # bumps the SHA pin and refreshes the trailing `# vX` comment.
   - package-ecosystem: "github-actions"
     directory: "/"
+    # `master` only fast-forwards from `develop`, so updates land there.
+    target-branch: "develop"
     schedule:
       interval: "weekly"
     commit-message:
@@ -21,6 +23,8 @@ updates:
   # the excluded tools/test-summary are dev-only harnesses, not shipped artifacts.
   - package-ecosystem: "cargo"
     directory: "/"
+    # `master` only fast-forwards from `develop`, so updates land there.
+    target-branch: "develop"
     schedule:
       interval: "weekly"
     commit-message:
