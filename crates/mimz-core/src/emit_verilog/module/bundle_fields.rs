@@ -166,28 +166,28 @@ impl Emitter<'_> {
         let mut param_env: HashMap<String, consteval::ConstVal> = HashMap::new();
         let mut param_symbolic: HashMap<String, Expr> = HashMap::new();
         for p in &bdecl.params {
-            let arg = args.iter().find(|a| a.name.name == p.name.name);
-            if let Some(a) = arg {
-                // At an instance the argument is written in the child's
-                // names: put it in the parent's first, so that everything
-                // below, and every caller, sees only those (BUG-219).
-                let value = match inst_args {
-                    Some(_) => substitute_expr(&a.value, &Env::new(), &inst_args_owned),
-                    None => a.value.clone(),
-                };
-                if let Ok(v) = consteval::eval(&value, &self.env) {
-                    param_env.insert(p.name.name.clone(), v);
-                    continue;
+            // An argument is written in the caller's names, which at an
+            // instance are the child's; a default in the bundle's own. Each
+            // is put in this module's names first (BUG-219).
+            let value = match (args.iter().find(|a| a.name.name == p.name.name), &p.default) {
+                (Some(a), _) if inst_args.is_some() => {
+                    substitute_expr(&a.value, &Env::new(), &inst_args_owned)
                 }
-                param_symbolic.insert(p.name.name.clone(), value);
-            } else if let Some(default) = &p.default
-                && let Ok(v) = consteval::eval(default, &self.env)
-            {
-                param_env.insert(p.name.name.clone(), v);
+                (Some(a), _) => a.value.clone(),
+                (None, Some(default)) => substitute_expr(default, &param_env, &param_symbolic),
+                (None, None) => continue,
+            };
+            match consteval::eval(&value, &self.env) {
+                Ok(v) => {
+                    param_env.insert(p.name.name.clone(), v);
+                }
+                Err(_) => {
+                    param_symbolic.insert(p.name.name.clone(), value);
+                }
             }
         }
-        // Merge param_env into env for field-type expression evaluation.
-        // We do this by building a temporary Env that extends self.env.
+        // With every parameter a number, a field's width is evaluated with
+        // them over this module's names.
         let mut merged_env = self.env.clone();
         for (k, v) in &param_env {
             merged_env.insert(k.clone(), v.clone());
@@ -208,11 +208,13 @@ impl Emitter<'_> {
                     Type::Bits(e) => Type::Bits(Box::new(self.resolve_field_width(
                         e,
                         &merged_env,
+                        &param_env,
                         &param_symbolic,
                     ))),
                     Type::Signed(e) => Type::Signed(Box::new(self.resolve_field_width(
                         e,
                         &merged_env,
+                        &param_env,
                         &param_symbolic,
                     ))),
                     // Enums and nested bundles: leave as-is (checker validates).
@@ -223,35 +225,35 @@ impl Emitter<'_> {
             .collect()
     }
 
-    /// One bundle field's width expression, resolved as far as it can be:
-    /// a literal if every identifier in it is known (env or symbolic
-    /// substitution), otherwise the substituted-but-still-symbolic
-    /// expression (e.g. `Ident("W")`, referencing the enclosing module's
-    /// own Verilog parameter) — never a hardcoded fallback to `1`.
+    /// One bundle field's width: a literal where it can be known, otherwise
+    /// an expression over this module's own parameters.
+    ///
+    /// The bundle's parameter names and this module's must never be read in
+    /// one scope: a parameter that stands for `D` of this module is not the
+    /// bundle's `D`. So with any symbolic one, the bundle's names are all
+    /// replaced first, in one pass, and only then is the result evaluated.
     fn resolve_field_width(
         &self,
         e: &Expr,
         merged_env: &consteval::Env,
+        param_env: &consteval::Env,
         param_symbolic: &HashMap<String, Expr>,
     ) -> Expr {
-        if let Ok(w) = consteval::eval(e, merged_env) {
-            return Expr {
-                kind: ExprKind::Int {
-                    value: w.bits.clone(),
-                    raw: w.to_string(),
-                },
-                span: e.span,
-            };
-        }
-        let substituted = substitute_expr(e, merged_env, param_symbolic);
-        match consteval::eval(&substituted, merged_env) {
-            Ok(w) => Expr {
-                kind: ExprKind::Int {
-                    value: w.bits.clone(),
-                    raw: w.to_string(),
-                },
-                span: e.span,
+        let literal = |w: consteval::ConstVal| Expr {
+            kind: ExprKind::Int {
+                value: w.bits.clone(),
+                raw: w.to_string(),
             },
+            span: e.span,
+        };
+        if param_symbolic.is_empty()
+            && let Ok(w) = consteval::eval(e, merged_env)
+        {
+            return literal(w);
+        }
+        let substituted = substitute_expr(e, param_env, param_symbolic);
+        match consteval::eval(&substituted, &self.env) {
+            Ok(w) => literal(w),
             Err(_) => substituted,
         }
     }

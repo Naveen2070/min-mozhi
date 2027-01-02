@@ -1,0 +1,24 @@
+// A bundle parameter's name reused in the instantiating module (BUG-219).
+bundle B2(W: int = 12, D: int = 4) { u: bits[W], v: bits[D] }
+module Q(A: int = 6, C: int = 4) { in d: B2(W: A, D: C)
+ out z: bits[A]
+ out r: bits[C]
+ z = d.u
+ r = d.v ^ 1 }
+module P(D: int = 9) { in a: bits[16]
+ out y: bits[D]
+ out w: bits[3]
+ wire x: bits[D] = trunc(a, D)
+ let q = Q(A: D, C: 3) { d: { u: x +% 1, v: a[2:0] +% 1 } }
+ y = q.z
+ w = q.r }
+test "t" for P {
+ a = 1
+ expect extend(y, 32) == 2
+ a = 18
+ expect extend(y, 32) == 19
+ a = 200
+ expect extend(y, 32) == 201
+ a = 999
+ expect extend(y, 32) == 488
+}

@@ -518,7 +518,8 @@ fn element_loop(
     span: Span,
 ) -> FnStmt {
     let index = Ident {
-        name: format!("__foreach_{}_idx", var.name),
+        // A `$` is in no user name, so no `let` can take this one.
+        name: format!("__foreach_{}$idx", var.name),
         span,
     };
     let at = |kind| Expr { kind, span };

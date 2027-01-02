@@ -1,0 +1,22 @@
+// A `let` named like the loop index the compiler makes (BUG-223).
+fn f(m: bits[8], W: bits[8][2], V: bits[8][3]) -> bits[8] { let s = m
+foreach k in W { let __foreach_k_idx = k
+ let s = (s *% 3) +% __foreach_k_idx }
+ s }
+module M { in a: bits[8]
+ wire b: bits[8] = a +% 9
+ wire c: bits[8] = a *% 7
+ wire d: bits[8] = ~a
+ out y: bits[8]
+ y = f(a, [b, c], [b, c, d])
+}
+test "t" for M {
+ a = 1
+ expect extend(y, 32) == 46
+ a = 18
+ expect extend(y, 32) == 113
+ a = 200
+ expect extend(y, 32) == 243
+ a = 99
+ expect extend(y, 32) == 116
+}
