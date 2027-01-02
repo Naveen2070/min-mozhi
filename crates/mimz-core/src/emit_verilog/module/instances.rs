@@ -425,11 +425,13 @@ impl Emitter<'_> {
                                 }
                             } else {
                                 let mut sig = self.expr(&conn.signal);
-                                // A signed value that is not a bare name goes
-                                // through a wire as wide as the port: a port
-                                // connection zero-pads a widened one (BUG-110).
-                                if matches!(ty, Type::Signed(_))
-                                    && !super::super::expr::is_plain_identifier(&sig)
+                                // A signed value that is not a bare name, and
+                                // any that computes, goes through a wire as
+                                // wide as the port: some tools size a port
+                                // connection by itself (BUG-110, 219).
+                                if (matches!(ty, Type::Signed(_))
+                                    && !super::super::expr::is_plain_identifier(&sig))
+                                    || (matches!(ty, Type::Bits(_)) && computes(&conn.signal))
                                 {
                                     let decl = self.width_subst(ty, &args);
                                     sig = self.hoist_typed_wire(decl.trim_end(), &sig);
@@ -528,5 +530,29 @@ impl Emitter<'_> {
             iname,
             port_conns.join(", ")
         ));
+    }
+}
+
+/// Whether the width of `e`'s Verilog depends on what it is assigned to.
+fn computes(e: &Expr) -> bool {
+    match &e.kind {
+        ExprKind::Binary { op, lhs, rhs } => {
+            matches!(
+                op,
+                BinOp::Add
+                    | BinOp::Sub
+                    | BinOp::Mul
+                    | BinOp::AddWrap
+                    | BinOp::SubWrap
+                    | BinOp::MulWrap
+                    | BinOp::Shl
+            ) || computes(lhs)
+                || computes(rhs)
+        }
+        ExprKind::Unary { op, expr } => matches!(op, UnOp::Neg | UnOp::BitNot) || computes(expr),
+        ExprKind::IfExpr { then, els, .. } => computes(then) || computes(els),
+        ExprKind::Match { arms, .. } => arms.iter().any(|a| computes(&a.value)),
+        ExprKind::Call { args, .. } => args.iter().any(computes),
+        _ => false,
     }
 }

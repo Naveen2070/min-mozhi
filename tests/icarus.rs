@@ -1542,6 +1542,12 @@ fn reused_variable_names_match_the_verilog() {
     assert!(count >= 25, "only {count} fixtures found");
 }
 
+/// BUG-219: an instance port connection that computes.
+#[test]
+fn a_computed_instance_port_keeps_its_width() {
+    sim_and_testbench_pass(&repo().join("tests/fixtures/instance_port_widths.mimz"));
+}
+
 /// BUG-187..190: re-bound constants, a wide tagged enum, and array and bundle
 /// arguments.
 #[test]

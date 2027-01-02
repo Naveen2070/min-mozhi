@@ -1,0 +1,39 @@
+// A `foreach` over an array, inside a loop whose element has the array's name
+// (BUG-218).
+fn same(m: bits[8], W: bits[8][2]) -> bits[8] {
+  let s = m
+  foreach W in W { let s = s +% W
+    foreach k in W { let s = s +% k } }
+  s
+}
+
+fn twice(m: bits[8], W: bits[8][2]) -> bits[8] {
+  let s = m
+  foreach W in W {
+    foreach W in W { let s = s +% W } }
+  s
+}
+
+fn other(m: bits[8], V: bits[8][2], W: bits[8][2]) -> bits[8] {
+  let s = m
+  foreach V in W {
+    foreach k in V { let s = s +% k } }
+  s
+}
+
+module M {
+  in a: bits[8]
+  out x: bits[8]
+  out y: bits[8]
+  out z: bits[8]
+  x = same(a, [1, 2])
+  y = twice(a, [1, 2])
+  z = other(a, [3, 4], [1, 2])
+}
+
+test "t" for M {
+  a = 100
+  expect x == 109
+  expect y == 106
+  expect z == 114
+}

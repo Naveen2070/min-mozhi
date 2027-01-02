@@ -1,0 +1,40 @@
+// A computed value on an instance port keeps its width (BUG-219).
+module Sub { in d: bits[8]
+ out z: bits[8]
+ z = d }
+module S5 { in d: bits[5]
+ out z: bits[5]
+ z = d }
+module M {
+ in a: bits[8]
+ out y1: bits[8]
+ out y2: bits[5]
+ out y3: bits[8]
+ out y4: bits[8]
+ out y5: bits[8]
+ out y6: bits[8]
+ out y7: bits[8]
+ let s1 = Sub() { d: extend(a[3:0], 8) +% extend(a[7:4], 8) }
+ let s2 = S5() { d: a[3:0] + a[7:4] }
+ let s3 = Sub() { d: ~extend(a[3:0], 8) }
+ let s4 = Sub() { d: trunc(extend(a[3:0], 8) << 2, 8) }
+ let s5 = Sub() { d: if a[0] { extend(a[3:0], 8) -% extend(a[7:4], 8) } else { 0 } }
+ let s6 = Sub() { d: extend(a[3:0], 8) ^ (extend(a[3:0], 8) *% extend(a[7:4], 8)) }
+ let s7 = Sub() { d: extend(a[3:0] +% a[7:4], 8) }
+ y1 = s1.z
+ y2 = s2.z
+ y3 = s3.z
+ y4 = s4.z
+ y5 = s5.z
+ y6 = s6.z
+ y7 = s7.z
+}
+test "t" for M { a = 61
+ expect y1 == 16
+ expect y2 == 16
+ expect y3 == 242
+ expect y4 == 52
+ expect y5 == 10
+ expect y6 == 42
+ expect y7 == 0
+}

@@ -542,8 +542,12 @@ fn plain(text: String) -> String {
     let mut out = parts.next().unwrap_or_default().to_string();
     for part in parts {
         let rest = part.trim_start_matches(|c: char| c.is_ascii_digit());
-        if rest.len() == part.len() {
+        // The suffix follows a name; `$v1` on its own is the user's text.
+        let named =
+            (out.chars().last()).is_some_and(|c| c.is_alphanumeric() || !c.is_ascii() || c == '_');
+        if rest.len() == part.len() || !named {
             out.push_str("$v");
+            out.push_str(&part[..part.len() - rest.len()]);
         }
         out.push_str(rest);
     }
@@ -556,8 +560,8 @@ mod plain_tests {
     fn invented_names_are_shown_as_written() {
         let d = super::Diag::new(
             crate::span::Span::new(0, 0),
-            "`i$v3` and `tamil$v12_0`, not `a$va` or `mk$fn`",
+            "`i$v3` and `tamil$v12_0`, not `a$va`, `mk$fn` or $v10",
         );
-        assert_eq!(d.msg, "`i` and `tamil_0`, not `a$va` or `mk$fn`");
+        assert_eq!(d.msg, "`i` and `tamil_0`, not `a$va`, `mk$fn` or $v10");
     }
 }
