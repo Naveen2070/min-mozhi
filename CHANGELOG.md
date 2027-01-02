@@ -40,6 +40,8 @@ refused.
   `bits[8]` now needs `extend(k, 8)`.
 - May break: a `loop`, `repeat` or `foreach` variable named like a signal is
   now width-checked as the variable, not the signal (BUG-202).
+- May break: a `fn` `let` inside a loop may not share its name with both the
+  loop variable and an outer binding (E0813).
 
 ### Fixed
 
@@ -63,7 +65,8 @@ refused.
   bundle arguments of a `fn` (BUG-187..190).
 - A re-bound array that reads itself, loop variables in `mimz test`, and wide
   `fn` parameters (BUG-195, 196).
-- `mimz test` treats a clocked `loop` variable as a constant (BUG-197).
+- `mimz test` treats a clocked `loop` variable as a constant (BUG-197), and
+  runs loops that start below zero (BUG-205).
 - The clock-crossing, combinational-loop and driver checks can no longer be
   bypassed through a bundle field, `const if`, `sync loop`, a synchronizer
   expression or non-default parameters (BUG-152..157).

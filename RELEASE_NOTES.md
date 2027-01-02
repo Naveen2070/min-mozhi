@@ -29,6 +29,8 @@ Each of these now fails `mimz check` because the hardware was wrong:
 - A second `reset` that no instance uses (new error `E0305`).
 - A `loop`, `repeat` or `foreach` variable named like a signal, holding a value
   too wide for its target. It was cut short.
+- A `fn` `let` inside a loop named like both the loop variable and an outer
+  binding (E0813).
 - A `=` drive at a runtime index, such as `q[a] = d` (`E0201`).
 - An array argument to a `fn` with elements wider than, or signed differently
   from, the parameter. They were silently truncated.
@@ -50,7 +52,8 @@ Each of these now fails `mimz check` because the hardware was wrong:
   `foreach` name reused at another width was cut to the first one's.
 - **Wrong hardware:** enum payloads, a constant `let` beside a `signed` value,
   imported enum and bundle widths, and `v[i]` of an array inside a `fn`.
-- `mimz test` gave wrong values for some arithmetic on a loop variable.
+- `mimz test` gave wrong values for some arithmetic on a loop variable, and
+  never ran a loop that starts below zero.
 - A `fn` can build, hold, take and return an enum value.
 - A second `async reset` made the other registers asynchronous.
 - Bundle and `?` registers, `let { }`, and bundle literals on instance ports

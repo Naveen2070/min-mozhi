@@ -22,7 +22,7 @@ this page is the human ledger).
 > (2026-07-10 - 2026-07-11) after the workspace split landed; fixed by
 > adding `--workspace` to its clippy/test/doc/build steps.
 
-**1830 tests** as of 2026-12-29 (`cargo test --workspace`; the count is
+**1832 tests** as of 2026-12-29 (`cargo test --workspace`; the count is
 re-derived from source by `tests/docs_sync.rs`, so this page must track it —
 +1 from BUG-138: the Yosys version check in `src/build/toolchain.rs`. Previously at 1791:
 +1 from GAP-1 stage 0: the width agreement test in `mimz-core`. Previously at 1790:
@@ -507,7 +507,7 @@ against a bare bundle-typed `fn` parameter inside that fn's own body
 | `tests/test_run.rs`                                 |        9 | workspace integration                                                                                      |
 | `tests/translate.rs`                                |       15 | workspace integration                                                                                      |
 | `tests/wasm_parity.rs`                              |        2 | workspace integration (CLI vs. WASM)                                                                       |
-| **Total**                                           | **1830** |                                                                                                            |
+| **Total**                                           | **1832** |                                                                                                            |
 
 Fixture counts (current): **121** error fixtures (`tests/fixtures/errors/*.mimz`,
 plus a `README.md` and the `e0110_support/` helper folder) · **8** grammar
