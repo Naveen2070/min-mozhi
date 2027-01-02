@@ -48,7 +48,7 @@ Each of these now fails `mimz check` because the hardware was wrong:
   `foreach` name reused at another width was cut to the first one's.
 - **Wrong hardware:** enum payloads, a constant `let` beside a `signed` value,
   imported enum and bundle widths, and `v[i]` of an array inside a `fn`.
-- `mimz test` gave wrong values for some arithmetic on a `fn` loop variable.
+- `mimz test` gave wrong values for some arithmetic on a loop variable.
 - A `fn` can build, hold, take and return an enum value.
 - A second `async reset` made the other registers asynchronous.
 - Bundle and `?` registers, `let { }`, and bundle literals on instance ports
@@ -62,8 +62,8 @@ Each of these now fails `mimz check` because the hardware was wrong:
 
 - A `fn` cannot return a bundle (BUG-10).
 - A `fn` with no parameters gives Verilog that does not build (BUG-176).
-- In a clocked `loop`, arithmetic on the loop variable can be wrong in
-  `mimz test`; the Verilog is right (BUG-197).
+- A `loop` variable named like a signal is width-checked as the signal, so a
+  value can be cut short (BUG-202).
 - `mem` lowers to an `initial` block: FPGA-only and not resettable (BUG-32).
   ASIC support is planned for 0.5.0.
 - Several hazards are not checked yet, such as a clock crossing through an

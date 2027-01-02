@@ -61,6 +61,7 @@ refused.
   bundle arguments of a `fn` (BUG-187..190).
 - A re-bound array that reads itself, loop variables in `mimz test`, and wide
   `fn` parameters (BUG-195, 196).
+- `mimz test` treats a clocked `loop` variable as a constant (BUG-197).
 - The clock-crossing, combinational-loop and driver checks can no longer be
   bypassed through a bundle field, `const if`, `sync loop`, a synchronizer
   expression or non-default parameters (BUG-152..157).
