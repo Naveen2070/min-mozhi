@@ -285,3 +285,36 @@ fn a_loop_variable_hides_a_signal_of_its_name() {
         assert!(any_code(&src, "E0405"), "{stmt} in a fn");
     }
 }
+
+/// BUG-202: a loop variable hides a name only where it is read, so an
+/// assignment to the signal of that name is still width-checked.
+#[test]
+fn a_signal_named_like_a_loop_variable_keeps_its_type_as_a_target() {
+    for body in [
+        "on rise(clk) { loop r: 0..1 { r <- a } }",
+        "on rise(clk) { foreach r in 0..1 { r <- a } }",
+        "on rise(clk) { default r <- a\n loop r: 0..1 { r <- 0 } }",
+    ] {
+        let src = format!(
+            "module M {{\n  clock clk\n  reset rst\n  in a: bits[8]\n  out y: bits[2]\n  \
+             reg r: bits[2] = 0\n  {body}\n  y = r\n}}\n"
+        );
+        assert!(any_code(&src, "E0401"), "{body}");
+    }
+    let src = "module M {\n  in a: bits[8]\n  out y: bits[2]\n  repeat y: 0..1 { y = a }\n}\n";
+    assert!(any_code(src, "E0401"), "repeat");
+}
+
+/// BUG-202: in a `fn`, a `let` cannot be both an outer name and the loop
+/// variable, at another width or the same one.
+#[test]
+fn a_let_named_like_the_loop_variable_and_a_parameter_is_e0813() {
+    for width in [2, 8] {
+        let src = format!(
+            "fn f(i: bits[{width}], a: bits[8]) -> bits[8] {{\n  loop i: 0..2 {{\n    \
+             let i = a\n  }}\n  a\n}}\nmodule M {{\n  in a: bits[8]\n  out y: bits[8]\n  \
+             y = f(0, a)\n}}\n"
+        );
+        assert!(any_code(&src, "E0813"), "{width}-bit parameter");
+    }
+}

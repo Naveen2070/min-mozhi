@@ -205,7 +205,7 @@ impl<'a> Checker<'a> {
                     } else {
                         (lo..hi).collect()
                     };
-                    let hidden = cx.hide_signal(&r.var.name);
+                    let hides = cx.enter_loop(&r.var.name);
                     for v in values {
                         let shadowed = cx
                             .env
@@ -219,7 +219,7 @@ impl<'a> Checker<'a> {
                             break; // one iteration's worth of errors is enough
                         }
                     }
-                    cx.unhide_signal(&r.var.name, hidden);
+                    cx.leave_loop(hides);
                 }
                 ModuleItem::Enum(e) => self.size_enum(cx, e),
                 ModuleItem::ConstIf {
@@ -272,7 +272,7 @@ impl<'a> Checker<'a> {
                         } else {
                             (lo_v..hi_v).collect()
                         };
-                        let hidden = cx.hide_signal(&fe.var.name);
+                        let hides = cx.enter_loop(&fe.var.name);
                         for v in values {
                             let shadowed = cx
                                 .env
@@ -286,7 +286,7 @@ impl<'a> Checker<'a> {
                                 break;
                             }
                         }
-                        cx.unhide_signal(&fe.var.name, hidden);
+                        cx.leave_loop(hides);
                     }
                     ForEachSource::Elements(arr) => {
                         let elem_ty = match cx.sigs.get(&arr.name).cloned() {
@@ -313,7 +313,9 @@ impl<'a> Checker<'a> {
                             _ => continue,
                         };
                         let shadowed = cx.sigs.insert(fe.var.name.clone(), elem_ty);
+                        cx.bind_over_loop_var(&fe.var.name);
                         self.walk_width_items(cx, &fe.items, found);
+                        cx.unbind();
                         match shadowed {
                             Some(t) => {
                                 cx.sigs.insert(fe.var.name.clone(), t);
@@ -395,7 +397,7 @@ impl<'a> Checker<'a> {
                     } else {
                         (lo_v..hi_v).collect()
                     };
-                    let hidden = cx.hide_signal(&var.name);
+                    let hides = cx.enter_loop(&var.name);
                     for v in values {
                         let shadowed = cx
                             .env
@@ -407,7 +409,7 @@ impl<'a> Checker<'a> {
                             break;
                         }
                     }
-                    cx.unhide_signal(&var.name, hidden);
+                    cx.leave_loop(hides);
                 }
                 // Same "raw body + cx.env/cx.sigs shadow" delegation as
                 // `ModuleItem::ForEach` above, for the same cross-file
@@ -427,7 +429,7 @@ impl<'a> Checker<'a> {
                         } else {
                             (lo_v..hi_v).collect()
                         };
-                        let hidden = cx.hide_signal(&var.name);
+                        let hides = cx.enter_loop(&var.name);
                         for v in values {
                             let shadowed = cx
                                 .env
@@ -439,7 +441,7 @@ impl<'a> Checker<'a> {
                                 break;
                             }
                         }
-                        cx.unhide_signal(&var.name, hidden);
+                        cx.leave_loop(hides);
                     }
                     ForEachSource::Elements(arr) => {
                         let elem_ty = match cx.sigs.get(&arr.name).cloned() {
@@ -464,7 +466,9 @@ impl<'a> Checker<'a> {
                             _ => continue, // E0417 already reported by pass 6
                         };
                         let shadowed = cx.sigs.insert(var.name.clone(), elem_ty);
+                        cx.bind_over_loop_var(&var.name);
                         self.seq_width_stmts(cx, body);
+                        cx.unbind();
                         match shadowed {
                             Some(t) => {
                                 cx.sigs.insert(var.name.clone(), t);

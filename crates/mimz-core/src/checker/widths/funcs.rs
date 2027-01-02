@@ -37,6 +37,7 @@ impl<'a> Checker<'a> {
                     match ty {
                         Ty::Bit | Ty::Bits(_) | Ty::Signed(_) => {
                             let prev = cx.sigs.insert(binding.name.clone(), ty);
+                            cx.bind_over_loop_var(&binding.name);
                             injected.push((binding.name.clone(), prev));
                         }
                         _ => {} // Enum/Memory/Unknown — leave as Unknown (E0807 already reported)
@@ -54,6 +55,7 @@ impl<'a> Checker<'a> {
         let mut cx = Wcx {
             inst_slots: HashMap::new(),
             loop_vars: Vec::new(),
+            hiding: Vec::new(),
             file,
             sc: Rc::new(Scope {
                 names: HashMap::new(),
@@ -127,6 +129,20 @@ impl<'a> Checker<'a> {
                     // +% v`), which the emitter safely dedupes to one `reg`.
                     // Likewise a `signed` value cannot re-bind an unsigned
                     // name, or the other way round (BUG-173).
+                    // Nor an outer name's `let` inside a loop over that name:
+                    // the backends disagree on what a later read means.
+                    if cx.reads_loop_var(&local.name.name) {
+                        self.err(
+                            cx.file,
+                            local.span,
+                            "E0813",
+                            format!(
+                                "`{}` is the loop variable here, and also an outer name",
+                                local.name.name
+                            ),
+                            "give this binding a different name",
+                        );
+                    }
                     // Only an outer block's name: a re-binding in the same
                     // block gets a `reg` of its own.
                     if nested
@@ -225,7 +241,7 @@ impl<'a> Checker<'a> {
                     } else {
                         (lo_v..hi_v).collect()
                     };
-                    let hidden = cx.hide_signal(&var.name);
+                    let hides = cx.enter_loop(&var.name);
                     let sigs_before = cx.sigs.clone();
                     for v in values {
                         let shadowed = cx
@@ -240,7 +256,7 @@ impl<'a> Checker<'a> {
                         }
                     }
                     cx.sigs = sigs_before;
-                    cx.unhide_signal(&var.name, hidden);
+                    cx.leave_loop(hides);
                 }
                 // Same "raw body + cx.env/cx.sigs shadow" delegation as
                 // `ModuleItem::ForEach`/`SeqStmt::ForEach` above, for the
@@ -267,7 +283,7 @@ impl<'a> Checker<'a> {
                         } else {
                             (lo_v..hi_v).collect()
                         };
-                        let hidden = cx.hide_signal(&var.name);
+                        let hides = cx.enter_loop(&var.name);
                         let sigs_before = cx.sigs.clone();
                         for v in values {
                             let shadowed = cx
@@ -282,7 +298,7 @@ impl<'a> Checker<'a> {
                             }
                         }
                         cx.sigs = sigs_before;
-                        cx.unhide_signal(&var.name, hidden);
+                        cx.leave_loop(hides);
                     }
                     ForEachSource::Elements(arr) => {
                         let elem_ty = match cx.sigs.get(&arr.name).cloned() {
@@ -308,7 +324,9 @@ impl<'a> Checker<'a> {
                         };
                         let sigs_before = cx.sigs.clone();
                         cx.sigs.insert(var.name.clone(), elem_ty);
+                        cx.bind_over_loop_var(&var.name);
                         self.check_fn_stmt_widths(cx, body, ret_ty.clone(), func_name, true);
+                        cx.unbind();
                         cx.sigs = sigs_before;
                     }
                 },
@@ -429,6 +447,7 @@ impl<'a> Checker<'a> {
         let mut fcx = Wcx {
             inst_slots: HashMap::new(),
             loop_vars: Vec::new(),
+            hiding: Vec::new(),
             file: ffile,
             sc: Rc::new(Scope {
                 names: HashMap::new(),

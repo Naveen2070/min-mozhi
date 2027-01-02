@@ -422,6 +422,8 @@ impl Sim {
         CombEnv {
             consts: Cow::Borrowed(&self.design.consts),
             loop_vars: BTreeSet::new(),
+            file_consts: &self.design.consts,
+            hidden: BTreeMap::new(),
             known,
             comb: &self.design.comb,
             widths: &self.widths,
@@ -654,9 +656,10 @@ fn run_seq(
                 body,
                 span,
             } => {
-                let lo_v = value::eval(env, lo)?.masked() as i128;
-                let hi_v = value::eval(env, hi)?.masked() as i128;
-                let count = (hi_v - lo_v).max(0);
+                // Constants, and signed: `value::eval` would drop the sign.
+                let lo_v = value::const_eval(lo, env.ints())?;
+                let hi_v = value::const_eval(hi, env.ints())?;
+                let count = hi_v.saturating_sub(lo_v).max(0);
                 if count > REPEAT_BUDGET {
                     return Err(Box::new(
                         Diag::new(
@@ -676,6 +679,9 @@ fn run_seq(
                 let known = env.known.get(name).cloned();
                 let int = env.consts.get(name).copied();
                 let nested = !env.loop_vars.insert(name.clone());
+                if !nested {
+                    env.hidden.insert(name.clone(), known.clone());
+                }
                 let mut i = lo_v;
                 while i < hi_v {
                     env.known.insert(name.clone(), Val::from_int(i));
@@ -693,6 +699,7 @@ fn run_seq(
                 };
                 if !nested {
                     env.loop_vars.remove(name);
+                    env.hidden.remove(name);
                 }
             }
             // Unreachable: every `SeqStmt::ForEach` in an `on`-block body is
@@ -801,6 +808,10 @@ struct CombEnv<'a> {
     /// The variables of the enclosing `loop`s: constants, whatever else
     /// has their name.
     loop_vars: BTreeSet<String>,
+    /// The constants outside every loop, which drivers are read with.
+    file_consts: &'a BTreeMap<String, i128>,
+    /// For each loop variable, the value its name had before the loop.
+    hidden: BTreeMap<String, Option<Val>>,
     known: BTreeMap<String, Val>,
     comb: &'a BTreeMap<String, Expr>,
     widths: &'a BTreeMap<String, Width>,
@@ -822,6 +833,35 @@ impl CombEnv<'_> {
     /// of the borrow afterward).
     fn mem_info(&self, name: &str) -> Option<MemInfo> {
         self.mem_meta.get(name).cloned()
+    }
+
+    /// Evaluate a driver as the module wrote it. A `loop` variable is only in
+    /// scope inside its loop, so it must not reach a wire read from there.
+    fn eval_outside_loops(&mut self, driver: &Expr) -> Result<Val, Box<Diag>> {
+        if self.loop_vars.is_empty() {
+            return value::eval(self, driver);
+        }
+        let consts = std::mem::replace(&mut self.consts, Cow::Borrowed(self.file_consts));
+        let loop_vars = std::mem::take(&mut self.loop_vars);
+        let hidden = std::mem::take(&mut self.hidden);
+        let mut inside = Vec::new();
+        for (name, before) in &hidden {
+            inside.push((name.clone(), self.known.remove(name)));
+            if let Some(v) = before {
+                self.known.insert(name.clone(), v.clone());
+            }
+        }
+        let result = value::eval(self, driver);
+        for (name, value) in inside {
+            match value {
+                Some(v) => self.known.insert(name, v),
+                None => self.known.remove(&name),
+            };
+        }
+        self.consts = consts;
+        self.loop_vars = loop_vars;
+        self.hidden = hidden;
+        result
     }
 }
 
@@ -887,7 +927,7 @@ impl Resolver for CombEnv<'_> {
             self.stack.push(name.to_string());
             // `<<` self-determines its own (grown) width now (BUG-30,
             // `docs/audit/bugs.md`).
-            let v = value::eval(self, driver).map_err(|e| e.msg)?;
+            let v = self.eval_outside_loops(driver).map_err(|e| e.msg)?;
             self.stack.pop();
             let v = match self.widths.get(name) {
                 // `Val::new` always clears `unknown` — re-widthing a driver's

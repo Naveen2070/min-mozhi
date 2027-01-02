@@ -243,9 +243,10 @@ fn eval_fn_stmts(env: &mut FnEnv, stmts: &[FnStmt]) -> Result<FnFlow, Box<Diag>>
                 body,
                 span,
             } => {
-                let lo_v = eval(env, lo)?.bits_small_or_zero() as i128;
-                let hi_v = eval(env, hi)?.bits_small_or_zero() as i128;
-                let count = (hi_v - lo_v).max(0);
+                // Constants, and signed: `eval` would drop the sign.
+                let lo_v = const_eval(lo, env.ints())?;
+                let hi_v = const_eval(hi, env.ints())?;
+                let count = hi_v.saturating_sub(lo_v).max(0);
                 if count > REPEAT_BUDGET {
                     return Err(Box::new(
                         Diag::new(

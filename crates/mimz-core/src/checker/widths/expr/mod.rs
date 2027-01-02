@@ -53,6 +53,7 @@ impl<'a> Checker<'a> {
                     };
                     self.check_expr(cx, &arm.value, expected.clone());
                     for (name, prev) in injected {
+                        cx.unbind();
                         match prev {
                             Some(old_ty) => {
                                 cx.sigs.insert(name, old_ty);
@@ -374,6 +375,7 @@ impl<'a> Checker<'a> {
                     };
                     arm_tys.push((arm.value.span, self.infer_ty(cx, &arm.value)));
                     for (name, prev) in injected {
+                        cx.unbind();
                         match prev {
                             Some(old_ty) => {
                                 cx.sigs.insert(name, old_ty);
@@ -699,7 +701,9 @@ impl<'a> Checker<'a> {
 
     /// What a bare name means as a VALUE in this module.
     fn ident_ty(&mut self, cx: &mut Wcx<'a>, span: Span, name: &str) -> Ty<'a> {
-        if let Some(t) = cx.sigs.get(name) {
+        if !cx.reads_loop_var(name)
+            && let Some(t) = cx.sigs.get(name)
+        {
             return t.clone();
         }
         if let Some(v) = cx.env.get(name) {

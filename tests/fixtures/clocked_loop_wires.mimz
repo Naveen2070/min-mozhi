@@ -1,0 +1,46 @@
+// BUG-197: a wire read inside a loop sees the signals and constants it was
+// written with. BUG-205: a loop may start below zero.
+fn low(a: bits[8]) -> bits[8] {
+  let acc = a
+  loop k: -2..1 { let acc = acc +% 1 }
+  acc
+}
+module M {
+  clock clk
+  reset rst
+  in i: bits[4]
+  in a: bits[8]
+  out o1: bits[4]
+  out o2: bits[4]
+  out o3: bits[16]
+  out o4: bits[8]
+  out o5: bits[4]
+  const N: int = 3
+  wire w: bits[4] = i ^ 1
+  wire s: bits[4] = a[N:0]
+  reg r: bits[4] = 0
+  reg q: bits[4] = 0
+  reg t: bits[16] = 0
+  reg u: bits[4] = 0
+  on rise(clk) {
+    loop i: 2..3 { r <- w }
+    loop N: 1..2 { q <- s }
+    loop k: -2..2 { t[k + 4] <- 1 }
+    loop i: 0..3 { loop j: i - 1..3 { u <- w } }
+  }
+  o1 = r
+  o2 = q
+  o3 = t
+  o4 = low(a)
+  o5 = u
+}
+test "t" for M {
+  i = 9
+  a = 0x6D
+  tick(clk)
+  expect o1 == 8
+  expect o2 == 13
+  expect o3 == 60
+  expect o4 == 112
+  expect o5 == 8
+}

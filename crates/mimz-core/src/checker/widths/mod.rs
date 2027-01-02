@@ -268,6 +268,8 @@ struct Wcx<'a> {
     env: Env,
     /// `repeat`/`foreach` variables in scope; one may shadow a parameter.
     loop_vars: Vec<String>,
+    /// Names whose meaning as a value differs from `sigs`, innermost last.
+    hiding: Vec<(String, bool)>,
     /// signal name -> resolved type (ports, wires, regs, clocks, resets).
     sigs: HashMap<String, Ty<'a>>,
     /// Instance array name -> the indices it declares (`let s[i] = ...` under
@@ -277,15 +279,37 @@ struct Wcx<'a> {
 
 impl<'a> Wcx<'a> {
     /// A `repeat`, `loop` or `foreach` variable is a constant that hides a
-    /// signal of its name for the length of the body (BUG-202).
-    fn hide_signal(&mut self, name: &str) -> Option<Ty<'a>> {
-        self.sigs.remove(name)
+    /// signal of its name where the name is read as a value (BUG-202). The
+    /// signal keeps its type in `sigs`, which is what assignment targets,
+    /// `default`, `foreach` sources and re-binding checks judge.
+    fn enter_loop(&mut self, name: &str) -> bool {
+        let hides = self.sigs.contains_key(name) || self.reads_loop_var(name);
+        if hides {
+            self.hiding.push((name.to_string(), true));
+        }
+        hides
     }
 
-    fn unhide_signal(&mut self, name: &str, ty: Option<Ty<'a>>) {
-        if let Some(ty) = ty {
-            self.sigs.insert(name.to_string(), ty);
+    fn leave_loop(&mut self, hides: bool) {
+        if hides {
+            self.hiding.pop();
         }
+    }
+
+    /// A `match` or element binding hides a loop variable in turn.
+    fn bind_over_loop_var(&mut self, name: &str) {
+        self.hiding.push((name.to_string(), false));
+    }
+
+    fn unbind(&mut self) {
+        self.hiding.pop();
+    }
+
+    /// Whether `name`, read here, is a loop variable despite a signal of
+    /// that name.
+    fn reads_loop_var(&self, name: &str) -> bool {
+        let found = self.hiding.iter().rev().find(|(n, _)| n == name);
+        found.is_some_and(|(_, is_loop_var)| *is_loop_var)
     }
 }
 
@@ -436,6 +460,7 @@ impl<'a> Checker<'a> {
         let mut cx = Wcx {
             inst_slots: HashMap::new(),
             loop_vars: Vec::new(),
+            hiding: Vec::new(),
             file,
             sc,
             env,
@@ -455,6 +480,7 @@ impl<'a> Checker<'a> {
         Wcx {
             inst_slots: HashMap::new(),
             loop_vars: Vec::new(),
+            hiding: Vec::new(),
             file,
             sc: Rc::new(Scope {
                 names: HashMap::new(),

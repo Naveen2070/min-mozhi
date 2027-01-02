@@ -53,6 +53,7 @@ impl<'a> Checker<'a> {
         let mut tmp = Wcx {
             inst_slots: HashMap::new(),
             loop_vars: Vec::new(),
+            hiding: Vec::new(),
             file: bfile,
             sc: Rc::new(Scope {
                 names: HashMap::new(),
