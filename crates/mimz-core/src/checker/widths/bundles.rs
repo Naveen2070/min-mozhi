@@ -54,6 +54,7 @@ impl<'a> Checker<'a> {
             inst_slots: HashMap::new(),
             loop_vars: Vec::new(),
             hiding: Vec::new(),
+            module_env: Env::new(),
             file: bfile,
             sc: Rc::new(Scope {
                 names: HashMap::new(),

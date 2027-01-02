@@ -33,7 +33,7 @@ impl<'a> Checker<'a> {
                 && let Some(ev) = en.variants.iter().find(|v| v.name.name == variant.name)
             {
                 for (binding, field) in bindings.iter().zip(ev.fields.iter()) {
-                    let ty = self.fn_type_for_file(enum_file, &field.ty);
+                    let ty = self.payload_ty(cx, en, enum_file, &field.ty);
                     match ty {
                         Ty::Bit | Ty::Bits(_) | Ty::Signed(_) => {
                             let prev = cx.sigs.insert(binding.name.clone(), ty);
@@ -56,6 +56,7 @@ impl<'a> Checker<'a> {
             inst_slots: HashMap::new(),
             loop_vars: Vec::new(),
             hiding: Vec::new(),
+            module_env: Env::new(),
             file,
             sc: Rc::new(Scope {
                 names: HashMap::new(),
@@ -444,10 +445,34 @@ impl<'a> Checker<'a> {
     /// [`Self::check_inst_widths`] / `widths/insts.rs`).
     pub(super) fn fn_type_for_file(&mut self, ffile: usize, ty: &'a Type) -> Ty<'a> {
         let fenv = self.file_consts[ffile].clone();
+        self.type_over(ffile, fenv, ty)
+    }
+
+    /// The type of a payload field of `en`. A file's enum is written over that
+    /// file's constants; a module's own, over the module's constants and
+    /// parameters too.
+    pub(super) fn payload_ty(
+        &mut self,
+        cx: &Wcx<'a>,
+        en: &'a EnumDecl,
+        enum_file: usize,
+        ty: &'a Type,
+    ) -> Ty<'a> {
+        let of_a_file = (self.enums.get(&en.name.name))
+            .is_some_and(|v| v.iter().any(|&(_, d)| std::ptr::eq(d, en)));
+        if of_a_file {
+            self.fn_type_for_file(enum_file, ty)
+        } else {
+            self.type_over(cx.file, cx.module_env.clone(), ty)
+        }
+    }
+
+    fn type_over(&mut self, ffile: usize, fenv: Env, ty: &'a Type) -> Ty<'a> {
         let mut fcx = Wcx {
             inst_slots: HashMap::new(),
             loop_vars: Vec::new(),
             hiding: Vec::new(),
+            module_env: Env::new(),
             file: ffile,
             sc: Rc::new(Scope {
                 names: HashMap::new(),

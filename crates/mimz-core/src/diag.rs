@@ -72,7 +72,7 @@ impl Diag {
     pub fn new(span: Span, msg: impl Into<String>) -> Self {
         Diag {
             span,
-            msg: msg.into(),
+            msg: plain(msg.into()),
             help: None,
             file: None,
             code: None,
@@ -84,13 +84,13 @@ impl Diag {
     /// Builder-style: attach a `(token, value)` interpolation arg for the
     /// localized catalog (the localizer fills `{token}`; see `morph::fill`).
     pub fn with_arg(mut self, key: &'static str, value: impl Into<String>) -> Self {
-        self.args.push((key, value.into()));
+        self.args.push((key, plain(value.into())));
         self
     }
 
     /// Builder-style: attach the `= help:` line.
     pub fn with_help(mut self, help: impl Into<String>) -> Self {
-        self.help = Some(help.into());
+        self.help = Some(plain(help.into()));
         self
     }
 
@@ -533,4 +533,31 @@ pub(crate) fn locate(src: &str, offset: usize) -> (usize, usize, String, usize) 
     let line_text = src[line_start..line_end].trim_end_matches('\r').to_string();
     let col = src[line_start..offset].chars().count() + 1;
     (line_no, col, line_text, line_start)
+}
+
+/// `text` without the `$vN` that `ast::unique_names` puts on a loop or `match`
+/// variable. No user name can hold a `$`.
+fn plain(text: String) -> String {
+    let mut parts = text.split("$v");
+    let mut out = parts.next().unwrap_or_default().to_string();
+    for part in parts {
+        let rest = part.trim_start_matches(|c: char| c.is_ascii_digit());
+        if rest.len() == part.len() {
+            out.push_str("$v");
+        }
+        out.push_str(rest);
+    }
+    out
+}
+
+#[cfg(test)]
+mod plain_tests {
+    #[test]
+    fn invented_names_are_shown_as_written() {
+        let d = super::Diag::new(
+            crate::span::Span::new(0, 0),
+            "`i$v3` and `tamil$v12_0`, not `a$va` or `mk$fn`",
+        );
+        assert_eq!(d.msg, "`i` and `tamil_0`, not `a$va` or `mk$fn`");
+    }
 }

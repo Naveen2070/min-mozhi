@@ -1,0 +1,22 @@
+// A loop or `match` variable reuses another name (reproducer `f1W`).
+
+module M {
+  clock clk
+  reset rst
+  in a: bits[8]
+  in i: bits[4]
+  out y: bits[16]
+  const W: int = 4
+  enum E { A, B(v: bits[W]) }
+  wire e: E = E.B(i)
+  reg r: bits[16] = 0
+  on rise(clk) { loop W: 1..3 { r <- match e { E.B(x) => extend(x, 16)
+ _ => 0 } } }
+  y = r
+}
+test "t" for M {
+  a = 0xA7
+  i = 9
+  tick(clk)
+  expect y == 9
+}

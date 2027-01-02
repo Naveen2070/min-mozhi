@@ -1,0 +1,29 @@
+// A loop or `match` variable reuses another name (reproducer `h3b`).
+
+module C(K: int = 2) {
+  clock clk
+  reset rst
+  in a: bits[8]
+  in i: bits[4]
+  out z: bits[16]
+  enum E { A, B(v: bits[K], w: bits[3]) }
+  wire e: E = E.B(trunc(a, K), a[2:0])
+  z = match e { E.B(w, K) => extend(w, 16) +% extend(K, 16)
+ _ => 0 }
+}
+
+module M {
+  clock clk
+  reset rst
+  in a: bits[8]
+  in i: bits[4]
+  out y: bits[16]
+  let u = C() { clk: clk, rst: rst, a: a, i: i }
+  y = u.z
+}
+test "t" for M {
+  a = 0xA7
+  i = 9
+  tick(clk)
+  expect y == 10
+}

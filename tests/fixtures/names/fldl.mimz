@@ -1,0 +1,24 @@
+// A loop or `match` variable reuses another name (reproducer `fldl`).
+module C { clock clk
+ reset rst
+ in a: bits[8]
+ out z: bits[8]
+ z = a }
+
+module M {
+  clock clk
+  reset rst
+  in a: bits[8]
+  in i: bits[4]
+  out y: bits[16]
+  reg r: bits[16] = 0
+  y = r
+  let u = C() { clk: clk, rst: rst, a: a }
+  on rise(clk) { loop u: 3..4 { r <- extend(u.z, 16) +% u } }
+}
+test "t" for M {
+  a = 0xA7
+  i = 9
+  tick(clk)
+  expect y == 170
+}

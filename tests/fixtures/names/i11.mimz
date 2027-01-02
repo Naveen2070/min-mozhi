@@ -1,0 +1,28 @@
+// A loop or `match` variable reuses another name (reproducer `i11`).
+module C {
+  clock clk
+  reset rst
+  in i: bits[4]
+  in a: bits[8]
+  out z: bits[16]
+  reg r: bits[16] = 0
+  z = r
+  on rise(clk) { r <- 3 }
+}
+module M {
+  clock clk
+  reset rst
+  in a: bits[8]
+  in i: bits[4]
+  out y: bits[16]
+  let u = C() { clk: clk, rst: rst, i: i, a: a }
+  reg r: bits[16] = 0
+  y = r
+  on rise(clk) { loop u_z: 5..6 { r <- u.z +% u_z } }
+}
+test "t" for M {
+  a = 0xA7
+  i = 9
+  tick(clk)
+  expect y == 5
+}

@@ -691,7 +691,7 @@ impl<'a> Checker<'a> {
                     .map(|&(f, _)| f)
                     .unwrap_or(cx.file);
                 for (arg, field) in args.iter().zip(decl_v.fields.iter()) {
-                    let field_ty = self.fn_type_for_file(enum_file, &field.ty);
+                    let field_ty = self.payload_ty(cx, edecl, enum_file, &field.ty);
                     self.check_expr(cx, arg, field_ty);
                 }
                 Ty::Enum(edecl)

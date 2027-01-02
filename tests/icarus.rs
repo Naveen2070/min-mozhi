@@ -1530,6 +1530,18 @@ fn a_match_binding_hides_a_constant_of_its_name() {
     sim_and_testbench_pass(&repo().join("tests/fixtures/match_binding_shadow.mimz"));
 }
 
+/// Loop and `match` variables that reuse a signal, constant, parameter or
+/// instance output name.
+#[test]
+fn reused_variable_names_match_the_verilog() {
+    let mut count = 0;
+    for entry in std::fs::read_dir(repo().join("tests/fixtures/names")).unwrap() {
+        sim_and_testbench_pass(&entry.unwrap().path());
+        count += 1;
+    }
+    assert!(count >= 25, "only {count} fixtures found");
+}
+
 /// BUG-187..190: re-bound constants, a wide tagged enum, and array and bundle
 /// arguments.
 #[test]

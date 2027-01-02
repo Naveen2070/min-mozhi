@@ -1,0 +1,24 @@
+// A loop or `match` variable reuses another name (reproducer `h2c`).
+enum E { A, B(v: bits[4]) }
+
+module M {
+  clock clk
+  reset rst
+  in a: bits[8]
+  in i: bits[4]
+  out y: bits[16]
+  const W: int = 8
+  enum F { P, Q(x: bits[W]) }
+  wire e: E = E.B(i)
+  reg f: F = F.P
+  on rise(clk) { f <- match e { E.B(W) => F.Q(a ^ extend(W, 8))
+ _ => F.P } }
+  y = match f { F.Q(x) => extend(x, 16)
+ _ => 1 }
+}
+test "t" for M {
+  a = 0xA7
+  i = 9
+  tick(clk)
+  expect y == 174
+}

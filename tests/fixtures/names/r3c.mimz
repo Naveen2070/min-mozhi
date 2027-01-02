@@ -1,0 +1,24 @@
+// A loop or `match` variable reuses another name (reproducer `r3c`).
+enum E { A, B(v: bits[4]) }
+
+module M {
+  clock clk
+  reset rst
+  in a: bits[8]
+  in i: bits[4]
+  out y: bits[16]
+  const W: int = 8
+  enum F { P, Q(x: bits[W]), R(x: bits[4]) }
+  wire f: F = F.Q(a)
+  wire e: E = E.B(i)
+  y = match e { E.B(W) => match f { F.R(x) => extend(x, 16)
+ F.P => 5
+ _ => 1 }
+ _ => 0 }
+}
+test "t" for M {
+  a = 0xA7
+  i = 9
+  tick(clk)
+  expect y == 1
+}

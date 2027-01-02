@@ -1,0 +1,22 @@
+// A loop or `match` variable reuses another name (reproducer `tam`).
+enum E { A, B(v: bits[4]) }
+
+module M {
+  clock clk
+  reset rst
+  in a: bits[8]
+  in i: bits[4]
+  out y: bits[16]
+  reg r: bits[16] = 0
+  y = r
+  const விளக்கு: int = 5
+  wire e: E = E.B(i)
+  on rise(clk) { loop விளக்கு: 2..3 { r <- match e { E.B(villakku) => extend({villakku, a[விளக்கு]}, 16)
+ _ => 0 } } }
+}
+test "t" for M {
+  a = 0xA7
+  i = 9
+  tick(clk)
+  expect y == 19
+}

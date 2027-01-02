@@ -1,0 +1,20 @@
+// A loop or `match` variable reuses another name (reproducer `q2`).
+
+module M {
+  clock clk
+  reset rst
+  in a: bits[8]
+  in i: bits[4]
+  out y: bits[16]
+  sync loop f on rise(clk) (i: 0..4) -> q: bits[16] = 0 { loop q: 1..3 { q <- q } }
+  y = f_result
+}
+test "t" for M {
+  a = 0xA7
+  i = 9
+  f_start = 1
+  tick(clk)
+  f_start = 0
+  tick(clk, 30)
+  expect y == 2
+}

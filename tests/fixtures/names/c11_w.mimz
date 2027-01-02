@@ -1,0 +1,32 @@
+// A loop or `match` variable reuses another name (reproducer `c11_W_`).
+
+module C(K: int = 2) {
+  clock clk
+  reset rst
+  in a: bits[8]
+  in i: bits[4]
+  out z: bits[16]
+  const W: int = 4
+  enum E { A, B(v: bits[W]) }
+  wire e: E = E.B(i)
+  out w: bits[2]
+  repeat W: 0..2 { w[W] = match e { E.B(x) => ^x
+ E.A => 1 } }
+  z = extend(w, 16)
+}
+
+module M {
+  clock clk
+  reset rst
+  in a: bits[8]
+  in i: bits[4]
+  out y: bits[16]
+  let u = C() { clk: clk, rst: rst, a: a, i: i }
+  y = u.z
+}
+test "t" for M {
+  a = 0xA7
+  i = 9
+  tick(clk)
+  expect y == 0
+}

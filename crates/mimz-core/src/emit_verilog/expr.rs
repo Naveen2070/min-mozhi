@@ -806,13 +806,6 @@ impl Emitter<'_> {
                 arm_subst.insert(name.as_str(), expr);
             }
 
-            // A binding hides a constant of its name, such as a `repeat`
-            // variable, so nothing in the arm may fold to that constant.
-            let hidden: Vec<_> = binding_exprs
-                .iter()
-                .filter_map(|(name, _)| self.env.remove_entry(name))
-                .collect();
-
             // Any arm that is not a constant says how the others read.
             let sibling = arms
                 .iter()
@@ -835,7 +828,6 @@ impl Emitter<'_> {
                 None => v,
             };
             (self.cur_decls, self.param_widths) = outer;
-            self.env.extend(hidden);
             let is_last = arm_idx == arms.len() - 1;
             let is_wild = arm.patterns.iter().any(|p| matches!(p, Pattern::Wildcard));
             if is_last || is_wild {
@@ -2124,13 +2116,11 @@ impl Emitter<'_> {
             if let Some(width) = self.binding_width(slice) {
                 self.param_widths.insert(name.clone(), width);
             }
-            // A wire of its own, too, when the name is also a constant's:
-            // the slice reads the constant, the arm must not.
-            if !kind.signed && !self.env.contains_key(name) {
+            if !kind.signed {
                 continue;
             }
             let text = self.expr_subst(slice, subst, arrays);
-            let wire = self.hoist_slice_base_if_needed(text, kind.width, kind.signed, &ident(name));
+            let wire = self.hoist_slice_base_if_needed(text, kind.width, true, &ident(name));
             Rc::make_mut(&mut self.cur_decls).insert(wire.clone(), kind);
             if let Some(width) = self.param_widths.get(name).cloned() {
                 self.param_widths.insert(wire.clone(), width);

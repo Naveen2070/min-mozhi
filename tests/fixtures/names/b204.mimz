@@ -1,0 +1,19 @@
+// A loop or `match` variable reuses another name (reproducer `b204`).
+
+module M {
+  clock clk
+  reset rst
+  in a: bits[8]
+  in i: bits[4]
+  out y: bits[16]
+  reg r: bits[16] = 0
+  y = r
+  mem m: bits[16][2] = 3
+  on rise(clk) { loop m: 0..1 { foreach x in m { r <- x } } }
+}
+test "t" for M {
+  a = 0xA7
+  i = 9
+  tick(clk)
+  expect y == 3
+}

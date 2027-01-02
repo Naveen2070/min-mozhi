@@ -1,0 +1,35 @@
+// A loop or `match` variable reuses another name (reproducer `b10_zq_3`).
+
+module C(K: int = 2) {
+  clock clk
+  reset rst
+  in a: bits[8]
+  in i: bits[4]
+  out z: bits[16]
+  const c: int = 1
+  enum E { A, B(v: bits[K]), S(s: signed[K], n: bits[2]), T(p: bits[3], q: bits[K], r: bits[K+1]) }
+  wire e: E = E.B(trunc(a, K))
+  wire s: E = E.S(signed(trunc(a, K)), i[1:0])
+  wire t: E = E.T(a[2:0], trunc(a >> 1, K), trunc(a, K+1))
+  reg r: bits[16] = 0
+  on rise(clk) { loop K: 0..2 { r[K] <- match e { E.B(zq) => ^zq
+ _ => 0 }
+  r[K + 4] <- a[K] } }
+  z = r
+}
+
+module M {
+  clock clk
+  reset rst
+  in a: bits[8]
+  in i: bits[4]
+  out y: bits[16]
+  let u = C(K: 3) { clk: clk, rst: rst, a: a, i: i }
+  y = u.z
+}
+test "t" for M {
+  a = 0xA7
+  i = 9
+  tick(clk)
+  expect y == 51
+}

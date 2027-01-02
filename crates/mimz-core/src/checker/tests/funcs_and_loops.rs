@@ -338,3 +338,33 @@ fn negative_sync_loops_and_huge_bounds_are_diagnosed() {
         let _ = check_one(&format!("{head}  {body}\n}}\n"));
     }
 }
+
+/// BUG-214: a module's own enum may size a payload by a module `const`, and
+/// that width is checked where the payload is built and where it is bound.
+#[test]
+fn a_payload_sized_by_a_module_const_is_width_checked() {
+    let head = "module M {\n  in a: bits[2]\n  out y: bits[4]\n  const W: int = 8\n  \
+                enum F { P, Q(x: bits[W]) }\n";
+    for body in [
+        "wire g: F = F.Q(a)\n  y = 0",
+        "wire g: F = F.P\n  y = match g { F.Q(x) => x\n _ => 0 }",
+    ] {
+        assert!(
+            any_code(&format!("{head}  {body}\n}}\n"), "E0401"),
+            "{body}"
+        );
+    }
+}
+
+/// BUG-215: a `sync loop` with no values still ran its body.
+#[test]
+fn an_empty_sync_loop_range_is_e0201() {
+    for range in ["3..3", "5..2"] {
+        let src = format!(
+            "module M {{\n  clock clk\n  reset rst\n  in a: bits[8]\n  out y: bits[8]\n  \
+             sync loop f on rise(clk) (i: {range}) -> q: bits[8] = 0 {{ q <- q +% a }}\n  \
+             y = f_result\n}}\n"
+        );
+        assert!(any_code(&src, "E0201"), "{range}");
+    }
+}

@@ -153,7 +153,7 @@ impl<'a> Checker<'a> {
                     self.ty(file, sc, env, &sl.result_ty);
                     self.expr(file, sc, env, &sl.result_init);
                     let lo_val = self.const_pos(file, env, &sl.lo);
-                    self.const_pos(file, env, &sl.hi);
+                    let hi_val = self.const_pos(file, env, &sl.hi);
                     // The counter is unsigned: from below zero it runs the wrong
                     // number of cycles, or never stops.
                     if lo_val.is_some_and(|lo| lo < 0) {
@@ -163,6 +163,18 @@ impl<'a> Checker<'a> {
                             "E0201",
                             "a `sync loop` cannot start below zero",
                             "count from 0 and subtract the offset in the body",
+                        );
+                    }
+                    // Both backends run the body once before they compare.
+                    if let (Some(lo), Some(hi)) = (lo_val, hi_val)
+                        && hi <= lo
+                    {
+                        self.err(
+                            file,
+                            sl.hi.span,
+                            "E0201",
+                            "a `sync loop` needs at least one value to count",
+                            "write the range as `lo..hi` with `hi` above `lo`",
                         );
                     }
                     // `var` is a runtime counter, read-only inside the body —

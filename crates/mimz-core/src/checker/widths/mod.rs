@@ -266,6 +266,9 @@ struct Wcx<'a> {
     sc: Rc<Scope<'a>>,
     /// file consts + parameter binding + module consts + `repeat` vars.
     env: Env,
+    /// `env` as the module starts, without loop variables: what its own types
+    /// are written over.
+    module_env: Env,
     /// `repeat`/`foreach` variables in scope; one may shadow a parameter.
     loop_vars: Vec<String>,
     /// Names whose meaning as a value differs from `sigs`, innermost last.
@@ -461,6 +464,7 @@ impl<'a> Checker<'a> {
             inst_slots: HashMap::new(),
             loop_vars: Vec::new(),
             hiding: Vec::new(),
+            module_env: env.clone(),
             file,
             sc,
             env,
@@ -481,6 +485,7 @@ impl<'a> Checker<'a> {
             inst_slots: HashMap::new(),
             loop_vars: Vec::new(),
             hiding: Vec::new(),
+            module_env: Env::new(),
             file,
             sc: Rc::new(Scope {
                 names: HashMap::new(),
