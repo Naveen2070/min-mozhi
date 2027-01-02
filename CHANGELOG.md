@@ -85,6 +85,7 @@ refused.
 - Payloads sized by a module `const` are width-checked (BUG-214).
 - `foreach` in a `fn` reads the array its name holds, with that array's length
   and sign (BUG-218, 221).
+- A `let` in a `fn` cannot overwrite a `foreach` loop index (BUG-223).
 - A computed value on an instance port keeps its width in the Verilog
   (BUG-219).
 - The clock-crossing, combinational-loop and driver checks can no longer be
