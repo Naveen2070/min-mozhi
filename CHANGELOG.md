@@ -78,6 +78,9 @@ refused.
 - A loop or `match` variable that reuses a name means the variable in every
   backend (BUG-204, 208, 212).
 - Payloads sized by a module `const` are width-checked (BUG-214).
+- A nested `foreach` in a `fn` loops over the array (BUG-218).
+- A computed value on an instance port keeps its width in the Verilog
+  (BUG-219).
 - The clock-crossing, combinational-loop and driver checks can no longer be
   bypassed through a bundle field, `const if`, `sync loop`, a synchronizer
   expression or non-default parameters (BUG-152..157).

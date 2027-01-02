@@ -33,7 +33,7 @@ entries to the last range file and a row here.**
 | BUG-181–190 | [`bugs/bug-181-190.md`](bugs/bug-181-190.md) | 10      |
 | BUG-191–200 | [`bugs/bug-191-200.md`](bugs/bug-191-200.md) | 10      |
 | BUG-201–210 | [`bugs/bug-201-210.md`](bugs/bug-201-210.md) | 10      |
-| BUG-211–220 | [`bugs/bug-211-220.md`](bugs/bug-211-220.md) | 7       |
+| BUG-211–220 | [`bugs/bug-211-220.md`](bugs/bug-211-220.md) | 9       |
 
 ## Every bug
 
@@ -258,6 +258,8 @@ records.
 | **BUG-215** | 🟡 MEDIUM   | FIXED 2027-01-02                                                                      | [An empty `sync loop` range still runs](bugs/bug-211-220.md#bug-215-medium-fixed-2027-01-02---an-empty-sync-loop-range-still-runs)                                                                                                                                                                                                                                                                               |
 | **BUG-216** | 🟡 MEDIUM   | OPEN                                                                                  | [`expect` with a `match` on an enum port is false in `mimz test`](bugs/bug-211-220.md#bug-216-medium-open---expect-with-a-match-on-an-enum-port-is-false-in-mimz-test)                                                                                                                                                                                                                                           |
 | **BUG-217** | ⚪ LOW      | OPEN                                                                                  | [`compile` does not finish on a huge `repeat`](bugs/bug-211-220.md#bug-217-low-open---compile-does-not-finish-on-a-huge-repeat)                                                                                                                                                                                                                                                                                  |
+| **BUG-218** | 🟠 HIGH     | FIXED 2027-01-02                                                                      | [A nested `foreach` in a `fn` could loop over an outer element](bugs/bug-211-220.md#bug-218-high-fixed-2027-01-02---a-nested-foreach-in-a-fn-could-loop-over-an-outer-element)                                                                                                                                                                                                                                   |
+| **BUG-219** | 🟠 HIGH     | FIXED 2027-01-02                                                                      | [A computed value on an instance port lost its width in the Verilog](bugs/bug-211-220.md#bug-219-high-fixed-2027-01-02---a-computed-value-on-an-instance-port-lost-its-width-in-the-verilog)                                                                                                                                                                                                                     |
 
 ## Still open
 
