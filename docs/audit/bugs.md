@@ -34,7 +34,7 @@ entries to the last range file and a row here.**
 | BUG-191–200 | [`bugs/bug-191-200.md`](bugs/bug-191-200.md) | 10      |
 | BUG-201–210 | [`bugs/bug-201-210.md`](bugs/bug-201-210.md) | 10      |
 | BUG-211–220 | [`bugs/bug-211-220.md`](bugs/bug-211-220.md) | 10      |
-| BUG-221–230 | [`bugs/bug-221-230.md`](bugs/bug-221-230.md) | 4       |
+| BUG-221–230 | [`bugs/bug-221-230.md`](bugs/bug-221-230.md) | 5       |
 
 ## Every bug
 
@@ -266,6 +266,7 @@ records.
 | **BUG-222** | 🟡 MEDIUM   | FIXED 2027-01-02                                                                      | [A `let` copying a whole array passed `check`](bugs/bug-221-230.md#bug-222-medium-fixed-2027-01-02---a-let-copying-a-whole-array-passed-check)                                                                                                                                                                                                                                                                   |
 | **BUG-223** | 🟡 MEDIUM   | FIXED 2027-01-02                                                                      | [A `let` could overwrite a `fn` `foreach`'s loop index](bugs/bug-221-230.md#bug-223-medium-fixed-2027-01-02---a-let-could-overwrite-a-fn-foreachs-loop-index)                                                                                                                                                                                                                                                    |
 | **BUG-224** | 🟡 MEDIUM   | OPEN                                                                                  | [`>>` on a signed bundle field shifts in zeros in the Verilog](bugs/bug-221-230.md#bug-224-medium-open----on-a-signed-bundle-field-shifts-in-zeros-in-the-verilog)                                                                                                                                                                                                                                               |
+| **BUG-225** | 🟡 MEDIUM   | OPEN                                                                                  | [A bundle register's chained parameter default can take a module name](bugs/bug-221-230.md#bug-225-medium-open---a-bundle-registers-chained-parameter-default-can-take-a-module-name)                                                                                                                                                                                                                            |
 
 ## Still open
 
@@ -291,3 +292,4 @@ records.
 | **BUG-217** | ⚪ LOW    | [`compile` does not finish on a huge `repeat`](bugs/bug-211-220.md#bug-217-low-open---compile-does-not-finish-on-a-huge-repeat)                                                                                                                          |
 | **BUG-220** | 🟡 MEDIUM | [`mimz test` reads a parametric bundle port at its default width](bugs/bug-211-220.md#bug-220-medium-open---mimz-test-reads-a-parametric-bundle-port-at-its-default-width)                                                                               |
 | **BUG-224** | 🟡 MEDIUM | [`>>` on a signed bundle field shifts in zeros in the Verilog](bugs/bug-221-230.md#bug-224-medium-open----on-a-signed-bundle-field-shifts-in-zeros-in-the-verilog)                                                                                       |
+| **BUG-225** | 🟡 MEDIUM | [A bundle register's chained parameter default can take a module name](bugs/bug-221-230.md#bug-225-medium-open---a-bundle-registers-chained-parameter-default-can-take-a-module-name)                                                                    |

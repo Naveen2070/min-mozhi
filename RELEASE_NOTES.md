@@ -76,8 +76,10 @@ Each of these now fails `mimz check` because the hardware was wrong:
 ## Known issues
 
 - `expect` with a `match` on an enum port is false in `mimz test` (BUG-216).
-- `mimz test` reads a parametric bundle port at its default width; the
-  Verilog is right (BUG-220).
+- `mimz test` can read a parametric bundle at its default width; the Verilog
+  is right (BUG-220).
+- A bundle register whose parameter default names an earlier parameter can be
+  too narrow when the module reuses that name (BUG-225).
 - `>>` on a `signed` field of a bundle port shifts in zeros in the Verilog
   (BUG-224).
 - `mimz test` cannot read an instance array with a clocked loop variable
