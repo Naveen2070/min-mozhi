@@ -589,16 +589,32 @@ impl<'d, 's> Rw<'d, 's> {
                 hi,
                 body,
                 span,
-            } => SeqStmt::Loop {
-                var: var.clone(),
-                lo: self.expr(lo)?,
-                hi: self.expr(hi)?,
-                body: body
-                    .iter()
-                    .map(|x| self.seq(x, rename))
-                    .collect::<Result<_, _>>()?,
-                span: *span,
-            },
+            } => {
+                // In the body the name is the variable, not what an instance
+                // substitutes for its port, signal or parameter of that name.
+                let mut subst = self.subst.clone();
+                subst.remove(&var.name);
+                let inside = Rw {
+                    insts: self.insts,
+                    enums: self.enums,
+                    bundle_sigs: self.bundle_sigs,
+                    consts: self.consts,
+                    subst: &subst,
+                    func_reg: self.func_reg,
+                    bundle_reg: self.bundle_reg,
+                    imports: self.imports,
+                };
+                SeqStmt::Loop {
+                    var: var.clone(),
+                    lo: self.expr(lo)?,
+                    hi: self.expr(hi)?,
+                    body: body
+                        .iter()
+                        .map(|x| inside.seq(x, rename))
+                        .collect::<Result<_, _>>()?,
+                    span: *span,
+                }
+            }
             // Unreachable: every `SeqStmt::ForEach` in an `on`-block body is
             // lowered before `Rw::seq` ever runs — see
             // `elaborate_module`'s `ModuleItem::On` arm.

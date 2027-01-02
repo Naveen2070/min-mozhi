@@ -354,7 +354,7 @@ impl Emitter<'_> {
                 let (Some(lo_v), Some(hi_v)) = (self.eval_const(lo), self.eval_const(hi)) else {
                     return cont;
                 };
-                let count = (hi_v - lo_v).max(0);
+                let count = hi_v.saturating_sub(lo_v).max(0);
                 if count > self.repeat_budget {
                     self.err(
                         *span,

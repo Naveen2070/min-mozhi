@@ -154,6 +154,17 @@ impl<'a> Checker<'a> {
                     self.expr(file, sc, env, &sl.result_init);
                     let lo_val = self.const_pos(file, env, &sl.lo);
                     self.const_pos(file, env, &sl.hi);
+                    // The counter is unsigned: from below zero it runs the wrong
+                    // number of cycles, or never stops.
+                    if lo_val.is_some_and(|lo| lo < 0) {
+                        self.err(
+                            file,
+                            sl.lo.span,
+                            "E0201",
+                            "a `sync loop` cannot start below zero",
+                            "count from 0 and subtract the offset in the body",
+                        );
+                    }
                     // `var` is a runtime counter, read-only inside the body —
                     // the generated FSM owns incrementing it (see
                     // `ast::sync_loop_lower`) — so, same as `Repeat`'s

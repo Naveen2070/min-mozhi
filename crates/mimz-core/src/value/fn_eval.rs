@@ -149,6 +149,11 @@ pub(super) fn eval_fn_call<R: Resolver>(
         arrays,
         params: &f.params,
     };
+    // A parameter hides a constant of its name, such as the caller's `loop`
+    // variable. The same goes for each `let`, where it binds.
+    for param in &f.params {
+        child.consts.remove(&param.name.name);
+    }
     let v = match eval_fn_stmts(&mut child, &f.stmts)? {
         FnFlow::Returned(v) => v,
         FnFlow::FellThrough => eval(&mut child, &f.tail)?,
@@ -199,6 +204,7 @@ fn eval_fn_stmts(env: &mut FnEnv, stmts: &[FnStmt]) -> Result<FnFlow, Box<Diag>>
                         };
                         env.locals.insert(format!("{}_{i}", local.name.name), v);
                     }
+                    env.consts.remove(&local.name.name);
                     env.arrays
                         .insert(local.name.name.clone(), elems.len() as u32);
                     continue;
@@ -213,6 +219,7 @@ fn eval_fn_stmts(env: &mut FnEnv, stmts: &[FnStmt]) -> Result<FnFlow, Box<Diag>>
                     None => v, // checker not run (e.g. bare sim test); trust the Val width
                 };
                 env.locals.insert(local.name.name.clone(), v);
+                env.consts.remove(&local.name.name);
             }
             FnStmt::If { cond, then, els } => {
                 let c = eval(env, cond)?;

@@ -236,7 +236,7 @@ impl<'a> Checker<'a> {
                     ) else {
                         continue;
                     };
-                    let values: Vec<i128> = if hi_v - lo_v > MAX_REPEAT_CHECKS {
+                    let values: Vec<i128> = if hi_v.saturating_sub(lo_v) > MAX_REPEAT_CHECKS {
                         vec![lo_v, lo_v + 1, hi_v - 1]
                     } else {
                         (lo_v..hi_v).collect()
@@ -278,7 +278,7 @@ impl<'a> Checker<'a> {
                         ) else {
                             continue; // bounds reported by pass 6
                         };
-                        let values: Vec<i128> = if hi_v - lo_v > MAX_REPEAT_CHECKS {
+                        let values: Vec<i128> = if hi_v.saturating_sub(lo_v) > MAX_REPEAT_CHECKS {
                             vec![lo_v, lo_v + 1, hi_v - 1]
                         } else {
                             (lo_v..hi_v).collect()

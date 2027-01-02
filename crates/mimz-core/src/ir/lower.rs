@@ -1705,7 +1705,7 @@ impl<'a> LowerCtx<'a> {
                     .expect("checker guarantees a fn loop's lo bound const-folds");
                 let hi_v = crate::value::const_eval(hi, &self.design.consts)
                     .expect("checker guarantees a fn loop's hi bound const-folds");
-                let count = (hi_v - lo_v).max(0);
+                let count = hi_v.saturating_sub(lo_v).max(0);
                 if count > crate::REPEAT_BUDGET {
                     super::failure::limitation(format!(
                         "`loop` would unroll {count} times, over the limit of {} (S0227)",
@@ -2624,7 +2624,7 @@ impl<'a> LowerCtx<'a> {
                         .expect("checker guarantees an on-block loop's lo bound const-folds");
                     let hi_v = crate::value::const_eval(hi, &self.design.consts)
                         .expect("checker guarantees an on-block loop's hi bound const-folds");
-                    let count = (hi_v - lo_v).max(0);
+                    let count = hi_v.saturating_sub(lo_v).max(0);
                     if count > crate::REPEAT_BUDGET {
                         super::failure::limitation(format!(
                             "`loop` would unroll {count} times, over the limit of {} (S0227)",

@@ -318,3 +318,23 @@ fn a_let_named_like_the_loop_variable_and_a_parameter_is_e0813() {
         assert!(any_code(&src, "E0813"), "{width}-bit parameter");
     }
 }
+
+/// BUG-209: a `sync loop` counter is unsigned, so it cannot start below zero.
+/// BUG-210: huge loop bounds are reported, not overflowed.
+#[test]
+fn negative_sync_loops_and_huge_bounds_are_diagnosed() {
+    let head = "module M {\n  clock clk\n  reset rst\n  in a: bits[8]\n  out y: bits[8]\n";
+    let src = format!(
+        "{head}  sync loop f on rise(clk) (i: -2..2) -> q: bits[8] = 0 {{ q <- q +% a }}\n  \
+         y = f_result\n}}\n"
+    );
+    assert!(any_code(&src, "E0201"), "a negative sync loop start");
+    let huge = "-1..170141183460469231731687303715884105727";
+    for body in [
+        format!("reg r: bits[8] = 0\n  on rise(clk) {{ loop i: {huge} {{ r <- a }} }}\n  y = r"),
+        format!("repeat i: {huge} {{ y = a }}"),
+    ] {
+        // Only that `check` returns, whatever it says.
+        let _ = check_one(&format!("{head}  {body}\n}}\n"));
+    }
+}

@@ -46,7 +46,7 @@ impl<'a> Checker<'a> {
                         self.collect_inst_slots(cx, &r.items, true);
                         continue;
                     };
-                    if hi - lo > MAX_REPEAT_CHECKS {
+                    if hi.saturating_sub(lo) > MAX_REPEAT_CHECKS {
                         self.collect_inst_slots(cx, &r.items, true);
                         continue;
                     }
@@ -80,7 +80,7 @@ impl<'a> Checker<'a> {
                             self.collect_inst_slots(cx, &fe.items, true);
                             continue;
                         };
-                        if hi - lo > MAX_REPEAT_CHECKS {
+                        if hi.saturating_sub(lo) > MAX_REPEAT_CHECKS {
                             self.collect_inst_slots(cx, &fe.items, true);
                             continue;
                         }

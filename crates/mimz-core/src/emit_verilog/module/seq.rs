@@ -53,7 +53,7 @@ impl Emitter<'_> {
                     else {
                         continue;
                     };
-                    let count = (hi_v - lo_v).max(0);
+                    let count = hi_v.saturating_sub(lo_v).max(0);
                     if count > self.repeat_budget {
                         self.err(
                             *span,

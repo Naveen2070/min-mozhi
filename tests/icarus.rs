@@ -1517,9 +1517,17 @@ fn an_imported_type_keeps_its_own_widths() {
 /// BUG-197: a clocked loop's variable is a constant in `mimz test` too.
 #[test]
 fn a_clocked_loop_variable_is_a_constant() {
-    for name in ["slices", "nested", "shadowed", "wires"] {
+    for name in [
+        "slices", "nested", "shadowed", "wires", "fn_calls", "instance",
+    ] {
         sim_and_testbench_pass(&repo().join(format!("tests/fixtures/clocked_loop_{name}.mimz")));
     }
+}
+
+/// BUG-208: a `match` binding hides a constant of its name in the Verilog.
+#[test]
+fn a_match_binding_hides_a_constant_of_its_name() {
+    sim_and_testbench_pass(&repo().join("tests/fixtures/match_binding_shadow.mimz"));
 }
 
 /// BUG-187..190: re-bound constants, a wide tagged enum, and array and bundle

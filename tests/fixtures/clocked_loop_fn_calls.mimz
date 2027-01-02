@@ -1,0 +1,34 @@
+// BUG-206: a `fn` called from a loop reads its own parameters and `let`s, not
+// the caller's loop variable or a module constant of the same name.
+fn bit_at(x: bits[8], i: bits[3]) -> bit { x[i] }
+fn shifted(x: bits[8], n: bits[3]) -> bits[16] {
+  let k = n
+  extend(x << k, 16)
+}
+module M {
+  clock clk
+  reset rst
+  in a: bits[8]
+  out y: bits[8]
+  out z: bits[16]
+  out w: bit
+  const i: int = 3
+  reg r: bits[8] = 0
+  reg s: bits[16] = 0
+  reg t: bit = 0
+  on rise(clk) {
+    loop i: 0..8 { r[i] <- bit_at(a, 7 - i) }
+    loop k: 1..2 { s <- shifted(a, 5) }
+    loop i: 9..10 { t <- bit_at(a, 5) }
+  }
+  y = r
+  z = s
+  w = t
+}
+test "t" for M {
+  a = 0xA7
+  tick(clk)
+  expect y == 229
+  expect z == 5344
+  expect w == 1
+}

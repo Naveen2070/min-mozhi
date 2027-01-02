@@ -1,0 +1,32 @@
+// BUG-208: a `match` binding named like a `const` or a loop variable is the
+// binding, in an index and in a condition too.
+enum E { A, B(v: bits[3]) }
+module M {
+  clock clk
+  reset rst
+  in a: bits[8]
+  out y: bit
+  out z: bit
+  out w: bits[8]
+  const v: int = 3
+  wire e: E = E.B(5)
+  reg r: bit = 0
+  reg q: bits[8] = 0
+  y = match e { E.B(v) => a[v]
+    _ => 0 }
+  on rise(clk) {
+    loop k: 3..4 { r <- match e { E.B(k) => a[k]
+      _ => 0 } }
+    q <- match e { E.B(v) => if v == 5 { 7 } else { a }
+      _ => 0 }
+  }
+  z = r
+  w = q
+}
+test "t" for M {
+  a = 0xA7
+  tick(clk)
+  expect y == 1
+  expect z == 1
+  expect w == 7
+}

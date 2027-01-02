@@ -314,13 +314,13 @@ impl<'a> Checker<'a> {
                         self.collect_items(dcx, &r.items, summaries, in_progress);
                         continue;
                     };
-                    if hi - lo > dcx.repeat_budget {
+                    if hi.saturating_sub(lo) > dcx.repeat_budget {
                         // Over budget: one walk WITHOUT the loop variable,
                         // so indexed extents degrade to Dynamic/Unknown.
                         self.collect_items(dcx, &r.items, summaries, in_progress);
                         continue;
                     }
-                    dcx.repeat_budget -= (hi - lo).max(0);
+                    dcx.repeat_budget -= hi.saturating_sub(lo).max(0);
                     for v in lo..hi {
                         let shadowed = dcx
                             .env

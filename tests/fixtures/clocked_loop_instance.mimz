@@ -1,0 +1,33 @@
+// BUG-207: in an instantiated module, a loop variable keeps its meaning beside
+// a port and a parameter of its name.
+module C(K: int = 5) {
+  clock clk
+  reset rst
+  in i: bits[8]
+  out z: bits[16]
+  out k: bits[8]
+  reg r: bits[16] = 0
+  reg q: bits[8] = 0
+  on rise(clk) {
+    loop i: 5..6 { r <- i }
+    loop K: 1..3 { q <- K }
+  }
+  z = r
+  k = q
+}
+module M {
+  clock clk
+  reset rst
+  in a: bits[8]
+  out y: bits[16]
+  out x: bits[8]
+  let u = C() { clk: clk, rst: rst, i: a }
+  y = u.z
+  x = u.k
+}
+test "t" for M {
+  a = 0xA7
+  tick(clk)
+  expect y == 5
+  expect x == 2
+}
