@@ -67,6 +67,10 @@ impl<'a> Checker<'a> {
         // Seed the signal environment with concrete param types.
         for param in &func.params {
             let ty = self.resolve_ty(&mut cx, &param.ty);
+            if matches!(ty, Ty::Array { .. }) {
+                // `$` is in no user name, so nothing hides this entry.
+                cx.sigs.insert(array_key(&param.name.name), ty.clone());
+            }
             cx.sigs.insert(param.name.name.clone(), ty);
         }
         let ret_ty = self.resolve_ty(&mut cx, &func.ret);
@@ -302,7 +306,13 @@ impl<'a> Checker<'a> {
                         cx.leave_loop(hides);
                     }
                     ForEachSource::Elements(arr) => {
-                        let elem_ty = match cx.sigs.get(&arr.name).cloned() {
+                        // The latest array of this name: an element or a
+                        // scalar `let` that took it is not one.
+                        let source = match cx.sigs.get(&arr.name) {
+                            Some(t @ (Ty::Array { .. } | Ty::Memory { .. })) => Some(t),
+                            _ => cx.sigs.get(&array_key(&arr.name)),
+                        };
+                        let elem_ty = match source.cloned() {
                             Some(Ty::Array {
                                 elem_width,
                                 elem_signed,
@@ -482,6 +492,10 @@ impl<'a> Checker<'a> {
         };
         self.resolve_ty_silent(&mut fcx, ty)
     }
+}
+
+fn array_key(name: &str) -> String {
+    format!("{name}$array")
 }
 
 /// Whether a value of type `ty` is `signed`; `None` for a constant, which

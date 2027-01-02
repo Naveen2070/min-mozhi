@@ -411,7 +411,11 @@ impl Emitter<'_> {
                                             &fname,
                                             conn.signal.span,
                                         );
-                                        let r = self.sized_bundle_branch(&value, &fty);
+                                        let mut r = self.sized_bundle_branch(&value, &fty);
+                                        if needs_wire(&fty, &value, &r) {
+                                            let decl = self.width_subst(&fty, &Default::default());
+                                            r = self.hoist_typed_wire(decl.trim_end(), &r);
+                                        }
                                         port_conns.push(format!(".{}_{}({})", name.name, fname, r));
                                     }
                                 } else {
@@ -425,14 +429,7 @@ impl Emitter<'_> {
                                 }
                             } else {
                                 let mut sig = self.expr(&conn.signal);
-                                // A signed value that is not a bare name, and
-                                // any that computes, goes through a wire as
-                                // wide as the port: some tools size a port
-                                // connection by itself (BUG-110, 219).
-                                if (matches!(ty, Type::Signed(_))
-                                    && !super::super::expr::is_plain_identifier(&sig))
-                                    || (matches!(ty, Type::Bits(_)) && computes(&conn.signal))
-                                {
+                                if needs_wire(ty, &conn.signal, &sig) {
                                     let decl = self.width_subst(ty, &args);
                                     sig = self.hoist_typed_wire(decl.trim_end(), &sig);
                                 } else if sig.starts_with("$signed(")
@@ -531,6 +528,14 @@ impl Emitter<'_> {
             port_conns.join(", ")
         ));
     }
+}
+
+/// A signed value that is not a bare name, and any that computes, goes through
+/// a wire as wide as the port: some tools size a port connection by itself
+/// (BUG-110, 219).
+fn needs_wire(ty: &Type, value: &Expr, text: &str) -> bool {
+    (matches!(ty, Type::Signed(_)) && !super::super::expr::is_plain_identifier(text))
+        || (matches!(ty, Type::Bits(_)) && computes(value))
 }
 
 /// Whether the width of `e`'s Verilog depends on what it is assigned to.

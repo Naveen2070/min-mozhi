@@ -368,3 +368,12 @@ fn an_empty_sync_loop_range_is_e0201() {
         assert!(any_code(&src, "E0201"), "{range}");
     }
 }
+
+/// BUG-218: an outer element of the array's name left the inner loop unchecked.
+#[test]
+fn a_nested_foreach_body_is_width_checked() {
+    let src = "fn f(W: bits[8][2]) -> bits[8] {\n  foreach W in W { foreach k in W { return \
+               extend(k, 12) } }\n  0\n}\nmodule M {\n  in a: bits[8]\n  out y: bits[8]\n  \
+               y = f([a, a])\n}\n";
+    assert!(any_code(src, "E0804"));
+}

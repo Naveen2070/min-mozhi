@@ -29,9 +29,9 @@ struct Scope {
     bound: HashSet<String>,
     /// Bound names that go by another one.
     renamed: HashMap<String, String>,
-    /// Names a `foreach` element has taken, with what each meant before: a
-    /// `foreach` source is the array, never an element of an outer loop.
-    behind_element: HashMap<String, Option<String>>,
+    /// The `reg` holding the latest array bound to each name, which is what a
+    /// `foreach` reads: an element or a scalar `let` of that name is not one.
+    arrays: HashMap<String, String>,
     /// Shape of each name declared in this block itself, not an outer one.
     here: HashMap<String, Shape>,
     /// `let`s of a constant, read as the constant expression itself.
@@ -130,7 +130,6 @@ impl Lower<'_> {
         self.scope.counters.remove(&name.name);
         self.scope.renamed.remove(&name.name);
         self.scope.constant.remove(&name.name);
-        self.scope.behind_element.remove(&name.name);
     }
 
     /// Brings a loop, `foreach` or `match` variable into scope. One named like
@@ -165,6 +164,9 @@ impl Lower<'_> {
                 }),
                 _ => None,
             };
+            self.scope
+                .arrays
+                .insert(p.name.name.clone(), p.name.name.clone());
             if let Some(shape) = shape {
                 self.elements.insert(p.name.name.clone(), shape);
             }
@@ -191,7 +193,6 @@ impl Lower<'_> {
     /// The Verilog name of a declaration of `name`: its own if every earlier
     /// one has this shape, unless `fresh` asks for one nothing else writes.
     fn declare(&mut self, name: &str, shape: Shape, fresh: bool) {
-        self.scope.behind_element.remove(name);
         let seen = self.shapes.entry(name.to_string()).or_default();
         let found = seen.iter().position(|s| *s == shape).filter(|_| !fresh);
         let i = found.unwrap_or_else(|| {
@@ -235,6 +236,9 @@ impl Lower<'_> {
         }
         if let Some(new) = self.scope.renamed.get(&name) {
             local.name.name = new.clone();
+        }
+        if matches!(local.value.kind, ExprKind::ArrayLit(_)) {
+            self.scope.arrays.insert(name, local.name.name.clone());
         }
     }
 
@@ -382,22 +386,13 @@ impl Lower<'_> {
                         }
                         ForEachSource::Elements(array) => {
                             element = self.elements.get(&array.name).copied();
-                            let new = match self.scope.behind_element.get(&array.name) {
-                                Some(before) => before.as_ref(),
-                                None => self.scope.renamed.get(&array.name),
-                            };
-                            if let Some(new) = new {
+                            if let Some(new) = self.scope.arrays.get(&array.name) {
                                 array.name = new.clone();
                             }
                         }
                     }
                     let outer = self.scope.clone();
                     self.scope.here.clear();
-                    let source_name = var.name.clone();
-                    let before = match outer.behind_element.get(&source_name) {
-                        Some(before) => before.clone(),
-                        None => outer.renamed.get(&source_name).cloned(),
-                    };
                     self.bind(var);
                     if counted {
                         self.scope.counters.insert(var.name.clone());
@@ -414,7 +409,6 @@ impl Lower<'_> {
                         }
                         self.declare(&var.name, (width, signed, 0), fresh);
                         self.scope.bound.insert(var.name.clone());
-                        self.scope.behind_element.insert(source_name, before);
                         if let Some(new) = self.scope.renamed.get(&var.name) {
                             var.name = new.clone();
                         }

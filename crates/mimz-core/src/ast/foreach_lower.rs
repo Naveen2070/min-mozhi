@@ -54,6 +54,9 @@ pub fn array_like_len(name: &str, items: &[ModuleItem]) -> Option<(Type, Expr)> 
 /// sibling module items to resolve against; the only legal source is one of
 /// the `fn`'s own array-typed `FnParam`s.
 pub fn array_like_len_fn(name: &str, params: &[FnParam]) -> Option<(Type, Expr)> {
+    // An array `let` that took a parameter's name may go by `name$N`
+    // (`fn_lower`); its length is the parameter's.
+    let name = name.split('$').next().unwrap_or(name);
     params.iter().find_map(|p| match &p.ty {
         Type::Array { elem, len } if p.name.name == name => {
             Some((elem.as_ref().clone(), len.as_ref().clone()))

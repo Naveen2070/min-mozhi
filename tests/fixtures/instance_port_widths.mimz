@@ -5,6 +5,10 @@ module Sub { in d: bits[8]
 module S5 { in d: bits[5]
  out z: bits[5]
  z = d }
+bundle B { u: bits[8], v: signed[8] }
+module Q { in d: B
+ out z: bits[8]
+ z = d.u ^ unsigned(d.v) }
 module M {
  in a: bits[8]
  out y1: bits[8]
@@ -21,6 +25,9 @@ module M {
  let s5 = Sub() { d: if a[0] { extend(a[3:0], 8) -% extend(a[7:4], 8) } else { 0 } }
  let s6 = Sub() { d: extend(a[3:0], 8) ^ (extend(a[3:0], 8) *% extend(a[7:4], 8)) }
  let s7 = Sub() { d: extend(a[3:0] +% a[7:4], 8) }
+ out y8: bits[8]
+ let s8 = Q() { d: { u: a[3:0] * a[7:4], v: extend(signed(a[7:4]), 8) } }
+ y8 = s8.z
  y1 = s1.z
  y2 = s2.z
  y3 = s3.z
@@ -37,4 +44,5 @@ test "t" for M { a = 61
  expect y5 == 10
  expect y6 == 42
  expect y7 == 0
+ expect y8 == 36
 }
