@@ -15,7 +15,8 @@
 //! [`Sim::snapshot`] returns every signal's current value: the per-cycle seam
 //! the VCD writer and the console tracer (B5) both consume.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::borrow::Cow;
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use mimz_core::REPEAT_BUDGET;
 use mimz_core::ast::{AssertStmt, Edge, Expr, FuncDecl, SeqStmt};
@@ -419,7 +420,8 @@ impl Sim {
         let mut known = self.leaves.clone();
         known.extend(self.regs.iter().map(|(k, v)| (k.clone(), v.clone())));
         CombEnv {
-            consts: &self.design.consts,
+            consts: Cow::Borrowed(&self.design.consts),
+            loop_vars: BTreeSet::new(),
             known,
             comb: &self.design.comb,
             widths: &self.widths,
@@ -666,24 +668,31 @@ fn run_seq(
                         .with_code("S0227"),
                     ));
                 }
-                // Bind the loop variable into `known` (owned, mutable leaf
-                // storage) for each iteration — `consts` is an immutable
-                // borrow and can't host a per-iteration value. Shadow the
-                // previous binding (if any) and restore it after, same
-                // discipline as every other compile-time loop variable here.
+                // The variable is a constant in each iteration, as in the
+                // unrolled Verilog (BUG-197): a value in `known`, and an
+                // integer in `consts` for widths and slice bounds. What had
+                // the name before is restored afterwards.
+                let name = &var.name;
+                let known = env.known.get(name).cloned();
+                let int = env.consts.get(name).copied();
+                let nested = !env.loop_vars.insert(name.clone());
                 let mut i = lo_v;
                 while i < hi_v {
-                    let shadowed = env.known.insert(var.name.clone(), Val::from_int(i));
+                    env.known.insert(name.clone(), Val::from_int(i));
+                    env.consts.to_mut().insert(name.clone(), i);
                     run_seq(env, body, next, next_mems, widths, cover_hits)?;
-                    match shadowed {
-                        Some(v) => {
-                            env.known.insert(var.name.clone(), v);
-                        }
-                        None => {
-                            env.known.remove(&var.name);
-                        }
-                    }
                     i += 1;
+                }
+                match known {
+                    Some(v) => env.known.insert(name.clone(), v),
+                    None => env.known.remove(name),
+                };
+                match int {
+                    Some(v) => env.consts.to_mut().insert(name.clone(), v),
+                    None => env.consts.to_mut().remove(name),
+                };
+                if !nested {
+                    env.loop_vars.remove(name);
                 }
             }
             // Unreachable: every `SeqStmt::ForEach` in an `on`-block body is
@@ -787,7 +796,11 @@ fn collect_seq_cover_hits(
 /// Resolver over a frozen state: `known` (regs + leaves) are leaf values;
 /// combinational signals resolve through `comb` (memoized, cycle-detected).
 struct CombEnv<'a> {
-    consts: &'a BTreeMap<String, i128>,
+    /// Owned only inside a `loop`, which adds its variable.
+    consts: Cow<'a, BTreeMap<String, i128>>,
+    /// The variables of the enclosing `loop`s: constants, whatever else
+    /// has their name.
+    loop_vars: BTreeSet<String>,
     known: BTreeMap<String, Val>,
     comb: &'a BTreeMap<String, Expr>,
     widths: &'a BTreeMap<String, Width>,
@@ -815,10 +828,11 @@ impl CombEnv<'_> {
 impl Resolver for CombEnv<'_> {
     /// A signal may share a file `const`'s name, and then it is not one.
     fn is_constant(&self, name: &str) -> bool {
-        self.ints().contains_key(name)
-            && !self.widths.contains_key(name)
-            && !self.known.contains_key(name)
-            && !self.comb.contains_key(name)
+        self.loop_vars.contains(name)
+            || self.ints().contains_key(name)
+                && !self.widths.contains_key(name)
+                && !self.known.contains_key(name)
+                && !self.comb.contains_key(name)
     }
     fn is_mem(&self, name: &str) -> bool {
         self.mem_meta.contains_key(name)
@@ -898,7 +912,7 @@ impl Resolver for CombEnv<'_> {
         Err(format!("unknown signal `{name}`"))
     }
     fn ints(&self) -> &BTreeMap<String, i128> {
-        self.consts
+        &self.consts
     }
     fn funcs(&self) -> Option<&HashMap<String, FuncDecl>> {
         Some(self.funcs)

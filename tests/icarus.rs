@@ -1514,6 +1514,14 @@ fn an_imported_type_keeps_its_own_widths() {
     sim_and_testbench_pass(&repo().join("tests/fixtures/fn_values/imported_types.mimz"));
 }
 
+/// BUG-197: a clocked loop's variable is a constant in `mimz test` too.
+#[test]
+fn a_clocked_loop_variable_is_a_constant() {
+    for name in ["slices", "nested"] {
+        sim_and_testbench_pass(&repo().join(format!("tests/fixtures/clocked_loop_{name}.mimz")));
+    }
+}
+
 /// BUG-187..190: re-bound constants, a wide tagged enum, and array and bundle
 /// arguments.
 #[test]

@@ -1,0 +1,39 @@
+// BUG-197: in a clocked `loop`, a slice, compare and `trunc` of the loop variable.
+module M {
+  clock clk
+  reset rst
+  in a: bits[8]
+  out x: bits[8]
+  out y: bits[8]
+  out z: bits[4]
+  out w: bits[8]
+  reg r: bits[8] = 0
+  reg s: bits[8] = 0
+  reg t: bits[4] = 0
+  reg u: bits[8] = 0
+  on rise(clk) {
+    loop i: 2..4 {
+      if a == i - 1 { r <- i + 1 }
+      s <- trunc(a * i, 8)
+      t <- a[i+3:i]
+      if i - 3 == 0 { u <- a +% i }
+    }
+  }
+  x = r
+  y = s
+  z = t
+  w = u
+}
+test "t" for M {
+  a = 1
+  tick(clk)
+  expect x == 3
+  expect y == 3
+  expect z == 0
+  expect w == 4
+  a = 200
+  tick(clk)
+  expect y == 88
+  expect z == 9
+  expect w == 203
+}

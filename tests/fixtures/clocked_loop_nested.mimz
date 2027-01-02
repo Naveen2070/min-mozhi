@@ -1,0 +1,57 @@
+// BUG-197: in a clocked `loop`, nested loops, memory and bit writes, runtime shifts.
+module M {
+  clock clk
+  reset rst
+  in a: bits[8]
+  out o1: bits[8]
+  out o2: bits[8]
+  out o3: bits[8]
+  out o4: bits[8]
+  out o5: bits[1]
+  out o6: bits[8]
+  reg p: bits[8] = 0
+  reg q: bits[8] = 0
+  reg r: bits[8] = 0
+  reg s: bits[8] = 0
+  reg t: bits[1] = 0
+  reg u: bits[8] = 0
+  mem m: bits[8][8] = 0
+  on rise(clk) {
+    loop i: 0..3 {
+      m[i] <- a +% i
+      p[i] <- a[i + 1]
+      if a == i * 2 { q <- trunc(a << i, 8) }
+    }
+    loop i: 1..3 {
+      loop j: i..4 {
+        if a[j - i] == 1 { r <- {a[j - 1:0], a[7:j]} }
+      }
+      if i + 1 == a { s <- extend(a[i], 8) }
+    }
+    loop k: 2..3 {
+      t <- a[k]
+      if a[1:0] == 0 { u <- a >> k } else { u <- a -% k }
+    }
+  }
+  o1 = p
+  o2 = q
+  o3 = r
+  o4 = s
+  o5 = t
+  o6 = u +% m[2]
+}
+test "t" for M {
+  a = 0
+  tick(clk)
+  expect o2 == 0
+  a = 2
+  tick(clk)
+  expect o2 == 4
+  expect o4 == 1
+  expect o5 == 0
+  expect o6 == 4
+  a = 4
+  tick(clk)
+  expect o2 == 16
+  expect o6 == 7
+}
