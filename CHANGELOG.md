@@ -38,6 +38,8 @@ refused.
   of its own, so mixing it with other widths or `signed` is refused (BUG-187).
   `let k = 5`, then `let k = 6` in an `if`, is `bits[3]`: returning it as
   `bits[8]` now needs `extend(k, 8)`.
+- May break: a `loop`, `repeat` or `foreach` variable named like a signal is
+  now width-checked as the variable, not the signal (BUG-202).
 
 ### Fixed
 

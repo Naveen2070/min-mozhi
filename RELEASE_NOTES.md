@@ -27,6 +27,8 @@ Each of these now fails `mimz check` because the hardware was wrong:
 - A child module that leaves bits undriven, or drives them twice, only with
   non-default parameters.
 - A second `reset` that no instance uses (new error `E0305`).
+- A `loop`, `repeat` or `foreach` variable named like a signal, holding a value
+  too wide for its target. It was cut short.
 - A `=` drive at a runtime index, such as `q[a] = d` (`E0201`).
 - An array argument to a `fn` with elements wider than, or signed differently
   from, the parameter. They were silently truncated.
@@ -62,8 +64,6 @@ Each of these now fails `mimz check` because the hardware was wrong:
 
 - A `fn` cannot return a bundle (BUG-10).
 - A `fn` with no parameters gives Verilog that does not build (BUG-176).
-- A `loop` variable named like a signal is width-checked as the signal, so a
-  value can be cut short (BUG-202).
 - `mem` lowers to an `initial` block: FPGA-only and not resettable (BUG-32).
   ASIC support is planned for 0.5.0.
 - Several hazards are not checked yet, such as a clock crossing through an
