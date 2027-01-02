@@ -275,6 +275,20 @@ struct Wcx<'a> {
     inst_slots: InstSlots,
 }
 
+impl<'a> Wcx<'a> {
+    /// A `repeat`, `loop` or `foreach` variable is a constant that hides a
+    /// signal of its name for the length of the body (BUG-202).
+    fn hide_signal(&mut self, name: &str) -> Option<Ty<'a>> {
+        self.sigs.remove(name)
+    }
+
+    fn unhide_signal(&mut self, name: &str, ty: Option<Ty<'a>>) {
+        if let Some(ty) = ty {
+            self.sigs.insert(name.to_string(), ty);
+        }
+    }
+}
+
 /// Instance array name -> declared indices (`None`: not enumerable).
 type InstSlots = HashMap<String, Option<HashSet<i128>>>;
 

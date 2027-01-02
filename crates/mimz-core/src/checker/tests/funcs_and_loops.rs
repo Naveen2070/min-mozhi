@@ -260,3 +260,28 @@ fn fn_loop_width_bug_independent_of_loop_var_reports_once() {
         "expected exactly one E0415 for a loop-var-independent bug, got {count}: {diags:?}"
     );
 }
+
+/// BUG-202: a loop variable hides a signal of its name, so the value that is
+/// width-checked is the variable's.
+#[test]
+fn a_loop_variable_hides_a_signal_of_its_name() {
+    for body in [
+        "on rise(clk) { loop i: 5..6 { r <- i } }\n  y = r",
+        "on rise(clk) { foreach i in 5..6 { r <- i } }\n  y = r",
+        "repeat i: 5..6 { y = i }",
+        "foreach i in 5..6 { y = i }",
+    ] {
+        let src = format!(
+            "module M {{\n  clock clk\n  reset rst\n  in i: bits[2]\n  out y: bits[2]\n  \
+             reg r: bits[2] = 0\n  {body}\n}}\n"
+        );
+        assert!(any_code(&src, "E0405"), "{body}");
+    }
+    for stmt in ["loop i: 5..6", "foreach i in 5..6"] {
+        let src = format!(
+            "fn f(i: bits[2]) -> bits[2] {{\n  {stmt} {{ return i }}\n  i\n}}\n\
+             module M {{\n  in a: bits[2]\n  out y: bits[2]\n  y = f(a)\n}}\n"
+        );
+        assert!(any_code(&src, "E0405"), "{stmt} in a fn");
+    }
+}

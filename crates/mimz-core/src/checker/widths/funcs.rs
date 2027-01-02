@@ -225,6 +225,7 @@ impl<'a> Checker<'a> {
                     } else {
                         (lo_v..hi_v).collect()
                     };
+                    let hidden = cx.hide_signal(&var.name);
                     let sigs_before = cx.sigs.clone();
                     for v in values {
                         let shadowed = cx
@@ -239,6 +240,7 @@ impl<'a> Checker<'a> {
                         }
                     }
                     cx.sigs = sigs_before;
+                    cx.unhide_signal(&var.name, hidden);
                 }
                 // Same "raw body + cx.env/cx.sigs shadow" delegation as
                 // `ModuleItem::ForEach`/`SeqStmt::ForEach` above, for the
@@ -265,6 +267,7 @@ impl<'a> Checker<'a> {
                         } else {
                             (lo_v..hi_v).collect()
                         };
+                        let hidden = cx.hide_signal(&var.name);
                         let sigs_before = cx.sigs.clone();
                         for v in values {
                             let shadowed = cx
@@ -279,6 +282,7 @@ impl<'a> Checker<'a> {
                             }
                         }
                         cx.sigs = sigs_before;
+                        cx.unhide_signal(&var.name, hidden);
                     }
                     ForEachSource::Elements(arr) => {
                         let elem_ty = match cx.sigs.get(&arr.name).cloned() {

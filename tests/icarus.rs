@@ -1517,7 +1517,7 @@ fn an_imported_type_keeps_its_own_widths() {
 /// BUG-197: a clocked loop's variable is a constant in `mimz test` too.
 #[test]
 fn a_clocked_loop_variable_is_a_constant() {
-    for name in ["slices", "nested"] {
+    for name in ["slices", "nested", "shadowed"] {
         sim_and_testbench_pass(&repo().join(format!("tests/fixtures/clocked_loop_{name}.mimz")));
     }
 }

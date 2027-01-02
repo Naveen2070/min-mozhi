@@ -1,0 +1,41 @@
+// BUG-202: loop variables named like an input and a `fn` parameter.
+fn f(i: bits[2], a: bits[8]) -> bits[8] {
+  let acc = a
+  loop i: 5..7 { let acc = acc +% i }
+  foreach i in 1..3 { let acc = acc +% i }
+  acc +% extend(i, 8)
+}
+module M {
+  clock clk
+  reset rst
+  in i: bits[2]
+  in a: bits[8]
+  out o1: bits[8]
+  out o2: bits[8]
+  out o3: bits[8]
+  out o4: bits[8]
+  out o5: bits[8]
+  reg p: bits[8] = 0
+  reg q: bits[8] = 0
+  reg s: bits[8] = 0
+  repeat i: 0..8 { o4[i] = a[i] }
+  on rise(clk) {
+    loop i: 5..6 { p <- i + 1 }
+    foreach i in 2..3 { q <- trunc(a << i, 8) +% i }
+    s <- extend(i, 8)
+  }
+  o1 = p
+  o2 = q
+  o3 = s
+  o5 = f(i, a)
+}
+test "t" for M {
+  i = 3
+  a = 10
+  tick(clk)
+  expect o1 == 6
+  expect o2 == 42
+  expect o3 == 3
+  expect o4 == 10
+  expect o5 == 27
+}

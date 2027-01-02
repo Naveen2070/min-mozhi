@@ -205,6 +205,7 @@ impl<'a> Checker<'a> {
                     } else {
                         (lo..hi).collect()
                     };
+                    let hidden = cx.hide_signal(&r.var.name);
                     for v in values {
                         let shadowed = cx
                             .env
@@ -218,6 +219,7 @@ impl<'a> Checker<'a> {
                             break; // one iteration's worth of errors is enough
                         }
                     }
+                    cx.unhide_signal(&r.var.name, hidden);
                 }
                 ModuleItem::Enum(e) => self.size_enum(cx, e),
                 ModuleItem::ConstIf {
@@ -270,6 +272,7 @@ impl<'a> Checker<'a> {
                         } else {
                             (lo_v..hi_v).collect()
                         };
+                        let hidden = cx.hide_signal(&fe.var.name);
                         for v in values {
                             let shadowed = cx
                                 .env
@@ -283,6 +286,7 @@ impl<'a> Checker<'a> {
                                 break;
                             }
                         }
+                        cx.unhide_signal(&fe.var.name, hidden);
                     }
                     ForEachSource::Elements(arr) => {
                         let elem_ty = match cx.sigs.get(&arr.name).cloned() {
@@ -391,6 +395,7 @@ impl<'a> Checker<'a> {
                     } else {
                         (lo_v..hi_v).collect()
                     };
+                    let hidden = cx.hide_signal(&var.name);
                     for v in values {
                         let shadowed = cx
                             .env
@@ -402,6 +407,7 @@ impl<'a> Checker<'a> {
                             break;
                         }
                     }
+                    cx.unhide_signal(&var.name, hidden);
                 }
                 // Same "raw body + cx.env/cx.sigs shadow" delegation as
                 // `ModuleItem::ForEach` above, for the same cross-file
@@ -421,6 +427,7 @@ impl<'a> Checker<'a> {
                         } else {
                             (lo_v..hi_v).collect()
                         };
+                        let hidden = cx.hide_signal(&var.name);
                         for v in values {
                             let shadowed = cx
                                 .env
@@ -432,6 +439,7 @@ impl<'a> Checker<'a> {
                                 break;
                             }
                         }
+                        cx.unhide_signal(&var.name, hidden);
                     }
                     ForEachSource::Elements(arr) => {
                         let elem_ty = match cx.sigs.get(&arr.name).cloned() {
