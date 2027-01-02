@@ -1677,7 +1677,8 @@ because the `_` alternative provides no binding for `x`.
   loop re-binds is a variable, with the width and sign of its value (BUG-187).
   A loop variable hides a signal of its name where it is read; a `fn` `let` may
   not be both an outer name and the loop variable (E0813), and a `sync loop`
-  cannot start below zero (E0201).
+  cannot start below zero or be empty (E0201). A payload sized by a module's
+  `const` or parameter is width-checked.
 - **v0.2.40 (2026-12-29):** a module's own registers use its first `reset`; a
   later `reset` that no instance uses is E0305. Section 6 rule 7: a `=` drive
   cannot use a runtime index (E0201).

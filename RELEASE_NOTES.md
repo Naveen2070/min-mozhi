@@ -31,8 +31,10 @@ Each of these now fails `mimz check` because the hardware was wrong:
   too wide for its target. It was cut short.
 - A `fn` `let` inside a loop named like both the loop variable and an outer
   binding (E0813).
-- A `sync loop` that starts below zero (E0201). It ran the wrong number of
-  cycles.
+- A `sync loop` that starts below zero or has an empty range (E0201). It ran
+  the wrong number of cycles.
+- An enum payload sized by a module `const` that gets or gives a value of
+  another width. It was not checked.
 - A `=` drive at a runtime index, such as `q[a] = d` (`E0201`).
 - An array argument to a `fn` with elements wider than, or signed differently
   from, the parameter. They were silently truncated.
@@ -69,6 +71,7 @@ Each of these now fails `mimz check` because the hardware was wrong:
 
 ## Known issues
 
+- `expect` with a `match` on an enum port is false in `mimz test` (BUG-216).
 - `mimz test` cannot read an instance array with a clocked loop variable
   (BUG-211).
 - A `fn` cannot return a bundle (BUG-10).

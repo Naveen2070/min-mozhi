@@ -42,7 +42,10 @@ refused.
   now width-checked as the variable, not the signal (BUG-202).
 - May break: a `fn` `let` inside a loop may not share its name with both the
   loop variable and an outer binding (E0813).
-- May break: a `sync loop` cannot start below zero (E0201, BUG-209).
+- May break: a `sync loop` cannot start below zero, or have an empty range
+  (E0201, BUG-209, 215).
+- May break: a payload sized by a module `const` or parameter is now
+  width-checked where it is built and bound (BUG-214).
 
 ### Fixed
 
@@ -72,6 +75,9 @@ refused.
   own names in `mimz test` (BUG-206, 207).
 - A `match` binding named like a constant gave wrong hardware (BUG-208).
 - `check` no longer panics on huge loop bounds (BUG-210).
+- A loop or `match` variable that reuses a name means the variable in every
+  backend (BUG-204, 208, 212).
+- Payloads sized by a module `const` are width-checked (BUG-214).
 - The clock-crossing, combinational-loop and driver checks can no longer be
   bypassed through a bundle field, `const if`, `sync loop`, a synchronizer
   expression or non-default parameters (BUG-152..157).

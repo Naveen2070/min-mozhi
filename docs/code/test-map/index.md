@@ -47,7 +47,7 @@ this page is the human ledger).
 | `tests/fmt.rs`                                      |        9 | workspace integration                                  |
 | `tests/grammar.rs`                                  |       16 | workspace integration                                  |
 | `tests/grammar_sync.rs`                             |        6 | workspace integration (spec staleness guard)           |
-| `tests/icarus.rs`                                   |       25 | differential (needs `iverilog`)                        |
+| `tests/icarus.rs`                                   |       26 | differential (needs `iverilog`)                        |
 | `tests/lsp.rs`                                      |        1 | workspace integration (smoke)                          |
 | `tests/morph.rs`                                    |       20 | workspace integration                                  |
 | `tests/packages.rs`                                 |        2 | workspace integration                                  |
@@ -134,7 +134,7 @@ flavors + **16** pure-Tamil twins.
 - [`workspace-integration/fmt.md`](workspace-integration/fmt.md) - Fmt (9 tests)
 - [`workspace-integration/grammar.md`](workspace-integration/grammar.md) - Grammar engine (16 tests)
 - [`workspace-integration/grammar-sync.md`](workspace-integration/grammar-sync.md) - Grammar sync (6 tests)
-- [`workspace-integration/icarus.md`](workspace-integration/icarus.md) - Icarus differential (25 tests)
+- [`workspace-integration/icarus.md`](workspace-integration/icarus.md) - Icarus differential (26 tests)
 - [`workspace-integration/lsp.md`](workspace-integration/lsp.md) - LSP (1 test)
 - [`workspace-integration/morph.md`](workspace-integration/morph.md) - Morph (20 tests)
 - [`workspace-integration/packages.md`](workspace-integration/packages.md) - Packages (2 tests)
