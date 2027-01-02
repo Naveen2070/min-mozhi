@@ -1,0 +1,11 @@
+// A bundle width on an instance port that names the parent's parameter (BUG-219).
+bundle B(W: int = 12) { u: bits[W], v: signed[W] }
+module Q(W: int = 12) { in d: B(W: W)
+ out z: bits[W]
+ z = d.u }
+module M(W: int = 8) { in a: bits[W + 4]
+ out y: bits[W + 4]
+ let s = Q(W: W + 4) { d: { u: a +% 1, v: 0 } }
+ y = s.z }
+test "t" for M { a = 0xF00
+ expect y == 0xF01 }

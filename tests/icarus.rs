@@ -1546,6 +1546,7 @@ fn reused_variable_names_match_the_verilog() {
 #[test]
 fn a_computed_instance_port_keeps_its_width() {
     sim_and_testbench_pass(&repo().join("tests/fixtures/instance_port_widths.mimz"));
+    sim_and_testbench_pass(&repo().join("tests/fixtures/instance_bundle_width.mimz"));
 }
 
 /// BUG-187..190: re-bound constants, a wide tagged enum, and array and bundle

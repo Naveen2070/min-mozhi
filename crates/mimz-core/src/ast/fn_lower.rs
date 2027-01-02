@@ -6,7 +6,11 @@
 //! - Verilog declares one `reg` per name in a whole `function`, so a `let` of
 //!   another shape than an earlier one of its name, in a branch of its own,
 //!   takes a name of its own (BUG-174).
+//! - A `foreach` over an array becomes a loop with a `let` for the element, so
+//!   no backend has to look the array up by name: a `let` may have given the
+//!   name to another array (BUG-218, 221).
 
+use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 
 use super::{
@@ -15,6 +19,7 @@ use super::{
 };
 use crate::bits::Bits;
 use crate::checker::consteval::{self, ConstVal, Env};
+use crate::span::Span;
 
 /// A `let`'s width, sign and (of an array) length.
 type Shape = (u32, bool, usize);
@@ -29,9 +34,6 @@ struct Scope {
     bound: HashSet<String>,
     /// Bound names that go by another one.
     renamed: HashMap<String, String>,
-    /// The `reg` holding the latest array bound to each name, which is what a
-    /// `foreach` reads: an element or a scalar `let` of that name is not one.
-    arrays: HashMap<String, String>,
     /// Shape of each name declared in this block itself, not an outer one.
     here: HashMap<String, Shape>,
     /// `let`s of a constant, read as the constant expression itself.
@@ -45,8 +47,8 @@ struct Lower<'a> {
     scope: Scope,
     /// Every shape each name is declared with anywhere in the `fn`.
     shapes: HashMap<String, Vec<Shape>>,
-    /// Width and sign of each array parameter's elements.
-    elements: HashMap<String, (u32, bool)>,
+    /// The shape of each `reg` that holds an array.
+    arrays: HashMap<String, Shape>,
     changed: bool,
     /// Numbers the names `bind` hands out.
     fresh: u32,
@@ -64,7 +66,7 @@ pub(super) fn lower_fns(files: &[File]) -> Option<Vec<File>> {
                 env: &env,
                 scope: Scope::default(),
                 shapes: HashMap::new(),
-                elements: HashMap::new(),
+                arrays: HashMap::new(),
                 changed: false,
                 fresh: 0,
                 top: true,
@@ -147,38 +149,32 @@ impl Lower<'_> {
         }
     }
 
+    /// A width or length written over the file's constants.
+    fn number(&self, e: &Expr) -> u32 {
+        consteval::eval(e, self.env).map_or(0, |v| v.to_i128_saturating() as u32)
+    }
+
     fn func(&mut self, f: &mut FuncDecl) {
         for p in &mut f.params {
             self.ty(&mut p.ty);
         }
         self.ty(&mut f.ret);
         for p in &f.params {
-            let Type::Array { elem, .. } = &p.ty else {
-                continue;
-            };
-            let shape = match elem.as_ref() {
-                Type::Bit => Some((1, false)),
-                Type::Bits(w) | Type::Signed(w) => consteval::eval(w, self.env).ok().map(|w| {
-                    let signed = matches!(elem.as_ref(), Type::Signed(_));
-                    (w.to_i128_saturating() as u32, signed)
-                }),
-                _ => None,
-            };
-            self.scope
-                .arrays
-                .insert(p.name.name.clone(), p.name.name.clone());
-            if let Some(shape) = shape {
-                self.elements.insert(p.name.name.clone(), shape);
-            }
-        }
-        for p in &f.params {
             // A parameter holds its own name's declaration, whatever its type.
             let shape = match &p.ty {
                 Type::Bit => (1, false, 0),
                 Type::Bits(w) | Type::Signed(w) => {
-                    let w =
-                        consteval::eval(w, self.env).map_or(0, |w| w.to_i128_saturating() as u32);
-                    (w, matches!(p.ty, Type::Signed(_)), 0)
+                    (self.number(w), matches!(p.ty, Type::Signed(_)), 0)
+                }
+                Type::Array { elem, len } => {
+                    let width = match elem.as_ref() {
+                        Type::Bits(w) | Type::Signed(w) => self.number(w),
+                        _ => 1,
+                    };
+                    let signed = matches!(elem.as_ref(), Type::Signed(_));
+                    let shape = (width, signed, self.number(len) as usize);
+                    self.arrays.insert(p.name.name.clone(), shape);
+                    shape
                 }
                 _ => (0, false, 0),
             };
@@ -237,8 +233,11 @@ impl Lower<'_> {
         if let Some(new) = self.scope.renamed.get(&name) {
             local.name.name = new.clone();
         }
-        if matches!(local.value.kind, ExprKind::ArrayLit(_)) {
-            self.scope.arrays.insert(name, local.name.name.clone());
+        if let (ExprKind::ArrayLit(elems), Some(width)) =
+            (&local.value.kind, local.inferred_width.get())
+        {
+            let shape = (width, local.inferred_signed.get(), elems.len());
+            self.arrays.insert(local.name.name.clone(), shape);
         }
     }
 
@@ -357,6 +356,7 @@ impl Lower<'_> {
             }
             i += 1;
             let stmt = &mut stmts[i - 1];
+            let mut unrolled = None;
             match stmt {
                 FnStmt::Let(local) => self.binding(local),
                 FnStmt::If { cond, then, els } => {
@@ -375,8 +375,12 @@ impl Lower<'_> {
                     self.block(body, Some(var));
                 }
                 FnStmt::ForEach {
-                    var, source, body, ..
+                    var,
+                    source,
+                    body,
+                    span,
                 } => {
+                    let span = *span;
                     let mut element = None;
                     let counted = matches!(source, ForEachSource::Range { .. });
                     match source {
@@ -385,10 +389,11 @@ impl Lower<'_> {
                             self.expr(hi);
                         }
                         ForEachSource::Elements(array) => {
-                            element = self.elements.get(&array.name).copied();
-                            if let Some(new) = self.scope.arrays.get(&array.name) {
+                            if let Some(new) = self.scope.renamed.get(&array.name) {
                                 array.name = new.clone();
                             }
+                            let shape = self.arrays.get(&array.name);
+                            element = shape.map(|&shape| (array.name.clone(), shape));
                         }
                     }
                     let outer = self.scope.clone();
@@ -397,7 +402,7 @@ impl Lower<'_> {
                     if counted {
                         self.scope.counters.insert(var.name.clone());
                     }
-                    if let Some((width, signed)) = element {
+                    if let Some((_, (width, signed, _))) = element {
                         // Its `reg` must not be one an outer binding reads.
                         let loop_named = outer.hidden.contains(&var.name);
                         let fresh = outer.bound.contains(&var.name) || loop_named;
@@ -415,8 +420,15 @@ impl Lower<'_> {
                     }
                     self.stmts(body);
                     self.scope = outer;
+                    if let Some((array, shape)) = element {
+                        unrolled = Some(element_loop(var, &array, shape, body, span));
+                        self.changed = true;
+                    }
                 }
                 FnStmt::Error(_) => {}
+            }
+            if let Some(unrolled) = unrolled {
+                *stmt = unrolled;
             }
         }
     }
@@ -494,5 +506,45 @@ fn reads(e: &Expr, name: &str) -> bool {
         ExprKind::Unary { expr, .. } => reads(expr, name),
         ExprKind::Binary { lhs, rhs, .. } => reads(lhs, name) || reads(rhs, name),
         _ => false,
+    }
+}
+
+/// `foreach var in array { body }` as a `loop` over the indices, `var` a `let`.
+fn element_loop(
+    var: &Ident,
+    array: &str,
+    (width, signed, len): Shape,
+    body: &[FnStmt],
+    span: Span,
+) -> FnStmt {
+    let index = Ident {
+        name: format!("__foreach_{}_idx", var.name),
+        span,
+    };
+    let at = |kind| Expr { kind, span };
+    let number = |n: usize| {
+        at(ExprKind::Int {
+            value: (n as u128).into(),
+            raw: n.to_string(),
+        })
+    };
+    let element = LocalLet {
+        name: var.clone(),
+        value: at(ExprKind::Index {
+            base: Box::new(at(ExprKind::Ident(array.to_string()))),
+            index: Box::new(at(ExprKind::Ident(index.name.clone()))),
+        }),
+        span,
+        inferred_width: Cell::new(Some(width)),
+        inferred_signed: Cell::new(signed),
+    };
+    let mut inner = vec![FnStmt::Let(element)];
+    inner.extend_from_slice(body);
+    FnStmt::Loop {
+        var: index,
+        lo: number(0),
+        hi: number(len),
+        body: inner,
+        span,
     }
 }

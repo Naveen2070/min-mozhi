@@ -369,11 +369,22 @@ fn an_empty_sync_loop_range_is_e0201() {
     }
 }
 
-/// BUG-218: an outer element of the array's name left the inner loop unchecked.
+/// BUG-218: where a `let` or an element has taken an array's name, there is no
+/// array to loop over, to re-bind or to copy.
 #[test]
-fn a_nested_foreach_body_is_width_checked() {
-    let src = "fn f(W: bits[8][2]) -> bits[8] {\n  foreach W in W { foreach k in W { return \
-               extend(k, 12) } }\n  0\n}\nmodule M {\n  in a: bits[8]\n  out y: bits[8]\n  \
-               y = f([a, a])\n}\n";
-    assert!(any_code(src, "E0804"));
+fn a_taken_array_name_is_refused() {
+    let module = "module M {\n  in a: bits[8]\n  out y: bits[8]\n  y = f(a, [a, a])\n}\n";
+    for (body, code) in [
+        (
+            "foreach W in W { foreach k in W { return k } }\n  m",
+            "E0417",
+        ),
+        ("let W = m\n  foreach k in W { return k }\n  m", "E0417"),
+        ("if m == 0 { let W = m\n return W }\n  W[0]", "E0813"),
+        ("if m == 0 { let W = [m]\n return W[0] }\n  W[0]", "E0813"),
+        ("let V = W\n  V[0]", "E0414"),
+    ] {
+        let src = format!("fn f(m: bits[8], W: bits[8][2]) -> bits[8] {{\n  {body}\n}}\n{module}");
+        assert!(any_code(&src, code), "{body}");
+    }
 }

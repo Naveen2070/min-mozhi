@@ -168,18 +168,18 @@ impl Emitter<'_> {
         for p in &bdecl.params {
             let arg = args.iter().find(|a| a.name.name == p.name.name);
             if let Some(a) = arg {
-                if let Ok(v) = consteval::eval(&a.value, &self.env) {
+                // At an instance the argument is written in the child's
+                // names: put it in the parent's first, so that everything
+                // below, and every caller, sees only those (BUG-219).
+                let value = match inst_args {
+                    Some(_) => substitute_expr(&a.value, &Env::new(), &inst_args_owned),
+                    None => a.value.clone(),
+                };
+                if let Ok(v) = consteval::eval(&value, &self.env) {
                     param_env.insert(p.name.name.clone(), v);
                     continue;
                 }
-                if inst_args.is_some() {
-                    let substituted = substitute_expr(&a.value, &self.env, &inst_args_owned);
-                    if let Ok(v) = consteval::eval(&substituted, &self.env) {
-                        param_env.insert(p.name.name.clone(), v);
-                        continue;
-                    }
-                }
-                param_symbolic.insert(p.name.name.clone(), a.value.clone());
+                param_symbolic.insert(p.name.name.clone(), value);
             } else if let Some(default) = &p.default
                 && let Ok(v) = consteval::eval(default, &self.env)
             {

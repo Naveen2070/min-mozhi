@@ -67,10 +67,6 @@ impl<'a> Checker<'a> {
         // Seed the signal environment with concrete param types.
         for param in &func.params {
             let ty = self.resolve_ty(&mut cx, &param.ty);
-            if matches!(ty, Ty::Array { .. }) {
-                // `$` is in no user name, so nothing hides this entry.
-                cx.sigs.insert(array_key(&param.name.name), ty.clone());
-            }
             cx.sigs.insert(param.name.name.clone(), ty);
         }
         let ret_ty = self.resolve_ty(&mut cx, &func.ret);
@@ -102,6 +98,12 @@ impl<'a> Checker<'a> {
         // Names this block itself declares; the body's own block also holds
         // the parameters.
         let mut here: HashSet<String> = HashSet::new();
+        // Names of the blocks around this one: a `let` of one assigns to it.
+        let outer: HashSet<String> = if nested {
+            cx.sigs.keys().cloned().collect()
+        } else {
+            HashSet::new()
+        };
         for (at, stmt) in stmts.iter().enumerate() {
             match stmt {
                 FnStmt::Let(local) => {
@@ -148,10 +150,38 @@ impl<'a> Checker<'a> {
                             "give this binding a different name",
                         );
                     }
+                    // Only an array literal can be copied element by element.
+                    if matches!(ty, Ty::Array { .. })
+                        && !matches!(local.value.kind, ExprKind::ArrayLit(_))
+                    {
+                        self.err(
+                            cx.file,
+                            local.value.span,
+                            "E0414",
+                            "a `let` cannot copy a whole array".to_string(),
+                            "write the elements out, as in `[a[0], a[1]]`",
+                        );
+                    }
                     // Only an outer block's name: a re-binding in the same
                     // block gets a `reg` of its own.
-                    if nested
-                        && !here.contains(&local.name.name)
+                    let assigns =
+                        !here.contains(&local.name.name) && outer.contains(&local.name.name);
+                    if assigns
+                        && let Some(prev) = cx.sigs.get(&local.name.name)
+                        && changes_kind(prev, &ty)
+                    {
+                        self.err(
+                            cx.file,
+                            local.span,
+                            "E0813",
+                            format!(
+                                "`{}` is re-bound here as another kind of array or value",
+                                local.name.name
+                            ),
+                            "give this binding a different name",
+                        );
+                    }
+                    if assigns
                         && let Some(prev) = cx.sigs.get(&local.name.name)
                         && let (Some(was), Some(now)) = (is_signed(prev), stored_sign(&ty))
                         && was != now
@@ -215,7 +245,9 @@ impl<'a> Checker<'a> {
                             .inferred_signed
                             .set(negative || is_signed(&ty) == Some(true));
                     }
-                    here.insert(local.name.name.clone());
+                    if !assigns {
+                        here.insert(local.name.name.clone());
+                    }
                     cx.sigs.insert(local.name.name.clone(), ty);
                 }
                 FnStmt::If { cond, then, els } => {
@@ -306,13 +338,7 @@ impl<'a> Checker<'a> {
                         cx.leave_loop(hides);
                     }
                     ForEachSource::Elements(arr) => {
-                        // The latest array of this name: an element or a
-                        // scalar `let` that took it is not one.
-                        let source = match cx.sigs.get(&arr.name) {
-                            Some(t @ (Ty::Array { .. } | Ty::Memory { .. })) => Some(t),
-                            _ => cx.sigs.get(&array_key(&arr.name)),
-                        };
-                        let elem_ty = match source.cloned() {
+                        let elem_ty = match cx.sigs.get(&arr.name).cloned() {
                             Some(Ty::Array {
                                 elem_width,
                                 elem_signed,
@@ -324,14 +350,19 @@ impl<'a> Checker<'a> {
                                     bits(elem_width)
                                 }
                             }
-                            Some(Ty::Memory { width, signed, .. }) => {
-                                if signed {
-                                    Ty::Signed(width)
-                                } else {
-                                    bits(width)
-                                }
+                            // Reported by pass 6, or by the `let`'s own check.
+                            None | Some(Ty::Unknown) => continue,
+                            // A `let` or an outer element has taken the name.
+                            Some(_) => {
+                                self.err(
+                                    cx.file,
+                                    arr.span,
+                                    "E0417",
+                                    format!("`{}` is not an array here", arr.name),
+                                    "give the binding that took the array's name another name",
+                                );
+                                continue;
                             }
-                            _ => continue, // E0417 already reported by pass 6
                         };
                         let sigs_before = cx.sigs.clone();
                         cx.sigs.insert(var.name.clone(), elem_ty);
@@ -494,8 +525,14 @@ impl<'a> Checker<'a> {
     }
 }
 
-fn array_key(name: &str) -> String {
-    format!("{name}$array")
+/// Whether one `reg`, or set of them, cannot hold both: an array and a value,
+/// or arrays that differ.
+fn changes_kind(was: &Ty, now: &Ty) -> bool {
+    match (was, now) {
+        (Ty::Unknown, _) | (_, Ty::Unknown) => false,
+        (Ty::Array { .. }, _) | (_, Ty::Array { .. }) => !super::same(was, now),
+        _ => false,
+    }
 }
 
 /// Whether a value of type `ty` is `signed`; `None` for a constant, which

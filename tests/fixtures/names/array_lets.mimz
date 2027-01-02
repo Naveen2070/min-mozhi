@@ -1,0 +1,54 @@
+// A name in a `fn` that a `let` gives to another array, or an element takes
+// (BUG-195, 218, 221).
+fn rebound(m: bits[8], W: bits[8][2]) -> bits[8] {
+  let s = m
+  let W = [W[1], m]
+  foreach k in W { let s = s +% k }
+  s
+}
+
+// The new array may be of another sign or length than the parameter.
+fn resigned(m: bits[8], W: signed[4][2]) -> bits[8] {
+  let s = m
+  let W = [unsigned(W[0]), unsigned(W[1])]
+  foreach k in W { let s = if k > 4 { s +% 1 } else { s } }
+  s
+}
+
+fn longer(m: bits[8], W: bits[8][2]) -> bits[8] {
+  let s = m
+  let W = [m, m, m]
+  foreach k in W { let n = k +% 1
+    let s = s +% n }
+  s
+}
+
+// An element may take its array's name.
+fn element(m: bits[8], W: bits[8][2]) -> bits[8] {
+  let s = m
+  foreach W in W { let s = s +% W }
+  foreach k in W { let s = s +% k }
+  s
+}
+
+module M {
+  in a: bits[8]
+  in n: signed[4]
+  out p: bits[8]
+  out q: bits[8]
+  out r: bits[8]
+  out t: bits[8]
+  p = rebound(a, [1, 2])
+  q = resigned(a, [n, n])
+  r = longer(a, [1, 2])
+  t = element(a, [1, 2])
+}
+
+test "t" for M {
+  a = 100
+  n = -1
+  expect p == 202
+  expect q == 102
+  expect r == 147
+  expect t == 106
+}
