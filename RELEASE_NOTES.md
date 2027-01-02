@@ -31,6 +31,8 @@ Each of these now fails `mimz check` because the hardware was wrong:
   too wide for its target. It was cut short.
 - A `fn` `let` inside a loop named like both the loop variable and an outer
   binding (E0813).
+- A `sync loop` that starts below zero (E0201). It ran the wrong number of
+  cycles.
 - A `=` drive at a runtime index, such as `q[a] = d` (`E0201`).
 - An array argument to a `fn` with elements wider than, or signed differently
   from, the parameter. They were silently truncated.
@@ -54,6 +56,8 @@ Each of these now fails `mimz check` because the hardware was wrong:
   imported enum and bundle widths, and `v[i]` of an array inside a `fn`.
 - `mimz test` gave wrong values for some arithmetic on a loop variable, and
   never ran a loop that starts below zero.
+- A `match` binding named like a `const` or loop variable gave wrong hardware
+  in an index or a condition.
 - A `fn` can build, hold, take and return an enum value.
 - A second `async reset` made the other registers asynchronous.
 - Bundle and `?` registers, `let { }`, and bundle literals on instance ports
@@ -65,6 +69,8 @@ Each of these now fails `mimz check` because the hardware was wrong:
 
 ## Known issues
 
+- `mimz test` cannot read an instance array with a clocked loop variable
+  (BUG-211).
 - A `fn` cannot return a bundle (BUG-10).
 - A `fn` with no parameters gives Verilog that does not build (BUG-176).
 - `mem` lowers to an `initial` block: FPGA-only and not resettable (BUG-32).

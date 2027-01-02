@@ -1675,6 +1675,9 @@ because the `_` alternative provides no binding for `x`.
   outer block's name with a different signedness (BUG-173), and one whose width
   changes with the loop variable (BUG-186). A constant `let` that an `if` or
   loop re-binds is a variable, with the width and sign of its value (BUG-187).
+  A loop variable hides a signal of its name where it is read; a `fn` `let` may
+  not be both an outer name and the loop variable (E0813), and a `sync loop`
+  cannot start below zero (E0201).
 - **v0.2.40 (2026-12-29):** a module's own registers use its first `reset`; a
   later `reset` that no instance uses is E0305. Section 6 rule 7: a `=` drive
   cannot use a runtime index (E0201).
