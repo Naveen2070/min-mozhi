@@ -34,7 +34,7 @@ entries to the last range file and a row here.**
 | BUG-191–200 | [`bugs/bug-191-200.md`](bugs/bug-191-200.md) | 10      |
 | BUG-201–210 | [`bugs/bug-201-210.md`](bugs/bug-201-210.md) | 10      |
 | BUG-211–220 | [`bugs/bug-211-220.md`](bugs/bug-211-220.md) | 10      |
-| BUG-221–230 | [`bugs/bug-221-230.md`](bugs/bug-221-230.md) | 1       |
+| BUG-221–230 | [`bugs/bug-221-230.md`](bugs/bug-221-230.md) | 2       |
 
 ## Every bug
 
@@ -262,7 +262,8 @@ records.
 | **BUG-218** | 🟠 HIGH     | FIXED 2027-01-02                                                                      | [A nested `foreach` in a `fn` could loop over an outer element](bugs/bug-211-220.md#bug-218-high-fixed-2027-01-02---a-nested-foreach-in-a-fn-could-loop-over-an-outer-element)                                                                                                                                                                                                                                   |
 | **BUG-219** | 🟠 HIGH     | FIXED 2027-01-02                                                                      | [A computed value on an instance port lost its width in the Verilog](bugs/bug-211-220.md#bug-219-high-fixed-2027-01-02---a-computed-value-on-an-instance-port-lost-its-width-in-the-verilog)                                                                                                                                                                                                                     |
 | **BUG-220** | 🟡 MEDIUM   | OPEN                                                                                  | [`mimz test` reads a parametric bundle port at its default width](bugs/bug-211-220.md#bug-220-medium-open---mimz-test-reads-a-parametric-bundle-port-at-its-default-width)                                                                                                                                                                                                                                       |
-| **BUG-221** | ⚪ LOW      | OPEN                                                                                  | [An array `let` of a parameter's name may change its length](bugs/bug-221-230.md#bug-221-low-open---an-array-let-of-a-parameters-name-may-change-its-length)                                                                                                                                                                                                                                                     |
+| **BUG-221** | ⚪ LOW      | FIXED 2027-01-02                                                                      | [An array `let` of a parameter's name may change its length](bugs/bug-221-230.md#bug-221-low-fixed-2027-01-02---an-array-let-of-a-parameters-name-may-change-its-length)                                                                                                                                                                                                                                         |
+| **BUG-222** | 🟡 MEDIUM   | FIXED 2027-01-02                                                                      | [A `let` copying a whole array passed `check`](bugs/bug-221-230.md#bug-222-medium-fixed-2027-01-02---a-let-copying-a-whole-array-passed-check)                                                                                                                                                                                                                                                                   |
 
 ## Still open
 
@@ -287,4 +288,3 @@ records.
 | **BUG-216** | 🟡 MEDIUM | [`expect` with a `match` on an enum port is false in `mimz test`](bugs/bug-211-220.md#bug-216-medium-open---expect-with-a-match-on-an-enum-port-is-false-in-mimz-test)                                                                                   |
 | **BUG-217** | ⚪ LOW    | [`compile` does not finish on a huge `repeat`](bugs/bug-211-220.md#bug-217-low-open---compile-does-not-finish-on-a-huge-repeat)                                                                                                                          |
 | **BUG-220** | 🟡 MEDIUM | [`mimz test` reads a parametric bundle port at its default width](bugs/bug-211-220.md#bug-220-medium-open---mimz-test-reads-a-parametric-bundle-port-at-its-default-width)                                                                               |
-| **BUG-221** | ⚪ LOW    | [An array `let` of a parameter's name may change its length](bugs/bug-221-230.md#bug-221-low-open---an-array-let-of-a-parameters-name-may-change-its-length)                                                                                             |

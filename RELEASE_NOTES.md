@@ -40,6 +40,10 @@ Each of these now fails `mimz check` because the hardware was wrong:
   from, the parameter. They were silently truncated.
 - Inside an `if` or loop, a `fn` `let` that re-binds an outer name with another
   signedness, or a `let` whose width follows the loop variable (`E0813`).
+- In a `fn`, a `foreach` over a name that a `let` or an outer element has taken
+  (`E0417`), a `let` in an `if` or loop that changes an outer name into another
+  kind of array or value (`E0813`), and `let v = w` copying a whole array
+  (`E0414`).
 - A constant `let` that a branch or loop re-binds, mixed with another width or a
   `signed` value. Write its type: `let k = signed(extend(5, 8))`.
 

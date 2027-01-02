@@ -44,6 +44,11 @@ refused.
   loop variable and an outer binding (E0813).
 - May break: a `sync loop` cannot start below zero, or have an empty range
   (E0201, BUG-209, 215).
+- May break: in a `fn`, a `foreach` cannot loop over an array whose name a
+  `let` or an outer element has taken (E0417, BUG-218).
+- May break: a `let` in an `if` or a loop cannot turn an outer name into an
+  array, a value or an array of another shape (E0813), and a `let` cannot copy
+  a whole array (E0414, BUG-222).
 - May break: a payload sized by a module `const` or parameter is now
   width-checked where it is built and bound (BUG-214).
 
@@ -78,7 +83,8 @@ refused.
 - A loop or `match` variable that reuses a name means the variable in every
   backend (BUG-204, 208, 212).
 - Payloads sized by a module `const` are width-checked (BUG-214).
-- A nested `foreach` in a `fn` loops over the array (BUG-218).
+- `foreach` in a `fn` reads the array its name holds, with that array's length
+  and sign (BUG-218, 221).
 - A computed value on an instance port keeps its width in the Verilog
   (BUG-219).
 - The clock-crossing, combinational-loop and driver checks can no longer be

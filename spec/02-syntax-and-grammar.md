@@ -1675,6 +1675,9 @@ because the `_` alternative provides no binding for `x`.
   outer block's name with a different signedness (BUG-173), and one whose width
   changes with the loop variable (BUG-186). A constant `let` that an `if` or
   loop re-binds is a variable, with the width and sign of its value (BUG-187).
+  In a `fn`, a `foreach` reads what its name holds there and is E0417 if that is
+  not an array; a `let` of an outer block's name keeps its kind and shape
+  (E0813); and a `let` cannot copy a whole array (E0414).
   A loop variable hides a signal of its name where it is read; a `fn` `let` may
   not be both an outer name and the loop variable (E0813), and a `sync loop`
   cannot start below zero or be empty (E0201). A payload sized by a module's
